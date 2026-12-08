@@ -121,6 +121,8 @@ jobs:
               with:
                   tag_name: ${{ github.event.inputs.tag }}
                   name: ${{ github.event.inputs.tag }}
+                  # Update RELEASE_NOTES.md before dispatching a release.
+                  body_path: RELEASE_NOTES.md
                   files: PiliPlus_android_*.apk
 
             - name: 上传
