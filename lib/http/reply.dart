@@ -18,6 +18,12 @@ abstract final class ReplyHttp {
     extra: {'account': const NoAccount()},
   );
 
+  /// 匿名检查评论时带上 buvid3 等 cookie，降低触发风控的概率
+  static final Options anonymousOptions = Options(
+    headers: {...Constants.baseHeaders, 'cookie': ''},
+    extra: {'account': AnonymousAccount()..cookieJar.setBuvid3()},
+  );
+
   static Future<LoadingState<ReplyData>> replyList({
     required bool isLogin,
     required int oid,
@@ -36,7 +42,7 @@ abstract final class ReplyHttp {
                   '{"offset":"${nextOffset.replaceAll('"', '\\"')}"}',
               'mode': sort + 2, //2:按时间排序；3：按热度排序
             },
-            options: !isLogin ? options : null,
+            options: !isLogin ? anonymousOptions : null,
           )
         : await Request().get(
             Api.replyList,
@@ -47,7 +53,7 @@ abstract final class ReplyHttp {
               'pn': page,
               'ps': 20,
             },
-            options: !isLogin ? options : null,
+            options: !isLogin ? anonymousOptions : null,
           );
     if (res.data['code'] == 0) {
       return Success(ReplyData.fromJson(res.data['data']));
@@ -74,7 +80,7 @@ abstract final class ReplyHttp {
         'sort': 1,
         if (isLogin) 'csrf': Accounts.main.csrf,
       },
-      options: !isLogin ? options : null,
+      options: !isLogin ? anonymousOptions : null,
     );
     if (res.data['code'] == 0) {
       ReplyReplyData replyData = ReplyReplyData.fromJson(res.data['data']);

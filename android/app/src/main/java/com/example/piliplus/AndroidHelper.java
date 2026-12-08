@@ -9,6 +9,7 @@ import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
 import android.app.RemoteAction;
 import android.app.SearchManager;
+import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -73,7 +74,10 @@ public final class AndroidHelper {
         getContext().startActivity(intent);
     }
 
-    public static void biliSendCommAntifraud(
+    /**
+     * @return null if the external app was launched, otherwise an error message.
+     */
+    public static String biliSendCommAntifraud(
             int action, long oid, int type, long rpId, long root, long parent, long ctime, @NonNull String commentText,
             String pictures, @NonNull String sourceId, long uid, @NonNull String cookie
     ) {
@@ -99,7 +103,14 @@ public final class AndroidHelper {
         ArrayList<String> cookiesList = new ArrayList<>(1);
         cookiesList.add(cookie);
         intent.putStringArrayListExtra("cookies", cookiesList);
-        getContext().startActivity(intent);
+        try {
+            getContext().startActivity(intent);
+            return null;
+        } catch (ActivityNotFoundException e) {
+            return "package not found";
+        } catch (Exception e) {
+            return e.toString();
+        }
     }
 
     public static void openLinkVerifySettings() {

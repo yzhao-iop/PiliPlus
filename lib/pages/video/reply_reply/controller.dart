@@ -53,7 +53,7 @@ class VideoReplyReplyController extends ReplyController
   late final horizontalPreview = Pref.horizontalPreview;
 
   @override
-  dynamic get sourceId => replyType == 1 ? IdUtils.av2bv(oid) : oid;
+  String get sourceId => replyType == 1 ? IdUtils.av2bv(oid) : oid.toString();
 
   @override
   ReplySortType get prefSortType => Pref.reply2SortType;

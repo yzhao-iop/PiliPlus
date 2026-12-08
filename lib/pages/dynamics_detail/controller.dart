@@ -30,7 +30,7 @@ class DynamicDetailController extends CommonDynController
   MentionItem? get mentionItem => dynItem.modules.moduleAuthor?.mentionItem;
 
   @override
-  dynamic get sourceId => replyType == 1 ? IdUtils.av2bv(oid) : oid;
+  String get sourceId => replyType == 1 ? IdUtils.av2bv(oid) : oid.toString();
 
   @override
   void onInit() {

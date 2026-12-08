@@ -2,6 +2,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/music.dart';
 import 'package:PiliPlus/models_new/music/bgm_detail.dart';
 import 'package:PiliPlus/pages/common/dyn/common_dyn_controller.dart';
+import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:get/get.dart';
 
 class MusicDetailController extends CommonDynController {
@@ -11,7 +12,7 @@ class MusicDetailController extends CommonDynController {
   late final int replyType;
 
   @override
-  dynamic get sourceId => oid.toString();
+  String get sourceId => replyType == 1 ? IdUtils.av2bv(oid) : oid.toString();
 
   final infoState = LoadingState<MusicDetail>.loading().obs;
 

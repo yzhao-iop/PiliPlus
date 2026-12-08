@@ -11,7 +11,7 @@ import 'package:jni/jni.dart';
 abstract final class PiliAndroidHelper {
   static final isPipAvailable = AndroidHelper.isPipAvailable;
 
-  static void biliSendCommAntifraud(
+  static String? biliSendCommAntifraud(
     int action,
     int oid,
     int type,
@@ -33,7 +33,7 @@ abstract final class PiliAndroidHelper {
         : jsonEncode(pictures).toJString();
 
     try {
-      AndroidHelper.biliSendCommAntifraud(
+      final jResult = AndroidHelper.biliSendCommAntifraud(
         action,
         oid,
         type,
@@ -47,6 +47,7 @@ abstract final class PiliAndroidHelper {
         uid,
         jCookie,
       );
+      return jResult?.toDartString(releaseOriginal: true);
     } finally {
       jCommentText.release();
       jSourceId.release();

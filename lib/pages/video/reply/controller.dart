@@ -48,7 +48,7 @@ class VideoReplyController extends ReplyController<MainListReply>
   }
 
   @override
-  dynamic get sourceId => IdUtils.av2bv(videoCtr.aid);
+  String get sourceId => IdUtils.av2bv(videoCtr.aid);
 
   @override
   void onAnimRootReply(ReplyInfo rootReply) {

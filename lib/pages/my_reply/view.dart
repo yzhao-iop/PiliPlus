@@ -173,8 +173,9 @@ class _MyReplyState extends State<MyReply> with DynMixin {
     ReplyUtils.onCheckReply(
       replyInfo: replyInfo,
       biliSendCommAntifraud: Pref.biliSendCommAntifraud,
-      sourceId: switch (oid) {
+      sourceId: switch (replyInfo.type.toInt()) {
         1 => IdUtils.av2bv(oid),
+        12 => 'cv$oid',
         _ => oid.toString(),
       },
       isManual: true,

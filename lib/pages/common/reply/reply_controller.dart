@@ -123,7 +123,7 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
   late final _biliSendCommAntifraud = Pref.biliSendCommAntifraud;
   bool get enableCommAntifraud =>
       _enableCommAntifraud || _biliSendCommAntifraud;
-  dynamic get sourceId;
+  String get sourceId;
 
   ReplySortType get prefSortType => Pref.replySortType;
 

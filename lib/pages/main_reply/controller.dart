@@ -4,6 +4,7 @@ import 'package:PiliPlus/grpc/reply.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/common/reply/fold/reply_fold_mixin.dart';
 import 'package:PiliPlus/pages/common/reply/reply_controller.dart';
+import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:get/get.dart';
 
 class MainReplyController extends ReplyController<MainListReply>
@@ -14,7 +15,7 @@ class MainReplyController extends ReplyController<MainListReply>
   late final int replyType;
 
   @override
-  int get sourceId => oid;
+  String get sourceId => replyType == 1 ? IdUtils.av2bv(oid) : oid.toString();
 
   @override
   void onInit() {

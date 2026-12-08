@@ -281,13 +281,13 @@ extension type AndroidHelper._(jni$_.JObject _$this) implements jni$_.JObject {
 
   static final _id_biliSendCommAntifraud = _class.staticMethodId(
     r'biliSendCommAntifraud',
-    r'(IJIJJJJLjava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;)V',
+    r'(IJIJJJJLjava/lang/String;Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;)Ljava/lang/String;',
   );
 
   static final _biliSendCommAntifraud =
       jni$_.ProtectedJniExtensions.lookup<
             jni$_.NativeFunction<
-              jni$_.JThrowablePtr Function(
+              jni$_.JniResult Function(
                 jni$_.Pointer<jni$_.Void>,
                 jni$_.JMethodIDPtr,
                 jni$_.VarArgs<
@@ -308,9 +308,9 @@ extension type AndroidHelper._(jni$_.JObject _$this) implements jni$_.JObject {
                 >,
               )
             >
-          >('globalEnv_CallStaticVoidMethod')
+          >('globalEnv_CallStaticObjectMethod')
           .asFunction<
-            jni$_.JThrowablePtr Function(
+            jni$_.JniResult Function(
               jni$_.Pointer<jni$_.Void>,
               jni$_.JMethodIDPtr,
               core$_.int,
@@ -328,8 +328,9 @@ extension type AndroidHelper._(jni$_.JObject _$this) implements jni$_.JObject {
             )
           >();
 
-  /// from: `static public void biliSendCommAntifraud(int action, long oid, int type, long rpId, long root, long parent, long ctime, java.lang.String commentText, java.lang.String pictures, java.lang.String sourceId, long uid, java.lang.String cookie)`
-  static void biliSendCommAntifraud(
+  /// from: `static public java.lang.String biliSendCommAntifraud(int action, long oid, int type, long rpId, long root, long parent, long ctime, java.lang.String commentText, java.lang.String pictures, java.lang.String sourceId, long uid, java.lang.String cookie)`
+  /// The returned object must be released after use, by calling the [release] method.
+  static jni$_.JString? biliSendCommAntifraud(
     core$_.int action,
     core$_.int oid,
     core$_.int type,
@@ -348,7 +349,7 @@ extension type AndroidHelper._(jni$_.JObject _$this) implements jni$_.JObject {
     final _$pictures = pictures?.reference ?? jni$_.jNullReference;
     final _$sourceId = sourceId.reference;
     final _$cookie = cookie.reference;
-    _biliSendCommAntifraud(
+    return _biliSendCommAntifraud(
       _$$classRef.pointer,
       _id_biliSendCommAntifraud.pointer,
       action,
@@ -363,7 +364,7 @@ extension type AndroidHelper._(jni$_.JObject _$this) implements jni$_.JObject {
       _$sourceId.pointer,
       uid,
       _$cookie.pointer,
-    ).check();
+    ).object<jni$_.JString?>();
   }
 
   static final _id_openLinkVerifySettings = _class.staticMethodId(

@@ -14,20 +14,19 @@ import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 abstract final class ReplyUtils {
-  static void onCheckReply({
+  static Future<void> onCheckReply({
     required ReplyInfo replyInfo,
     required bool biliSendCommAntifraud,
-    required sourceId,
+    required String sourceId,
     required bool isManual,
-  }) {
+  }) async {
     try {
-      _checkReply(
+      await _checkReply(
         oid: replyInfo.oid.toInt(),
         type: replyInfo.type.toInt(),
         id: replyInfo.id.toInt(),
@@ -45,7 +44,8 @@ abstract final class ReplyUtils {
         biliSendCommAntifraud: biliSendCommAntifraud,
         sourceId: sourceId,
       );
-    } catch (e) {
+    } catch (e, s) {
+      Utils.reportError(e, s);
       SmartDialog.showToast(e.toString());
     }
   }
@@ -63,17 +63,18 @@ abstract final class ReplyUtils {
     required int mid,
     bool isManual = false,
     required bool biliSendCommAntifraud,
-    required sourceId,
+    required String sourceId,
   }) async {
     // biliSendCommAntifraud
     if (Platform.isAndroid && biliSendCommAntifraud) {
+      String? error;
       try {
         final cookieString = Accounts.main.cookieJar
             .toJson()
             .entries
             .map((i) => '${i.key}=${i.value}')
             .join(';');
-        PiliAndroidHelper.biliSendCommAntifraud(
+        error = PiliAndroidHelper.biliSendCommAntifraud(
           0,
           oid,
           type,
@@ -88,9 +89,20 @@ abstract final class ReplyUtils {
           cookieString,
         );
       } catch (e) {
-        if (kDebugMode) debugPrint('biliSendCommAntifraud: $e');
+        error = e.toString();
       }
-      return;
+      if (error == null) {
+        return;
+      }
+      if (error != 'package not found') {
+        Utils.reportError(error);
+      }
+      SmartDialog.showToast(
+        error == 'package not found'
+            ? '未安装或无法启动「哔哩发评反诈」，已改用内置检查'
+            : '无法启动「哔哩发评反诈」，已改用内置检查：$error',
+      );
+      // 外部应用不可用时继续走内置检查
     }
 
     // CommAntifraud
