@@ -30,7 +30,6 @@
 
 - **SponsorBlock**: Adapted to the community-maintained [BilibiliSponsorBlock](https://github.com/yingluom/BilibiliSponsorBlock). The legacy bsbsb.top/bsbsb.cc service is discontinued and is migrated automatically; install tokens now use UUID format, and segments from bound reposted videos can be merged.
 - **Comment anti-fraud check**: When the external "哔哩发评反诈" app is missing or fails to launch, the app now reports the reason and falls back to the built-in check instead of doing nothing; sourceId passing is fixed for video, article and dynamic pages.
-- **Build**: Requires patched Flutter 3.47.9 and material_ui, see `lib/scripts/patch.ps1`. The current Android artifact is an arm64-v8a APK, about 25 MB.
 
 ## Download
 
