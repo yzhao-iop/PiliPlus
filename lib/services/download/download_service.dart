@@ -408,9 +408,11 @@ class DownloadService extends GetxService {
   }
 
   Future<bool> updateUgcSegments(BiliDownloadEntryInfo entry) async {
+    final duration = entry.totalTimeMilli ~/ 1000;
     final res = await SponsorBlock.getSkipSegments(
       bvid: entry.bvid,
       cid: entry.pageData!.cid,
+      duration: duration > 0 ? duration : null,
     );
     if (res case Success(:final response)) {
       if (response.isNotEmpty) {

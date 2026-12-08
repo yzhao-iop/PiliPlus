@@ -62,10 +62,15 @@ mixin BlockMixin on GetxController {
   Future<void> querySponsorBlock({
     required String bvid,
     required int cid,
+    int? duration,
   }) async {
     resetBlock();
 
-    final result = await SponsorBlock.getSkipSegments(bvid: bvid, cid: cid);
+    final result = await SponsorBlock.getSkipSegments(
+      bvid: bvid,
+      cid: cid,
+      duration: duration,
+    );
     switch (result) {
       case Success<List<SegmentItemModel>>(:final response):
         handleSBData(response);
@@ -83,6 +88,8 @@ mixin BlockMixin on GetxController {
       _blockListener?.cancel();
       await player?.stream.buffer.first;
       if (isClosed) return;
+      // 播放器加载完成后才拿得到准确时长，此时再更新进度条
+      _updateSegmentProgress();
       _blockListener = player?.stream.position.listen(_onPosChanged);
     }
   }
@@ -129,12 +136,14 @@ mixin BlockMixin on GetxController {
     }
   }
 
-  void handleSBData(List<SegmentItemModel> list) {
+  void handleSBData(List<SegmentItemModel> list, {num? duration}) {
     if (isClosed) return;
 
     if (list.isNotEmpty) {
       try {
-        final duration = list.first.videoDuration ?? timeLength!;
+        final totalDuration = _resolveDuration(
+          duration ?? list.first.videoDuration,
+        );
         // segmentList
         _segmentList.addAll(
           list
@@ -160,17 +169,7 @@ mixin BlockMixin on GetxController {
         );
 
         // _segmentProgressList
-        segmentProgressList.addAll(
-          _segmentList.map((e) {
-            double start = (e.segment.$1 / duration).clamp(0.0, 1.0);
-            double end = (e.segment.$2 / duration).clamp(0.0, 1.0);
-            return Segment(
-              start: start,
-              end: end,
-              color: blockConfig._getColor(e.segmentType),
-            );
-          }),
-        );
+        _updateSegmentProgress(totalDuration);
 
         if (_blockListener == null && (autoPlay || preInitPlayer)) {
           initSkip();
@@ -179,6 +178,37 @@ mixin BlockMixin on GetxController {
         if (kDebugMode) debugPrint('failed to parse sponsorblock: $e');
       }
     }
+  }
+
+  /// 社区版接口不返回 videoDuration，回退到播放器时长
+  num? _resolveDuration(num? videoDuration) {
+    if (videoDuration != null && videoDuration > 0) {
+      return videoDuration;
+    }
+    try {
+      final length = timeLength;
+      if (length != null && length > 0) {
+        return length;
+      }
+    } catch (_) {}
+    final length = player?.state.duration.inMilliseconds;
+    return length != null && length > 0 ? length : null;
+  }
+
+  void _updateSegmentProgress([num? duration]) {
+    final totalDuration = _resolveDuration(duration);
+    if (totalDuration == null || totalDuration <= 0) return;
+    segmentProgressList.assignAll(
+      _segmentList.map((e) {
+        double start = (e.segment.$1 / totalDuration).clamp(0.0, 1.0);
+        double end = (e.segment.$2 / totalDuration).clamp(0.0, 1.0);
+        return Segment(
+          start: start,
+          end: end,
+          color: blockConfig._getColor(e.segmentType),
+        );
+      }),
+    );
   }
 
   void onAddItem(Object item) {
@@ -227,7 +257,7 @@ mixin BlockMixin on GetxController {
     if (autoPlay && Pref.blockToast) {
       _showBlockToast('已跳过${item.segmentType.shortTitle}片段');
     }
-    if (isBlock && Pref.blockTrack) {
+    if (isBlock && Pref.blockTrack && item.uuid.isNotEmpty) {
       SponsorBlock.viewedVideoSponsorTime(item.uuid);
     }
   }
@@ -258,6 +288,10 @@ mixin BlockMixin on GetxController {
   }
 
   void _showVoteDialog(SegmentModel segment) {
+    if (segment.uuid.isEmpty) {
+      _showBlockToast('该片段不支持投票');
+      return;
+    }
     showDialog(
       context: Get.context!,
       builder: (context) => SimpleDialog(
@@ -302,6 +336,12 @@ mixin BlockMixin on GetxController {
         clipBehavior: .hardEdge,
         contentPadding: const .symmetric(vertical: 10),
         children: SegmentType.values
+            // 服务端只接受与片段操作类型匹配的类别
+            .where(
+              (item) =>
+                  item != segment.segmentType &&
+                  item.toActionType.contains(segment.actionType),
+            )
             .map(
               (item) => ListTile(
                 dense: true,

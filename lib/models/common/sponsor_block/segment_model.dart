@@ -1,3 +1,4 @@
+import 'package:PiliPlus/models/common/sponsor_block/action_type.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/models_new/sponsor_block/segment_item.dart';
@@ -10,11 +11,13 @@ class SegmentModel implements Comparable<SegmentModel> {
     required this.segmentType,
     required this.segment,
     required this.skipType,
+    this.actionType = ActionType.skip,
   });
   final String uuid;
   final SegmentType segmentType;
   final (int, int) segment;
   final SkipType skipType;
+  final ActionType actionType;
   bool hasSkipped = false;
 
   factory SegmentModel.fromItemModel(
@@ -40,6 +43,9 @@ class SegmentModel implements Comparable<SegmentModel> {
       segmentType: segmentType,
       segment: segment,
       skipType: skipType,
+      // 服务端投票时要求类别与片段的操作类型匹配
+      actionType:
+          ActionType.values.asNameMap()[model.actionType] ?? ActionType.skip,
     );
   }
 

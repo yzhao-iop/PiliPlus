@@ -114,7 +114,7 @@ enum SegmentType {
   ),
   ;
 
-  /// from https://github.com/hanydd/BilibiliSponsorBlock/blob/master/public/_locales/zh_CN/messages.json
+  /// from https://github.com/yingluom/BilibiliSponsorBlock/blob/master/public/_locales/zh_CN/messages.json
   final String title;
   final String shortTitle;
   final String description;

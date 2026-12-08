@@ -347,7 +347,7 @@ class VideoDetailController extends GetxController
     if (plPlayerController.enableBlock) {
       resetBlock();
       if (entry.segments case final list? when list.isNotEmpty) {
-        handleSBData(list);
+        handleSBData(list, duration: entry.totalTimeMilli);
       }
     }
   }
@@ -877,9 +877,6 @@ class VideoDetailController extends GetxController
 
   @pragma('vm:prefer-inline')
   Future<void> _queryVideoUrl(bool fromReset, bool autoFullScreenFlag) async {
-    if (plPlayerController.enableSponsorBlock && isBlock && !fromReset) {
-      querySponsorBlock(bvid: bvid, cid: cid.value);
-    }
     if (PlatformUtils.isMobile || Platform.isLinux) {
       final isWiFi = await ConnectivityUtils.isWiFi;
       if (plPlayerController.cacheVideoQa == null) {
@@ -898,6 +895,17 @@ class VideoDetailController extends GetxController
 
     if (result case Success(:final response)) {
       data = response;
+      if (!fromReset && plPlayerController.enableSponsorBlock && isBlock) {
+        // 此时已拿到视频时长，可用于合并搬运视频片段及绘制进度条
+        final length = data.timeLength;
+        querySponsorBlock(
+          bvid: bvid,
+          cid: cid.value,
+          duration: length != null && length > 0
+              ? (length / 1000).round()
+              : null,
+        );
+      }
       if (data.dash != null) await _supplementVideoQualities();
 
       languages.value = data.language?.items;

@@ -40,13 +40,12 @@ import 'package:PiliPlus/utils/login_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
-import 'package:PiliPlus/utils/utils.dart';
-import 'package:crypto/crypto.dart';
 import 'package:flex_seed_scheme/flex_seed_scheme.dart' show FlexSchemeVariant;
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/v4.dart';
 
 abstract final class Pref {
   static final Box _setting = GStorage.setting;
@@ -333,23 +332,48 @@ abstract final class Pref {
   );
 
   static String get blockUserID {
-    String? blockUserID = _setting.get(SettingBoxKey.blockUserID);
-    if (blockUserID == null || blockUserID.isEmpty) {
-      blockUserID = Digest(
-        List.generate(16, (_) => Utils.random.nextInt(256)),
-      ).toString();
-      _setting.put(SettingBoxKey.blockUserID, blockUserID);
+    final String? value = _setting.get(SettingBoxKey.blockUserID);
+    if (value != null && blockUserIDRegExp.hasMatch(value)) {
+      final userID = value.toLowerCase();
+      if (userID != value) {
+        _setting.put(SettingBoxKey.blockUserID, userID);
+      }
+      return userID;
     }
-    return blockUserID;
+    // 社区版服务端要求 UUID 格式的安装令牌
+    final userID = const UuidV4().generate().toLowerCase();
+    _setting.put(SettingBoxKey.blockUserID, userID);
+    return userID;
   }
+
+  static final RegExp blockUserIDRegExp = RegExp(
+    r'^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$',
+    caseSensitive: false,
+  );
 
   static bool get blockToast =>
       _setting.get(SettingBoxKey.blockToast, defaultValue: true);
 
-  static String get blockServer => _setting.get(
-    SettingBoxKey.blockServer,
-    defaultValue: HttpString.sponsorBlockBaseUrl,
-  );
+  static const _deadBlockServers = {
+    'bsbsb.top',
+    'www.bsbsb.top',
+    'bsbsb.cc',
+    'www.bsbsb.cc',
+  };
+
+  static String get blockServer {
+    final String server = _setting.get(
+      SettingBoxKey.blockServer,
+      defaultValue: HttpString.sponsorBlockBaseUrl,
+    );
+    // 迁移已失效的旧版服务器
+    final host = Uri.tryParse(server)?.host.toLowerCase();
+    if (host != null && _deadBlockServers.contains(host)) {
+      _setting.put(SettingBoxKey.blockServer, HttpString.sponsorBlockBaseUrl);
+      return HttpString.sponsorBlockBaseUrl;
+    }
+    return server;
+  }
 
   static bool get blockTrack =>
       _setting.get(SettingBoxKey.blockTrack, defaultValue: !kDebugMode);

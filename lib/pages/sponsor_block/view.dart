@@ -13,14 +13,13 @@ import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
-import 'package:PiliPlus/utils/utils.dart';
-import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/v4.dart';
 
 class SponsorBlockPage extends StatefulWidget {
   const SponsorBlockPage({super.key});
@@ -30,7 +29,7 @@ class SponsorBlockPage extends StatefulWidget {
 }
 
 class _SponsorBlockPageState extends State<SponsorBlockPage> {
-  final _url = 'https://github.com/hanydd/BilibiliSponsorBlock';
+  final _url = 'https://github.com/yingluom/BilibiliSponsorBlock';
   final _textController = TextEditingController();
   double _blockLimit = Pref.blockLimit;
   final _blockSettings = Pref.blockSettings;
@@ -58,15 +57,11 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
   }
 
   Future<void> _checkServerStatus() async {
-    _serverStatus.value = (await SponsorBlock.uptimeStatus()).isSuccess;
+    _serverStatus.value = (await SponsorBlock.readyStatus()).isSuccess;
   }
 
   Future<void> _getUserInfo() async {
-    _userInfo.value = await SponsorBlock.userInfo(const [
-      'viewCount',
-      'minutesSaved',
-      'segmentCount',
-    ], userId: _userId);
+    _userInfo.value = await SponsorBlock.userInfo();
   }
 
   Widget _blockLimitItem(
@@ -160,12 +155,12 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                   autofocus: true,
                   controller: _textController,
                   inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z\d]+')),
+                    FilteringTextInputFormatter.allow(RegExp(r'[a-fA-F\d-]+')),
                   ],
                   decoration: const InputDecoration(errorMaxLines: 2),
                   validator: (value) {
-                    if ((value?.length ?? -1) < 30) {
-                      return '用户ID要求至少为30个字符长度的纯字符串';
+                    if (!Pref.blockUserIDRegExp.hasMatch(value ?? '')) {
+                      return '用户ID必须为UUID格式的安装令牌';
                     }
                     return null;
                   },
@@ -174,9 +169,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                   TextButton(
                     onPressed: () {
                       Get.back();
-                      _userId = Digest(
-                        List.generate(16, (_) => Utils.random.nextInt(256)),
-                      ).toString();
+                      _userId = const UuidV4().generate().toLowerCase();
                       setting.put(SettingBoxKey.blockUserID, _userId);
                       (context as Element).markNeedsBuild();
                     },
@@ -195,7 +188,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                     onPressed: () {
                       if (key.currentState?.validate() == true) {
                         Get.back();
-                        _userId = _textController.text;
+                        _userId = _textController.text.toLowerCase();
                         setting.put(SettingBoxKey.blockUserID, _userId);
                         (context as Element).markNeedsBuild();
                       }
