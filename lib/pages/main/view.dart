@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/floating_navigation_bar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/main_layout.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
@@ -53,6 +54,7 @@ class _MainAppState extends PopScopeState<MainApp>
     if (!Platform.isMacOS) {
       PiliScheme.init();
     }
+    GlassEffect.revision.addListener(_onGlassEffectChanged);
   }
 
   @override
@@ -114,7 +116,14 @@ class _MainAppState extends PopScopeState<MainApp>
     removeObserverMobile(this);
     PiliScheme.listener?.cancel();
     GStorage.close();
+    GlassEffect.revision.removeListener(_onGlassEffectChanged);
     super.dispose();
+  }
+
+  void _onGlassEffectChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   bool _handleKeyEvent(KeyEvent event) {
@@ -151,9 +160,21 @@ class _MainAppState extends PopScopeState<MainApp>
   Widget? get _bottomNav {
     Widget? bottomNav;
     if (_mainController.navigationBars.length > 1) {
+      final glass = GlassEffect.isActive;
       if (_mainController.floatingNavBar) {
         bottomNav = Obx(
           () => FloatingNavigationBar(
+            backgroundColor: glass ? Colors.transparent : null,
+            surfaceTintColor: glass ? Colors.transparent : null,
+            elevation: glass ? 0 : null,
+            background: glass
+                ? GlassSurface(
+                    borderRadius: const BorderRadius.all(
+                      Radius.circular(32),
+                    ),
+                    child: const SizedBox.expand(),
+                  )
+                : null,
             onDestinationSelected: _mainController.setIndex,
             selectedIndex: _mainController.selectedIndex.value,
             destinations: _mainController.navigationBars
@@ -168,40 +189,49 @@ class _MainAppState extends PopScopeState<MainApp>
           ),
         );
       } else if (_mainController.enableMYBar) {
-        bottomNav = Obx(
-          () => NavigationBar(
-            maintainBottomViewPadding: true,
-            onDestinationSelected: _mainController.setIndex,
-            selectedIndex: _mainController.selectedIndex.value,
-            destinations: _mainController.navigationBars
-                .map(
-                  (e) => NavigationDestination(
-                    label: e.label,
-                    icon: _buildIcon(type: e),
-                    selectedIcon: _buildIcon(type: e, selected: true),
-                  ),
-                )
-                .toList(),
+        bottomNav = GlassSurface(
+          child: Obx(
+            () => NavigationBar(
+              maintainBottomViewPadding: true,
+              backgroundColor: glass ? Colors.transparent : null,
+              surfaceTintColor: glass ? Colors.transparent : null,
+              elevation: glass ? 0 : null,
+              onDestinationSelected: _mainController.setIndex,
+              selectedIndex: _mainController.selectedIndex.value,
+              destinations: _mainController.navigationBars
+                  .map(
+                    (e) => NavigationDestination(
+                      label: e.label,
+                      icon: _buildIcon(type: e),
+                      selectedIcon: _buildIcon(type: e, selected: true),
+                    ),
+                  )
+                  .toList(),
+            ),
           ),
         );
       } else {
-        bottomNav = Obx(
-          () => BottomNavigationBar(
-            currentIndex: _mainController.selectedIndex.value,
-            onTap: _mainController.setIndex,
-            iconSize: 16,
-            selectedFontSize: 12,
-            unselectedFontSize: 12,
-            type: .fixed,
-            items: _mainController.navigationBars
-                .map(
-                  (e) => BottomNavigationBarItem(
-                    label: e.label,
-                    icon: _buildIcon(type: e),
-                    activeIcon: _buildIcon(type: e, selected: true),
-                  ),
-                )
-                .toList(),
+        bottomNav = GlassSurface(
+          child: Obx(
+            () => BottomNavigationBar(
+              currentIndex: _mainController.selectedIndex.value,
+              onTap: _mainController.setIndex,
+              iconSize: 16,
+              selectedFontSize: 12,
+              unselectedFontSize: 12,
+              type: .fixed,
+              backgroundColor: glass ? Colors.transparent : null,
+              elevation: glass ? 0 : null,
+              items: _mainController.navigationBars
+                  .map(
+                    (e) => BottomNavigationBarItem(
+                      label: e.label,
+                      icon: _buildIcon(type: e),
+                      activeIcon: _buildIcon(type: e, selected: true),
+                    ),
+                  )
+                  .toList(),
+            ),
           ),
         );
       }
@@ -249,61 +279,65 @@ class _MainAppState extends PopScopeState<MainApp>
                       (_mainController.hideSideBarLabel ? 80 : 130) +
                       _padding.left,
                 ),
-                child: NavigationDrawer(
-                  /// apply `lib/scripts/navigation_drawer.patch`
-                  flex: 5,
-                  backgroundColor: Colors.transparent,
-                  onDestinationSelected: _mainController.setIndex,
-                  selectedIndex: _mainController.selectedIndex.value,
-                  header: Expanded(flex: 4, child: userAndSearchVertical()),
-                  tilePadding: const .symmetric(vertical: 5, horizontal: 12),
-                  indicatorShape: _mainController.hideSideBarLabel
-                      ? const RoundedRectangleBorder(
-                          borderRadius: .all(.circular(12)),
-                        )
-                      : const RoundedRectangleBorder(
-                          borderRadius: .all(.circular(16)),
-                        ),
-                  children: _mainController.navigationBars
-                      .map(
-                        (e) => NavigationDrawerDestination(
-                          label: _mainController.hideSideBarLabel
-                              ? Semantics(
-                                  label: e.label,
-                                  child: const SizedBox.shrink(),
-                                )
-                              : Text(e.label),
-                          icon: _buildIcon(type: e),
-                          selectedIcon: _buildIcon(
-                            type: e,
-                            selected: true,
+                child: GlassSurface(
+                  child: NavigationDrawer(
+                    /// apply `lib/scripts/navigation_drawer.patch`
+                    flex: 5,
+                    backgroundColor: Colors.transparent,
+                    onDestinationSelected: _mainController.setIndex,
+                    selectedIndex: _mainController.selectedIndex.value,
+                    header: Expanded(flex: 4, child: userAndSearchVertical()),
+                    tilePadding: const .symmetric(vertical: 5, horizontal: 12),
+                    indicatorShape: _mainController.hideSideBarLabel
+                        ? const RoundedRectangleBorder(
+                            borderRadius: .all(.circular(12)),
+                          )
+                        : const RoundedRectangleBorder(
+                            borderRadius: .all(.circular(16)),
                           ),
-                        ),
-                      )
-                      .toList(),
+                    children: _mainController.navigationBars
+                        .map(
+                          (e) => NavigationDrawerDestination(
+                            label: _mainController.hideSideBarLabel
+                                ? Semantics(
+                                    label: e.label,
+                                    child: const SizedBox.shrink(),
+                                  )
+                                : Text(e.label),
+                            icon: _buildIcon(type: e),
+                            selectedIcon: _buildIcon(
+                              type: e,
+                              selected: true,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
                 ),
               ),
             ),
           ),
         );
       }
-      return Obx(
-        () => NavigationRail(
-          groupAlignment: 0.5,
-          labelType: _mainController.hideSideBarLabel ? .none : .selected,
-          leading: userAndSearchVertical(),
-          backgroundColor: Colors.transparent,
-          onDestinationSelected: _mainController.setIndex,
-          selectedIndex: _mainController.selectedIndex.value,
-          destinations: _mainController.navigationBars
-              .map(
-                (e) => NavigationRailDestination(
-                  label: Text(e.label),
-                  icon: _buildIcon(type: e),
-                  selectedIcon: _buildIcon(type: e, selected: true),
-                ),
-              )
-              .toList(),
+      return GlassSurface(
+        child: Obx(
+          () => NavigationRail(
+            groupAlignment: 0.5,
+            labelType: _mainController.hideSideBarLabel ? .none : .selected,
+            leading: userAndSearchVertical(),
+            backgroundColor: Colors.transparent,
+            onDestinationSelected: _mainController.setIndex,
+            selectedIndex: _mainController.selectedIndex.value,
+            destinations: _mainController.navigationBars
+                .map(
+                  (e) => NavigationRailDestination(
+                    label: Text(e.label),
+                    icon: _buildIcon(type: e),
+                    selectedIcon: _buildIcon(type: e, selected: true),
+                  ),
+                )
+                .toList(),
+          ),
         ),
       );
     }

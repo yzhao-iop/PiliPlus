@@ -243,6 +243,11 @@
 - [flutter_meedu_videoplayer](https://github.com/zezo357/flutter_meedu_videoplayer)
 - [media-kit](https://github.com/media-kit/media-kit)
 - [dio](https://pub.dev/packages/dio)
+- [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets) (sdegenaar)
+- [liquid_glass_renderer](https://github.com/whynotmake-it/flutter_liquid_glass/tree/main/packages/liquid_glass_renderer) (Tim Lehmann)
+- [Liquid Glass](https://developer.apple.com/design/human-interface-guidelines/materials) (Apple Human Interface Guidelines)
+- [ColorOS 17 设计规范](https://costben.github.io/coui17/zh_CN/guide/specification) (ColorOS Design)
+- [ColorOS 17 模糊规范](https://costben.github.io/coui17/zh_CN/guide/blur) (ColorOS Design)
 - 等等
 
 <br/>

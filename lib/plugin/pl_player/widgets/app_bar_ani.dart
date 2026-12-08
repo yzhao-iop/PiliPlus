@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -49,20 +50,42 @@ class AppBarAni extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SlideTransition(
-      position: controller.drive(isTop ? _topPos : _bottomPos),
-      child: DecoratedBox(
+    final content = removeSafeArea
+        ? child
+        : ViewSafeArea(
+            left: isFullScreen,
+            right: isFullScreen,
+            child: child,
+          );
+    Widget bar;
+    if (!isTop && GlassEffect.isActive) {
+      // 玻璃仅用于底部控制栏, 顶部保留渐变.
+      bar = GlassSurface(
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: <Color>[
+                Color(0x00000000),
+                Color(0x66000000),
+              ],
+            ),
+          ),
+          child: content,
+        ),
+      );
+    } else {
+      bar = DecoratedBox(
         decoration: BoxDecoration(
           gradient: isTop ? _topDecoration : _bottomDecoration,
         ),
-        child: removeSafeArea
-            ? child
-            : ViewSafeArea(
-                left: isFullScreen,
-                right: isFullScreen,
-                child: child,
-              ),
-      ),
+        child: content,
+      );
+    }
+    return SlideTransition(
+      position: controller.drive(isTop ? _topPos : _bottomPos),
+      child: bar,
     );
   }
 }

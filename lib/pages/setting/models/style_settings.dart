@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/emote_tooltip.dart'
     show enableEmoteTooltip;
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/common/widgets/scale_app.dart';
@@ -15,6 +16,8 @@ import 'package:PiliPlus/common/widgets/stateful_builder.dart';
 import 'package:PiliPlus/models/common/bar_hide_type.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamic_badge_mode.dart';
 import 'package:PiliPlus/models/common/dynamic/up_panel_position.dart';
+import 'package:PiliPlus/models/common/glass_effect_type.dart';
+import 'package:PiliPlus/models/common/glass_preset_type.dart';
 import 'package:PiliPlus/models/common/home_tab_type.dart';
 import 'package:PiliPlus/models/common/member/tab_type.dart';
 import 'package:PiliPlus/models/common/mine_tab_type.dart';
@@ -361,6 +364,38 @@ List<SettingsModel> get styleSettings => [
         Get.updateMyAppTheme();
       }
     },
+  ),
+  PopupModel(
+    leading: const Icon(Icons.blur_on_outlined),
+    title: '透明玻璃效果',
+    value: () => Pref.glassEffect,
+    items: GlassEffectType.values,
+    onSelected: (value, setState) {
+      GStorage.setting
+          .put(SettingBoxKey.glassEffect, value.index)
+          .whenComplete(() {
+            setState();
+            GlassEffect.notifyChanged();
+          });
+    },
+  ),
+  ConditionalModel(
+    rebuildOn: GlassEffect.revision,
+    visible: () => GlassEffect.isActive && !GlassEffect.isNative,
+    model: PopupModel(
+      leading: const Icon(Icons.layers_outlined),
+      title: '玻璃风格',
+      value: () => Pref.glassPreset,
+      items: GlassPresetType.values,
+      onSelected: (value, setState) {
+        GStorage.setting
+            .put(SettingBoxKey.glassPreset, value.index)
+            .whenComplete(() {
+              setState();
+              GlassEffect.notifyChanged();
+            });
+      },
+    ),
   ),
   NormalModel(
     onTap: (context, setState) => Get.toNamed('/colorSetting'),

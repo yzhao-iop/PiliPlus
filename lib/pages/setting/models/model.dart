@@ -105,6 +105,45 @@ class PopupModel<T extends EnumWithLabel> extends SettingsModel {
   );
 }
 
+/// 按 [visible] 显示或隐藏 [model], 并在 [rebuildOn] 通知时重新判断.
+///
+/// 设置列表在页面初始化时缓存, 依赖运行时状态的设置项需借助它显示或隐藏.
+class ConditionalModel extends SettingsModel {
+  const ConditionalModel({
+    required this.model,
+    required this.visible,
+    this.rebuildOn,
+  });
+
+  final SettingsModel model;
+  final bool Function() visible;
+
+  /// 变化时重新判断 [visible]; 为空则只在构建时判断一次.
+  final Listenable? rebuildOn;
+
+  @override
+  String? get title => visible() ? model.title : null;
+
+  @override
+  String get effectiveTitle => visible() ? model.effectiveTitle : '';
+
+  @override
+  String? get effectiveSubtitle => visible() ? model.effectiveSubtitle : null;
+
+  @override
+  Widget get widget {
+    final rebuildOn = this.rebuildOn;
+    if (rebuildOn == null) {
+      return visible() ? model.widget : const SizedBox.shrink();
+    }
+    return AnimatedBuilder(
+      animation: rebuildOn,
+      builder: (context, _) =>
+          visible() ? model.widget : const SizedBox.shrink(),
+    );
+  }
+}
+
 class NormalModel extends SettingsModel {
   @override
   final String? title;

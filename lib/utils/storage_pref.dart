@@ -9,6 +9,8 @@ import 'package:PiliPlus/models/common/dynamic/dynamic_badge_mode.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
 import 'package:PiliPlus/models/common/dynamic/up_panel_position.dart';
 import 'package:PiliPlus/models/common/follow_order_type.dart';
+import 'package:PiliPlus/models/common/glass_effect_type.dart';
+import 'package:PiliPlus/models/common/glass_preset_type.dart';
 import 'package:PiliPlus/models/common/member/tab_type.dart';
 import 'package:PiliPlus/models/common/mine_tab_type.dart';
 import 'package:PiliPlus/models/common/msg/msg_unread_type.dart';
@@ -1103,6 +1105,16 @@ abstract final class Pref {
 
   static bool get floatingNavBar =>
       _setting.get(SettingBoxKey.floatingNavBar, defaultValue: false);
+
+  static GlassEffectType get glassEffect => GlassEffectType.values[_setting.get(
+    SettingBoxKey.glassEffect,
+    defaultValue: GlassEffectType.followSystem.index,
+  )];
+
+  static GlassPresetType get glassPreset => GlassPresetType.values[_setting.get(
+    SettingBoxKey.glassPreset,
+    defaultValue: GlassPresetType.colorOS17.index,
+  )];
 
   static bool get removeSafeArea =>
       _setting.get(SettingBoxKey.removeSafeArea, defaultValue: false);
