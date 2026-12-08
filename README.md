@@ -37,6 +37,12 @@
 
 [![Packaging status](https://repology.org/badge/vertical-allrepos/piliplus.svg)](https://repology.org/project/piliplus/versions)
 
+## 本仓库改动
+
+- **空降助手**: 已适配社区维护版 [BilibiliSponsorBlock](https://github.com/yingluom/BilibiliSponsorBlock). 原 bsbsb.top/bsbsb.cc 服务已失效, 应用会自动迁移到社区版接口; 安装令牌改为 UUID 格式, 并支持合并已绑定搬运视频的片段.
+- **发评反诈**: 外部应用 "哔哩发评反诈" 未安装或启动失败时, 会提示原因并回退到内置检查, 不再无响应; 同时修复了视频/专栏/动态等页面 sourceId 的传递.
+- **构建**: 需要打过补丁的 Flutter 3.47.9 与 material_ui, 补丁脚本见 `lib/scripts/patch.ps1`; 当前 Android 产物为 arm64-v8a APK, 约 25 MB.
+
 ## refactor
 
 - [ ] gRPC [wip]
