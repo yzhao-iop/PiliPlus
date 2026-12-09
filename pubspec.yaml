@@ -262,6 +262,9 @@ flutter_native_splash:
 flutter:
   uses-material-design: true
 
+  shaders:
+    - shaders/coloros_glass.frag
+
   assets:
     - path: assets/images/
     - path: assets/images/logo/

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/back_detector.dart';
+import 'package:PiliPlus/common/widgets/coloros_glass.dart';
 import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/common/widgets/glass_backdrop.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
@@ -100,6 +101,11 @@ void main() async {
     await LiquidGlassWidgets.initialize();
   } catch (e) {
     if (kDebugMode) debugPrint('LiquidGlass init error: $e');
+  }
+  try {
+    await ColorOsGlassProgram.initialize();
+  } catch (e) {
+    if (kDebugMode) debugPrint('ColorOsGlass init error: $e');
   }
   MediaKit.ensureInitialized();
   await _initAppPath();

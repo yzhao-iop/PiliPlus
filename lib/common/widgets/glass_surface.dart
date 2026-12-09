@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui show ImageFilter;
 
+import 'package:PiliPlus/common/widgets/coloros_glass.dart';
 import 'package:PiliPlus/models/common/glass_effect_type.dart';
 import 'package:PiliPlus/models/common/glass_preset_type.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -118,18 +119,32 @@ class GlassSurface extends StatelessWidget {
 
   /// 液态玻璃回退路径.
   ///
-  /// premium 在 Impeller 上启用完整着色器管线 (实时采样背景并折射),
+  /// 液态玻璃预设优先使用 [ColorOsGlass]: 移植自 Backdrop 的 SDF
+  /// 折射着色器, 在 Impeller 上实时采样背景并做折射, 饱和与边缘光影.
+  /// 简洁预设或着色器不可用时回退为 `liquid_glass_widgets` 的
+  /// [GlassContainer], premium 在 Impeller 上启用完整着色器管线,
   /// 其余情况由库自动降级为 lightweight 着色器.
   Widget _buildFallback(BuildContext context, Widget child) {
     final isDark = Theme.of(context).brightness == .dark;
+    final effectiveQuality =
+        quality ??
+        (Pref.glassPreset == .liquidGlass
+            ? GlassQuality.premium
+            : GlassQuality.standard);
+    if (Pref.glassPreset == .liquidGlass &&
+        effectiveQuality == GlassQuality.premium &&
+        ColorOsGlassProgram.isAvailable) {
+      return ColorOsGlass(
+        borderRadius: borderRadius,
+        tint: tint,
+        blurSigma: blurSigma,
+        child: child,
+      );
+    }
     final radius = _uniformRadius;
     final surface = GlassContainer(
       useOwnLayer: true,
-      quality:
-          quality ??
-          (Pref.glassPreset == .liquidGlass
-              ? GlassQuality.premium
-              : GlassQuality.standard),
+      quality: effectiveQuality,
       settings: _resolveSettings(isDark),
       platformViewBackdrop: platformViewBackdrop,
       shape: radius > 0
