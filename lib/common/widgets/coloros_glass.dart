@@ -85,31 +85,31 @@ class ColorOsGlassStyle {
   /// 高亮背景的压暗程度.
   final double bodyShade;
 
-  /// 浅色模式: 半透明白纱, 让玻璃上的文字清晰可读.
+  /// 浅色模式: 白纱加去饱和, 背景只留下柔和的雾状色彩, 文字清晰可读.
   static const light = ColorOsGlassStyle(
-    tint: Color(0x85FFFFFF),
+    tint: Color(0xADFFFFFF),
     blurSigma: 16,
     refractionHeight: 26,
     refractionAmount: 18,
     rimWidth: 2.5,
-    rimLight: 0.55,
+    rimLight: 0.60,
     rimShade: 0.30,
     lightAngle: -1.5708,
-    saturation: 2.0,
-    bodyShade: 0.06,
+    saturation: 0.55,
+    bodyShade: 0.04,
   );
 
-  /// 深色模式: 半透明黑纱, 保持背景色彩但不刺眼.
+  /// 深色模式: 黑纱加去饱和, 保持背景层次但不刺眼.
   static const dark = ColorOsGlassStyle(
-    tint: Color(0x61000000),
+    tint: Color(0xA6000000),
     blurSigma: 16,
     refractionHeight: 26,
     refractionAmount: 18,
     rimWidth: 2.5,
-    rimLight: 0.40,
+    rimLight: 0.45,
     rimShade: 0.45,
     lightAngle: -1.5708,
-    saturation: 1.7,
+    saturation: 0.60,
     bodyShade: 0.10,
   );
 }
