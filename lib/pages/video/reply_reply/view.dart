@@ -3,6 +3,8 @@ import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass_backdrop.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart' show GlassEffect;
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -143,41 +145,45 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   @override
   Widget buildPage() {
     Widget child() => enableSlide ? slideList() : buildList();
-    return SimpleColoredBox(
-      color: theme.canvasColor,
-      child: MiniScaffold(
-        body: widget.isVideoDetail
-            ? Column(
-                children: [
-                  Container(
-                    height: 45,
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(
-                          width: 1,
-                          color: theme.dividerColor.withValues(alpha: 0.1),
-                        ),
+    final page = MiniScaffold(
+      body: widget.isVideoDetail
+          ? Column(
+              children: [
+                Container(
+                  height: 45,
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        width: 1,
+                        color: theme.dividerColor.withValues(alpha: 0.1),
                       ),
                     ),
-                    padding: const EdgeInsets.only(left: 12, right: 2),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: <Widget>[
-                        Text(isDialogue ? '对话列表' : '评论详情'),
-                        IconButton(
-                          tooltip: '关闭',
-                          icon: const Icon(Icons.close, size: 20),
-                          onPressed: Get.back,
-                        ),
-                      ],
-                    ),
                   ),
-                  Expanded(child: child()),
-                ],
-              )
-            : child(),
-      ),
+                  padding: const EdgeInsets.only(left: 12, right: 2),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: <Widget>[
+                      Text(isDialogue ? '对话列表' : '评论详情'),
+                      IconButton(
+                        tooltip: '关闭',
+                        icon: const Icon(Icons.close, size: 20),
+                        onPressed: Get.back,
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(child: child()),
+              ],
+            )
+          : child(),
     );
+    if (widget.isVideoDetail && GlassEffect.isActive) {
+      // 视频页里的评论详情是底部弹层, 没有 SimpleScaffold 铺底,
+      // 玻璃模式下画布透明, 需要自己铺页面底色, 否则会透出下层的
+      // 评论列表.
+      return GlassPageSurface(child: page);
+    }
+    return SimpleColoredBox(color: theme.canvasColor, child: page);
   }
 
   ReplyInfo? get firstFloor => widget.firstFloor ?? controller.firstFloor.value;

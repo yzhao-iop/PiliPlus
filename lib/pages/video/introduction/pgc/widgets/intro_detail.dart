@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/widgets/glass_backdrop.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart' show GlassEffect;
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show tabBarScrollPhysics;
@@ -50,46 +52,50 @@ class _IntroDetailState extends State<PgcIntroPanel>
 
   @override
   Widget buildPage() {
-    return Material(
-      color: theme.colorScheme.surface,
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: TabBar(
-                  controller: _tabController,
-                  dividerHeight: 0,
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.start,
-                  dividerColor: Colors.transparent,
-                  tabs: const [
-                    Tab(text: '详情'),
-                    Tab(text: '点评'),
-                  ],
-                  onTap: (index) {
-                    if (!_tabController.indexIsChanging) {
-                      if (index == 0) {
-                        _controller.animToTop();
-                      }
+    final page = Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TabBar(
+                controller: _tabController,
+                dividerHeight: 0,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                dividerColor: Colors.transparent,
+                tabs: const [
+                  Tab(text: '详情'),
+                  Tab(text: '点评'),
+                ],
+                onTap: (index) {
+                  if (!_tabController.indexIsChanging) {
+                    if (index == 0) {
+                      _controller.animToTop();
                     }
-                  },
-                ),
+                  }
+                },
               ),
-              IconButton(
-                tooltip: '关闭',
-                icon: const Icon(Icons.close, size: 20),
-                onPressed: Get.back,
-              ),
-              const SizedBox(width: 2),
-            ],
-          ),
-          Expanded(
-            child: enableSlide ? slideList() : buildList(),
-          ),
-        ],
-      ),
+            ),
+            IconButton(
+              tooltip: '关闭',
+              icon: const Icon(Icons.close, size: 20),
+              onPressed: Get.back,
+            ),
+            const SizedBox(width: 2),
+          ],
+        ),
+        Expanded(
+          child: enableSlide ? slideList() : buildList(),
+        ),
+      ],
     );
+    if (GlassEffect.isActive) {
+      // 玻璃模式下画布透明, 以底部弹层呈现时需要自己铺页面底色.
+      return GlassPageSurface(
+        child: Material(color: Colors.transparent, child: page),
+      );
+    }
+    return Material(color: theme.colorScheme.surface, child: page);
   }
 
   @override

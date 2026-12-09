@@ -3,6 +3,8 @@ import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart'
     show displacement;
+import 'package:PiliPlus/common/widgets/glass_backdrop.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart' show GlassEffect;
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
@@ -87,11 +89,16 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      child: Obx(
-        () => _buildUserPage(_controller.userState.value),
-      ),
+    final page = Obx(
+      () => _buildUserPage(_controller.userState.value),
     );
+    if (GlassEffect.isActive) {
+      // 玻璃模式下画布透明, 以底部弹层呈现时需要自己铺页面底色.
+      return GlassPageSurface(
+        child: Material(color: Colors.transparent, child: page),
+      );
+    }
+    return Material(child: page);
   }
 
   Future<void> _loadPrevAndKeepPos() async {

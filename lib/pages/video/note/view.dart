@@ -1,6 +1,8 @@
 import 'package:PiliPlus/common/skeleton/video_reply.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass_backdrop.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart' show GlassEffect;
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
@@ -57,45 +59,50 @@ class _NoteListPageState extends State<NoteListPage>
 
   @override
   Widget buildPage() {
-    return Material(
-      child: MiniScaffold(
-        body: Column(
-          children: [
-            Container(
-              height: 45,
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: theme.colorScheme.outline.withValues(alpha: 0.1),
-                  ),
+    final page = MiniScaffold(
+      body: Column(
+        children: [
+          Container(
+            height: 45,
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: theme.colorScheme.outline.withValues(alpha: 0.1),
                 ),
               ),
-              child: Row(
-                children: [
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Obx(() {
-                      final count = _controller.count.value;
-                      return Text(
-                        '笔记${count == -1 ? '' : '($count)'}',
-                        style: const TextStyle(fontSize: 16),
-                      );
-                    }),
-                  ),
-                  IconButton(
-                    tooltip: '关闭',
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: Get.back,
-                  ),
-                  const SizedBox(width: 2),
-                ],
-              ),
             ),
-            Expanded(child: enableSlide ? slideList() : buildList()),
-          ],
-        ),
+            child: Row(
+              children: [
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Obx(() {
+                    final count = _controller.count.value;
+                    return Text(
+                      '笔记${count == -1 ? '' : '($count)'}',
+                      style: const TextStyle(fontSize: 16),
+                    );
+                  }),
+                ),
+                IconButton(
+                  tooltip: '关闭',
+                  icon: const Icon(Icons.close, size: 20),
+                  onPressed: Get.back,
+                ),
+                const SizedBox(width: 2),
+              ],
+            ),
+          ),
+          Expanded(child: enableSlide ? slideList() : buildList()),
+        ],
       ),
     );
+    if (GlassEffect.isActive) {
+      // 玻璃模式下画布透明, 以底部弹层呈现时需要自己铺页面底色.
+      return GlassPageSurface(
+        child: Material(color: Colors.transparent, child: page),
+      );
+    }
+    return Material(child: page);
   }
 
   late Key _key;

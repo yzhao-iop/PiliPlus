@@ -4,6 +4,8 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
+import 'package:PiliPlus/common/widgets/glass_backdrop.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart' show GlassEffect;
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
@@ -381,6 +383,10 @@ class _EpisodePanelState extends State<EpisodePanel>
       ],
     );
     if (!_isSidePanel) {
+      if (GlassEffect.isActive) {
+        // 玻璃模式下画布透明, 以底部弹层呈现时需要自己铺页面底色.
+        return GlassPageSurface(child: child);
+      }
       return ColoredBox(color: colorScheme.surface, child: child);
     }
     return child;

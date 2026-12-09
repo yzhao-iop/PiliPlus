@@ -4,6 +4,8 @@ import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass_backdrop.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart' show GlassEffect;
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
@@ -80,53 +82,57 @@ class _MediaListPanelState extends State<MediaListPanel>
 
   @override
   Widget buildPage() {
-    return Material(
-      color: theme.colorScheme.surface,
-      child: Column(
-        children: [
-          Container(
-            height: 45,
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.1),
-                ),
+    final page = Column(
+      children: [
+        Container(
+          height: 45,
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: theme.colorScheme.outline.withValues(alpha: 0.1),
               ),
             ),
-            child: Row(
-              children: [
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Text(
-                    widget.panelTitle ?? '稍后再看',
-                    style: const TextStyle(fontSize: 16),
-                  ),
-                ),
-                iconButton(
-                  iconSize: 20,
-                  tooltip: widget.desc ? '顺序播放' : '倒序播放',
-                  icon: widget.desc
-                      ? const Icon(MdiIcons.sortAscending)
-                      : const Icon(MdiIcons.sortDescending),
-                  onPressed: () {
-                    Get.back();
-                    widget.onReverse();
-                  },
-                ),
-                iconButton(
-                  iconSize: 20,
-                  tooltip: '关闭',
-                  icon: const Icon(Icons.close),
-                  onPressed: Get.back,
-                ),
-                const SizedBox(width: 14),
-              ],
-            ),
           ),
-          Expanded(child: enableSlide ? slideList() : buildList()),
-        ],
-      ),
+          child: Row(
+            children: [
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  widget.panelTitle ?? '稍后再看',
+                  style: const TextStyle(fontSize: 16),
+                ),
+              ),
+              iconButton(
+                iconSize: 20,
+                tooltip: widget.desc ? '顺序播放' : '倒序播放',
+                icon: widget.desc
+                    ? const Icon(MdiIcons.sortAscending)
+                    : const Icon(MdiIcons.sortDescending),
+                onPressed: () {
+                  Get.back();
+                  widget.onReverse();
+                },
+              ),
+              iconButton(
+                iconSize: 20,
+                tooltip: '关闭',
+                icon: const Icon(Icons.close),
+                onPressed: Get.back,
+              ),
+              const SizedBox(width: 14),
+            ],
+          ),
+        ),
+        Expanded(child: enableSlide ? slideList() : buildList()),
+      ],
     );
+    if (GlassEffect.isActive) {
+      // 玻璃模式下画布透明, 以底部弹层呈现时需要自己铺页面底色.
+      return GlassPageSurface(
+        child: Material(color: Colors.transparent, child: page),
+      );
+    }
+    return Material(color: theme.colorScheme.surface, child: page);
   }
 
   @override

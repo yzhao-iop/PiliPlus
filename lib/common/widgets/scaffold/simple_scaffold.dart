@@ -46,20 +46,7 @@ class SimpleScaffold extends StatelessWidget {
     // (GetX 路由不透明标志为 false, 透明页面会透出上一页).
     return Material(
       color: backgroundColor ?? (glass ? Colors.transparent : null),
-      child: glass
-          ? Stack(
-              fit: StackFit.expand,
-              children: [
-                const GlassBackdrop(),
-                ColoredBox(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.surfaceContainerLow.withValues(alpha: 0.35),
-                  child: scaffold,
-                ),
-              ],
-            )
-          : scaffold,
+      child: glass ? GlassPageSurface(child: scaffold) : scaffold,
     );
   }
 }

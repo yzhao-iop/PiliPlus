@@ -1,4 +1,6 @@
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
+import 'package:PiliPlus/common/widgets/glass_backdrop.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart' show GlassEffect;
 import 'package:PiliPlus/models_new/video/video_ai_conclusion/model_result.dart';
 import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
@@ -135,32 +137,36 @@ class _AiDetailState extends State<AiConclusionPanel>
     with SingleTickerProviderStateMixin, CommonSlideMixin {
   @override
   Widget buildPage() {
-    return Material(
-      color: theme.colorScheme.surface,
-      child: Column(
-        children: [
-          GestureDetector(
-            onTap: Get.back,
-            child: SizedBox(
-              height: 35,
-              child: Center(
-                child: Container(
-                  width: 32,
-                  height: 3,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primary,
-                    borderRadius: const BorderRadius.all(Radius.circular(3)),
-                  ),
+    final page = Column(
+      children: [
+        GestureDetector(
+          onTap: Get.back,
+          child: SizedBox(
+            height: 35,
+            child: Center(
+              child: Container(
+                width: 32,
+                height: 3,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary,
+                  borderRadius: const BorderRadius.all(Radius.circular(3)),
                 ),
               ),
             ),
           ),
-          Expanded(
-            child: enableSlide ? slideList() : buildList(),
-          ),
-        ],
-      ),
+        ),
+        Expanded(
+          child: enableSlide ? slideList() : buildList(),
+        ),
+      ],
     );
+    if (GlassEffect.isActive) {
+      // 玻璃模式下画布透明, 以底部弹层呈现时需要自己铺页面底色.
+      return GlassPageSurface(
+        child: Material(color: Colors.transparent, child: page),
+      );
+    }
+    return Material(color: theme.colorScheme.surface, child: page);
   }
 
   late Key _key;
