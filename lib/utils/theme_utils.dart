@@ -219,17 +219,12 @@ abstract final class ThemeUtils {
         popupMenuTheme: result.popupMenuTheme.copyWith(
           color: translucent(neutral, 0.90),
         ),
-        menuTheme: result.menuTheme.copyWith(
-          style: result.menuTheme.style?.copyWith(
-                backgroundColor: WidgetStatePropertyAll(
-                  translucent(neutral, 0.90),
-                ),
-              ) ??
-              MenuStyle(
-                backgroundColor: WidgetStatePropertyAll(
-                  translucent(neutral, 0.90),
-                ),
-              ),
+        menuTheme: MenuThemeData(
+          style: (result.menuTheme.style ?? const MenuStyle()).copyWith(
+            backgroundColor: WidgetStatePropertyAll(
+              translucent(neutral, 0.90),
+            ),
+          ),
         ),
       );
     }
