@@ -171,12 +171,41 @@ abstract final class ThemeUtils {
       result = darkenTheme(theme);
     }
     if (GlassEffect.isActive) {
-      // 玻璃效果下让页面背景透明, 透出根部的环境渐变.
+      // 玻璃效果: 页面背景透明, 各类表面半透明, 透出根部的环境渐变.
+      final scheme = result.colorScheme;
+      Color translucent(Color color, double opacity) =>
+          color.withValues(alpha: opacity);
       result = result.copyWith(
         scaffoldBackgroundColor: Colors.transparent,
         canvasColor: Colors.transparent,
+        cardColor: translucent(scheme.surfaceContainerLow, 0.50),
+        colorScheme: scheme.copyWith(
+          surface: translucent(scheme.surface, 0.55),
+          surfaceDim: translucent(scheme.surfaceDim, 0.60),
+          surfaceBright: translucent(scheme.surfaceBright, 0.60),
+          surfaceContainerLowest: translucent(
+            scheme.surfaceContainerLowest,
+            0.40,
+          ),
+          surfaceContainerLow: translucent(scheme.surfaceContainerLow, 0.50),
+          surfaceContainer: translucent(scheme.surfaceContainer, 0.55),
+          surfaceContainerHigh: translucent(scheme.surfaceContainerHigh, 0.65),
+          surfaceContainerHighest: translucent(
+            scheme.surfaceContainerHighest,
+            0.70,
+          ),
+        ),
         appBarTheme: result.appBarTheme.copyWith(
-          backgroundColor: Colors.transparent,
+          backgroundColor: translucent(scheme.surface, 0.55),
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+        ),
+        dialogTheme: result.dialogTheme.copyWith(
+          backgroundColor: translucent(scheme.surfaceContainerHigh, 0.78),
+        ),
+        bottomSheetTheme: result.bottomSheetTheme.copyWith(
+          backgroundColor: translucent(scheme.surfaceContainerLow, 0.72),
+          surfaceTintColor: Colors.transparent,
         ),
       );
     }

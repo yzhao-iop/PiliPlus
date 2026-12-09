@@ -5,10 +5,19 @@ import 'package:material_ui/material_ui.dart';
 /// 全 App 的环境渐变背景.
 ///
 /// 液态玻璃需要背后有色彩层次才能呈现透光与折射, 这里在页面内容之后
-/// 绘制一层低饱和的环境渐变, 颜色取自当前主题色板.
+/// 绘制一层低饱和的彩色渐变: 色相取自当前主题色板, 并混合固定的
+/// 蓝, 紫, 青三色, 保证灰色系主题下也有明显的色彩.
 /// 纯黑主题下保持纯黑, 不绘制渐变.
 class GlassBackdrop extends StatelessWidget {
   const GlassBackdrop({super.key});
+
+  /// 把主题色与固定色相混合, 既跟随主题又保证有颜色.
+  static Color _blob(
+    Color base,
+    Color accent,
+    double amount,
+    double alpha,
+  ) => Color.lerp(base, accent, amount)!.withValues(alpha: alpha);
 
   @override
   Widget build(BuildContext context) {
@@ -26,15 +35,20 @@ class GlassBackdrop extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             ColoredBox(
-              color: isDark ? const Color(0xFF0E0E12) : const Color(0xFFF5F5F9),
+              color: isDark ? const Color(0xFF0B0D12) : const Color(0xFFF1F3FA),
             ),
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: RadialGradient(
                   center: const Alignment(-0.9, -1),
-                  radius: 1.6,
+                  radius: 1.5,
                   colors: [
-                    scheme.primary.withValues(alpha: isDark ? 0.28 : 0.18),
+                    _blob(
+                      scheme.primary,
+                      const Color(0xFF6EA8FF),
+                      0.55,
+                      isDark ? 0.45 : 0.55,
+                    ),
                     Colors.transparent,
                   ],
                 ),
@@ -43,10 +57,15 @@ class GlassBackdrop extends StatelessWidget {
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: RadialGradient(
-                  center: const Alignment(1, 0.2),
+                  center: const Alignment(1, 0.15),
                   radius: 1.3,
                   colors: [
-                    scheme.tertiary.withValues(alpha: isDark ? 0.18 : 0.12),
+                    _blob(
+                      scheme.tertiary,
+                      const Color(0xFFB79CFF),
+                      0.55,
+                      isDark ? 0.38 : 0.48,
+                    ),
                     Colors.transparent,
                   ],
                 ),
@@ -55,10 +74,15 @@ class GlassBackdrop extends StatelessWidget {
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: RadialGradient(
-                  center: const Alignment(-0.4, 1.1),
+                  center: const Alignment(-0.3, 1.15),
                   radius: 1.2,
                   colors: [
-                    scheme.secondary.withValues(alpha: isDark ? 0.14 : 0.10),
+                    _blob(
+                      scheme.secondary,
+                      const Color(0xFF5FD9C7),
+                      0.55,
+                      isDark ? 0.30 : 0.40,
+                    ),
                     Colors.transparent,
                   ],
                 ),

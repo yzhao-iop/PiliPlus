@@ -145,7 +145,8 @@ class GlassSurface extends StatelessWidget {
 
   /// 回退路径的玻璃参数.
   LiquidGlassSettings _resolveSettings(bool isDark) {
-    var settings = switch (Pref.glassPreset) {
+    final preset = Pref.glassPreset;
+    var settings = switch (preset) {
       // 液态玻璃: 库内以 iOS 26 模拟器校准的 regular 玻璃预设.
       .liquidGlass => isDark
           ? LiquidGlassSettings.ios26Dark
@@ -155,6 +156,15 @@ class GlassSurface extends StatelessWidget {
           ? LiquidGlassSettings.classicDark
           : LiquidGlassSettings.classicLight,
     };
+    if (preset == .liquidGlass) {
+      // 降低白色磨砂的覆盖度, 让背景颜色更明显地透出.
+      settings = isDark
+          ? settings.copyWith(frostOpacity: 0.60)
+          : settings.copyWith(
+              glassColor: const Color(0x59FFFFFF),
+              frostOpacity: 0.50,
+            );
+    }
     if (blurSigma != null) {
       settings = settings.copyWith(blur: blurSigma);
     }
