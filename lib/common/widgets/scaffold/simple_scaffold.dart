@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/slotted_layout_helper.dart';
 import 'package:flutter/rendering.dart' show ChildLayoutHelper;
 import 'package:material_ui/material_ui.dart';
@@ -21,10 +22,11 @@ class SimpleScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: backgroundColor,
+      color:
+          backgroundColor ?? (GlassEffect.isActive ? Colors.transparent : null),
       child: ScaffoldLayout(
         fab: fab,
-        appBar: appBar,
+        appBar: appBar == null ? null : GlassSurface(child: appBar!),
         body: body,
       ),
     );

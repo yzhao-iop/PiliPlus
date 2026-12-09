@@ -1,10 +1,10 @@
 import 'dart:io';
-import 'dart:ui' show ImageFilter;
 
 import 'package:PiliPlus/models/common/glass_effect_type.dart';
 import 'package:PiliPlus/models/common/glass_preset_type.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/services.dart' show StandardMessageCodec;
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Liquid Glass 的全局状态.
@@ -25,7 +25,7 @@ abstract final class GlassEffect {
     .disabled => false,
   };
 
-  /// 是否使用原生玻璃, 否则为 BackdropFilter 回退.
+  /// 是否使用原生玻璃, 否则为液态玻璃回退.
   static bool get isNative => nativeSupported && isActive;
 
   /// 通知所有玻璃表面按新设置重建.
@@ -42,11 +42,12 @@ abstract final class GlassEffect {
   }
 }
 
-/// 在 [child] 背后绘制一层透明玻璃.
+/// 在 [child] 背后绘制一层液态玻璃.
 ///
 /// iOS 26+ 使用原生 UIGlassEffect 平台视图; 其他平台与旧系统在
-/// [allowFallback] 为 true 时按 [GlassPresetType] 回退为
-/// BackdropFilter 模糊 + 半透明着色 + 高光描边.
+/// [allowFallback] 为 true 时回退为 `liquid_glass_widgets` 的
+/// [GlassContainer] 渲染: 液态玻璃预设采用 iOS 26 校准参数
+/// (折射, 高光, 色散), 简洁预设采用经典磨砂参数.
 /// 关闭玻璃效果时直接返回 [child].
 class GlassSurface extends StatelessWidget {
   const GlassSurface({
@@ -55,28 +56,34 @@ class GlassSurface extends StatelessWidget {
     this.borderRadius = BorderRadius.zero,
     this.blurSigma,
     this.tint,
-    this.highlightColor,
     this.allowFallback = true,
+    this.quality,
+    this.platformViewBackdrop = false,
   });
 
   static const String _viewType = 'piliplus/glass_effect';
 
   final Widget child;
 
-  /// 表面圆角, 同时用于裁剪与高光描边.
+  /// 表面圆角, 同时用于裁剪与形状.
   final BorderRadius borderRadius;
 
   /// 模糊半径, 为空时按 [GlassPresetType] 预设.
   final double? blurSigma;
 
-  /// 着色, 为空时按 [GlassPresetType] 预设.
+  /// 玻璃体着色, 为空时按 [GlassPresetType] 预设.
   final Color? tint;
 
-  /// 高光描边的基础颜色, 为空时按 [GlassPresetType] 预设.
-  final Color? highlightColor;
-
-  /// 原生不可用时是否允许回退为模糊玻璃.
+  /// 原生不可用时是否允许回退为液态玻璃.
   final bool allowFallback;
+
+  /// 渲染质量, 为空时液态玻璃预设使用 premium, 简洁预设使用 standard.
+  final GlassQuality? quality;
+
+  /// 是否覆盖在平台视图 (如视频播放器) 之上.
+  ///
+  /// 为 true 时强制使用实时 BackdropFilter 路径, 保证能采样到平台视图.
+  final bool platformViewBackdrop;
 
   @override
   Widget build(BuildContext context) {
@@ -101,66 +108,60 @@ class GlassSurface extends StatelessWidget {
         if (!allowFallback) {
           return child!;
         }
-        final style = _resolveStyle(context);
-        final rim = style.rimColor;
-        return _buildSurface(
-          child!,
-          IgnorePointer(
-            child: ClipRRect(
-              borderRadius: borderRadius,
-              child: BackdropFilter(
-                filter: ImageFilter.blur(
-                  sigmaX: style.blurSigma,
-                  sigmaY: style.blurSigma,
-                ),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ColoredBox(color: style.tint),
-                    if (rim != null)
-                      CustomPaint(
-                        painter: _GlassRimPainter(
-                          borderRadius: borderRadius,
-                          color: rim,
-                          width: style.rimWidth,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
+        return _buildFallback(context, child!);
       },
       child: child,
     );
   }
 
-  /// 回退路径的样式参数: 模糊半径, 着色与高光描边.
-  ({double blurSigma, Color tint, Color? rimColor, double rimWidth})
-  _resolveStyle(BuildContext context) {
+  /// 液态玻璃回退路径.
+  ///
+  /// premium 在 Impeller 上启用完整着色器管线 (实时采样背景并折射),
+  /// 其余情况由库自动降级为 lightweight 着色器.
+  Widget _buildFallback(BuildContext context, Widget child) {
     final isDark = Theme.of(context).brightness == .dark;
-    return switch (Pref.glassPreset) {
-      // 液态玻璃: 模糊 20, 浅色 8% 白 / 深色 26% 黑着色,
-      // 1 逻辑像素、上亮下暗的高光描边.
-      .liquidGlass => (
-        blurSigma: blurSigma ?? 20,
-        tint:
-            tint ??
-            (isDark ? const Color(0x42000000) : const Color(0x14FFFFFF)),
-        rimColor: highlightColor ?? const Color(0xFFFFFFFF),
-        rimWidth: 1,
-      ),
-      // 简洁: 模糊 20, 仅半透明着色.
-      .neutral => (
-        blurSigma: blurSigma ?? 20,
-        tint:
-            tint ??
-            (isDark ? const Color(0x66000000) : const Color(0x66FFFFFF)),
-        rimColor: highlightColor,
-        rimWidth: 1,
-      ),
+    final radius = _uniformRadius;
+    final surface = GlassContainer(
+      useOwnLayer: true,
+      quality:
+          quality ??
+          (Pref.glassPreset == .liquidGlass
+              ? GlassQuality.premium
+              : GlassQuality.standard),
+      settings: _resolveSettings(isDark),
+      platformViewBackdrop: platformViewBackdrop,
+      shape: radius > 0
+          ? LiquidRoundedSuperellipse(borderRadius: radius)
+          : const LiquidRoundedRectangle(borderRadius: 0),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+    if (!_isUniformRadius) {
+      // 非统一圆角时额外按原始圆角裁剪, 形状本身按最大圆角近似.
+      return ClipRRect(borderRadius: borderRadius, child: surface);
+    }
+    return surface;
+  }
+
+  /// 回退路径的玻璃参数.
+  LiquidGlassSettings _resolveSettings(bool isDark) {
+    var settings = switch (Pref.glassPreset) {
+      // 液态玻璃: 库内以 iOS 26 模拟器校准的 regular 玻璃预设.
+      .liquidGlass => isDark
+          ? LiquidGlassSettings.ios26Dark
+          : LiquidGlassSettings.ios26Light,
+      // 简洁: 低折射, 弱高光的经典磨砂玻璃.
+      .neutral => isDark
+          ? LiquidGlassSettings.classicDark
+          : LiquidGlassSettings.classicLight,
     };
+    if (blurSigma != null) {
+      settings = settings.copyWith(blur: blurSigma);
+    }
+    if (tint != null) {
+      settings = settings.copyWith(glassColor: tint);
+    }
+    return settings;
   }
 
   Widget _buildSurface(Widget child, Widget background) {
@@ -176,52 +177,13 @@ class GlassSurface extends StatelessWidget {
     );
   }
 
-  /// 原生玻璃只支持统一圆角, 非统一时按直角处理.
-  double get _uniformRadius {
+  bool get _isUniformRadius {
     final radius = borderRadius.topLeft;
-    if (borderRadius.topRight == radius &&
+    return borderRadius.topRight == radius &&
         borderRadius.bottomLeft == radius &&
-        borderRadius.bottomRight == radius) {
-      return radius.x;
-    }
-    return 0;
-  }
-}
-
-/// 沿圆角绘制上亮下暗的高光描边, 模拟玻璃边缘的反光.
-class _GlassRimPainter extends CustomPainter {
-  const _GlassRimPainter({
-    required this.borderRadius,
-    required this.color,
-    required this.width,
-  });
-
-  final BorderRadius borderRadius;
-  final Color color;
-  final double width;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          color.withValues(alpha: 0.32),
-          color.withValues(alpha: 0.10),
-          color.withValues(alpha: 0.03),
-        ],
-        stops: const [0, 0.55, 1],
-      ).createShader(rect);
-    canvas.drawRRect(borderRadius.toRRect(rect.deflate(width / 2)), paint);
+        borderRadius.bottomRight == radius;
   }
 
-  @override
-  bool shouldRepaint(_GlassRimPainter oldDelegate) =>
-      oldDelegate.borderRadius != borderRadius ||
-      oldDelegate.color != color ||
-      oldDelegate.width != width;
+  /// 玻璃形状只支持统一圆角, 非统一时按直角处理.
+  double get _uniformRadius => _isUniformRadius ? borderRadius.topLeft.x : 0;
 }

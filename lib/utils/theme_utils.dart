@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -165,10 +166,21 @@ abstract final class ThemeUtils {
         },
       ),
     );
+    var result = theme;
     if (isDark && Pref.isPureBlackTheme) {
-      return darkenTheme(theme);
+      result = darkenTheme(theme);
     }
-    return theme;
+    if (GlassEffect.isActive) {
+      // 玻璃效果下让页面背景透明, 透出根部的环境渐变.
+      result = result.copyWith(
+        scaffoldBackgroundColor: Colors.transparent,
+        canvasColor: Colors.transparent,
+        appBarTheme: result.appBarTheme.copyWith(
+          backgroundColor: Colors.transparent,
+        ),
+      );
+    }
+    return result;
   }
 
   static ThemeData darkenTheme(ThemeData theme) {

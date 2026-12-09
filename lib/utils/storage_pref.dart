@@ -1108,7 +1108,7 @@ abstract final class Pref {
 
   static GlassEffectType get glassEffect => GlassEffectType.values[_setting.get(
     SettingBoxKey.glassEffect,
-    defaultValue: GlassEffectType.followSystem.index,
+    defaultValue: GlassEffectType.enabled.index,
   )];
 
   static GlassPresetType get glassPreset => GlassPresetType.values[_setting.get(

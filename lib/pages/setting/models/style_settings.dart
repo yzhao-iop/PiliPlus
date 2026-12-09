@@ -367,7 +367,7 @@ List<SettingsModel> get styleSettings => [
   ),
   PopupModel(
     leading: const Icon(Icons.blur_on_outlined),
-    title: '透明玻璃效果',
+    title: '液态玻璃效果',
     value: () => Pref.glassEffect,
     items: GlassEffectType.values,
     onSelected: (value, setState) {

@@ -1,13 +1,15 @@
 import 'package:PiliPlus/models/common/enum_with_label.dart';
 
-/// 玻璃回退样式预设.
+/// 液态玻璃渲染预设.
 ///
-/// 仅影响 BackdropFilter 回退路径; iOS 26+ 原生 UIGlassEffect 不区分样式.
+/// 液态玻璃: 采用 iOS 26 校准参数 (折射, 高光, 色散), 观感更通透;
+/// 简洁: 经典磨砂玻璃, 低折射弱高光, 开销更低.
+/// 原生 UIGlassEffect (iOS 26+) 不区分预设.
 enum GlassPresetType with EnumWithLabel {
-  /// 液态玻璃: 强模糊, 低不透明度着色与高光描边.
+  /// 液态玻璃: 强折射, 高光描边与色散.
   liquidGlass('液态玻璃'),
 
-  /// 简洁: 仅模糊与半透明着色.
+  /// 简洁: 低折射与弱高光的经典磨砂玻璃.
   neutral('简洁');
 
   @override

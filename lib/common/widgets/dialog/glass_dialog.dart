@@ -24,7 +24,7 @@ class GlassDialog extends StatelessWidget {
       shadowColor: Colors.transparent,
       child: GlassSurface(
         borderRadius: borderRadius,
-        tint: ColorScheme.of(context).surface.withValues(alpha: 0.8),
+        tint: ColorScheme.of(context).surface.withValues(alpha: 0.6),
         // 内层对话框会撑满可用高度, 需按内在尺寸收缩到内容大小.
         child: IntrinsicWidth(child: IntrinsicHeight(child: child)),
       ),
