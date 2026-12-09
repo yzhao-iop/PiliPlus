@@ -175,42 +175,61 @@ abstract final class ThemeUtils {
       final scheme = result.colorScheme;
       Color translucent(Color color, double opacity) =>
           color.withValues(alpha: opacity);
+      // 玻璃表面统一取中性白/黑, 与 iOS, ColorOS 的玻璃观感一致;
+      // 壁纸取色 (Material You) 与主题色只保留在按钮, 链接等强调元素上,
+      // 避免彩色表面与玻璃底色互相冲突.
+      final neutral = isDark ? Colors.black : Colors.white;
+      final backdrop = isDark
+          ? (Pref.isPureBlackTheme ? Colors.black : const Color(0xFF0B0D12))
+          : const Color(0xFFF1F3FA);
       result = result.copyWith(
         // 普通 Scaffold 保持不透明, 避免透出下层路由; 玻璃页面由
-        // SimpleScaffold 自行绘制环境渐变.
-        scaffoldBackgroundColor: scheme.surface,
+        // SimpleScaffold 自行绘制环境渐变. 不透明底色与环境渐变
+        // 使用同一基色, 保证普通页面与玻璃页面观感一致.
+        scaffoldBackgroundColor: backdrop,
         canvasColor: Colors.transparent,
-        cardColor: translucent(scheme.surfaceContainerLow, 0.50),
+        cardColor: translucent(neutral, 0.50),
         colorScheme: scheme.copyWith(
-          surface: translucent(scheme.surface, 0.55),
-          surfaceDim: translucent(scheme.surfaceDim, 0.60),
-          surfaceBright: translucent(scheme.surfaceBright, 0.60),
-          surfaceContainerLowest: translucent(
-            scheme.surfaceContainerLowest,
-            0.40,
-          ),
-          surfaceContainerLow: translucent(scheme.surfaceContainerLow, 0.50),
-          surfaceContainer: translucent(scheme.surfaceContainer, 0.55),
-          surfaceContainerHigh: translucent(scheme.surfaceContainerHigh, 0.65),
-          surfaceContainerHighest: translucent(
-            scheme.surfaceContainerHighest,
-            0.70,
-          ),
+          surface: translucent(neutral, 0.55),
+          surfaceDim: translucent(neutral, 0.60),
+          surfaceBright: translucent(neutral, 0.60),
+          surfaceContainerLowest: translucent(neutral, 0.40),
+          surfaceContainerLow: translucent(neutral, 0.50),
+          surfaceContainer: translucent(neutral, 0.55),
+          surfaceContainerHigh: translucent(neutral, 0.65),
+          surfaceContainerHighest: translucent(neutral, 0.70),
           // 回复预览卡, 标签, 骨架块等都以 onInverseSurface 作底色,
           // 玻璃模式下同样改为半透明, 避免整屏突兀的白色块.
-          onInverseSurface: translucent(scheme.onInverseSurface, 0.60),
+          onInverseSurface: translucent(neutral, 0.60),
         ),
         appBarTheme: result.appBarTheme.copyWith(
-          backgroundColor: translucent(scheme.surface, 0.55),
+          backgroundColor: translucent(neutral, 0.55),
           surfaceTintColor: Colors.transparent,
           scrolledUnderElevation: 0,
         ),
         dialogTheme: result.dialogTheme.copyWith(
-          backgroundColor: translucent(scheme.surfaceContainerHigh, 0.78),
+          backgroundColor: translucent(neutral, 0.78),
         ),
         bottomSheetTheme: result.bottomSheetTheme.copyWith(
-          backgroundColor: translucent(scheme.surfaceContainerLow, 0.72),
+          backgroundColor: translucent(neutral, 0.72),
           surfaceTintColor: Colors.transparent,
+        ),
+        // 弹出菜单没有玻璃层衬托, 透明度太低会透出下方文字,
+        // 这里用接近不透明的中性色保证可读性.
+        popupMenuTheme: result.popupMenuTheme.copyWith(
+          color: translucent(neutral, 0.90),
+        ),
+        menuTheme: result.menuTheme.copyWith(
+          style: result.menuTheme.style?.copyWith(
+                backgroundColor: WidgetStatePropertyAll(
+                  translucent(neutral, 0.90),
+                ),
+              ) ??
+              MenuStyle(
+                backgroundColor: WidgetStatePropertyAll(
+                  translucent(neutral, 0.90),
+                ),
+              ),
         ),
       );
     }
