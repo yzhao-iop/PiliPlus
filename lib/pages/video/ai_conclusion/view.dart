@@ -161,8 +161,8 @@ class _AiDetailState extends State<AiConclusionPanel>
       ],
     );
     if (GlassEffect.isActive) {
-      // 玻璃模式下画布透明, 以底部弹层呈现时需要自己铺页面底色.
-      return GlassPageSurface(
+      // 玻璃模式下用磨砂玻璃面板托底, 弹层后面的页面被模糊透出.
+      return GlassSheetSurface(
         child: Material(color: Colors.transparent, child: page),
       );
     }

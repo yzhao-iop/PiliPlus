@@ -178,10 +178,9 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
           : child(),
     );
     if (widget.isVideoDetail && GlassEffect.isActive) {
-      // 视频页里的评论详情是底部弹层, 没有 SimpleScaffold 铺底,
-      // 玻璃模式下画布透明, 需要自己铺页面底色, 否则会透出下层的
-      // 评论列表.
-      return GlassPageSurface(child: page);
+      // 视频页里的评论详情是底部弹层, 没有 SimpleScaffold 铺底;
+      // 玻璃模式下用磨砂玻璃面板托底, 下层评论列表被模糊透出.
+      return GlassSheetSurface(child: page);
     }
     return SimpleColoredBox(color: theme.canvasColor, child: page);
   }

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:material_ui/material_ui.dart';
@@ -95,11 +96,28 @@ class GlassBackdrop extends StatelessWidget {
   }
 }
 
+/// 玻璃模式下以底部弹层呈现的页面底色.
+///
+/// 弹层由 `BottomSheetLayout` 直接画在下层页面之上, 没有 Scaffold
+/// 托底, 画布又是透明的. 这里用磨砂玻璃面板代替不透明底色: 弹层后面
+/// 的页面被真实模糊并微微透出, 呈现液态玻璃质感, 也不会让下层页面的
+/// 文字直接透上来.
+class GlassSheetSurface extends StatelessWidget {
+  const GlassSheetSurface({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassSurface(child: child);
+  }
+}
+
 /// 玻璃模式下的页面级底色: 不透明环境渐变加一层半透明磨砂面.
 ///
-/// 普通页面由 SimpleScaffold 铺这层底色; 以底部弹层呈现的页面没有
-/// Scaffold 托底, 画布又是透明的, 同样需要这层底色, 否则会透出下层
-/// 页面的内容.
+/// 普通页面由 SimpleScaffold 铺这层底色, 让整页内容透出环境渐变的
+/// 色彩; 同时这层底色不透明, 遮住下层路由 (GetX 路由不透明标志为
+/// false, 透明页面会透出上一页).
 class GlassPageSurface extends StatelessWidget {
   const GlassPageSurface({super.key, required this.child});
 

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui show ImageFilter;
 
 import 'package:PiliPlus/models/common/glass_effect_type.dart';
 import 'package:PiliPlus/models/common/glass_preset_type.dart';
@@ -47,8 +48,8 @@ abstract final class GlassEffect {
 /// iOS 26+ 使用原生 UIGlassEffect 平台视图; 其他平台与旧系统在
 /// [allowFallback] 为 true 时回退为 `liquid_glass_widgets` 的
 /// [GlassContainer] 渲染: 液态玻璃预设采用对照 iOS 27 系统
-/// glassBackground 滤镜实测校准的 clear 参数 (无磨砂白纱, 背景直接
-/// 透出, 只有边缘折射与高光), 简洁预设采用经典磨砂参数.
+/// glassBackground 滤镜实测校准的常规玻璃 (半透明白纱加边缘高光),
+/// 简洁预设采用经典磨砂参数.
 /// 关闭玻璃效果时直接返回 [child].
 class GlassSurface extends StatelessWidget {
   const GlassSurface({
@@ -149,13 +150,22 @@ class GlassSurface extends StatelessWidget {
     final preset = Pref.glassPreset;
     var settings = switch (preset) {
       // 液态玻璃: 对照 iOS 27 系统 glassBackground 滤镜实测校准的
-      // clear 玻璃, 不铺磨砂白纱, 背景颜色直接透出.
-      .liquidGlass => LiquidGlassSettings.ios27Clear,
+      // 常规玻璃, 半透明白纱让玻璃体在任何背景上都清晰可见.
+      .liquidGlass => isDark
+          ? LiquidGlassSettings.ios27Dark
+          : LiquidGlassSettings.ios27Light,
       // 简洁: 低折射, 弱高光的经典磨砂玻璃.
       .neutral => isDark
           ? LiquidGlassSettings.classicDark
           : LiquidGlassSettings.classicLight,
     };
+    if (preset == .liquidGlass && !ui.ImageFilter.isShaderFilterSupported) {
+      // iOS 27 预设的磨砂白纱 (frost) 只在 Impeller 的 premium 管线
+      // 绘制; Android 关闭 Impeller 后由 lightweight 着色器渲染, 白纱
+      // 不生效, 库只把 frost 折算成约 2 像素的轻模糊, 玻璃体几乎看不
+      // 出来. 换成真实的高斯模糊, 让玻璃在 Skia 上有明确的磨砂质感.
+      settings = settings.copyWith(blur: 12);
+    }
     if (blurSigma != null) {
       settings = settings.copyWith(blur: blurSigma);
     }

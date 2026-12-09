@@ -60,7 +60,10 @@ class AppBarAni extends StatelessWidget {
     Widget bar;
     if (!isTop && !isFullScreen && GlassEffect.isActive) {
       // 玻璃仅用于非全屏的底部控制栏, 顶部与全屏保留渐变.
+      // 控制栏覆盖在视频画面上, 用深色玻璃保证白字可读, 不随
+      // 亮色主题变成白纱.
       bar = GlassSurface(
+        tint: const Color(0x4D000000),
         child: DecoratedBox(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
