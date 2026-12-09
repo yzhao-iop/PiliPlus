@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/widgets/glass_backdrop.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart'
     show GlassEffect;
 import 'package:PiliPlus/common/widgets/slotted_layout_helper.dart';
@@ -23,21 +24,28 @@ class SimpleScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final glass = GlassEffect.isActive && backgroundColor == null;
+    // 玻璃效果下页面内容铺在一层半透明磨砂面上, 透出本页的环境渐变.
+    // 渐变同时充当页面底色, 遮住下层路由 (GetX 路由不透明标志为 false).
+    final scaffold = ScaffoldLayout(
+      fab: fab,
+      appBar: appBar,
+      body: glass
+          ? ColoredBox(
+              color: Theme.of(
+                context,
+              ).colorScheme.surfaceContainerLow.withValues(alpha: 0.35),
+              child: body,
+            )
+          : body,
+    );
     return Material(
       color: backgroundColor ?? (glass ? Colors.transparent : null),
-      child: ScaffoldLayout(
-        fab: fab,
-        appBar: appBar,
-        // 玻璃效果下页面内容铺在一层半透明磨砂面上, 透出根部的环境渐变.
-        body: glass
-            ? ColoredBox(
-                color: Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerLow.withValues(alpha: 0.35),
-                child: body,
-              )
-            : body,
-      ),
+      child: glass
+          ? Stack(
+              fit: StackFit.expand,
+              children: [const GlassBackdrop(), scaffold],
+            )
+          : scaffold,
     );
   }
 }

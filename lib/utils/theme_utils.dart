@@ -176,7 +176,9 @@ abstract final class ThemeUtils {
       Color translucent(Color color, double opacity) =>
           color.withValues(alpha: opacity);
       result = result.copyWith(
-        scaffoldBackgroundColor: Colors.transparent,
+        // 普通 Scaffold 保持不透明, 避免透出下层路由; 玻璃页面由
+        // SimpleScaffold 自行绘制环境渐变.
+        scaffoldBackgroundColor: scheme.surface,
         canvasColor: Colors.transparent,
         cardColor: translucent(scheme.surfaceContainerLow, 0.50),
         colorScheme: scheme.copyWith(
