@@ -46,7 +46,7 @@ abstract final class GlassEffect {
 ///
 /// iOS 26+ 使用原生 UIGlassEffect 平台视图; 其他平台与旧系统在
 /// [allowFallback] 为 true 时按 [GlassPresetType] 回退为
-/// BackdropFilter 模糊 + 半透明着色 + 高光内描边.
+/// BackdropFilter 模糊 + 半透明着色 + 高光描边.
 /// 关闭玻璃效果时直接返回 [child].
 class GlassSurface extends StatelessWidget {
   const GlassSurface({
@@ -72,7 +72,7 @@ class GlassSurface extends StatelessWidget {
   /// 着色, 为空时按 [GlassPresetType] 预设.
   final Color? tint;
 
-  /// 高光内描边颜色, 为空时按 [GlassPresetType] 预设.
+  /// 高光描边的基础颜色, 为空时按 [GlassPresetType] 预设.
   final Color? highlightColor;
 
   /// 原生不可用时是否允许回退为模糊玻璃.
@@ -102,7 +102,7 @@ class GlassSurface extends StatelessWidget {
           return child!;
         }
         final style = _resolveStyle(context);
-        final highlight = style.highlightColor;
+        final rim = style.rimColor;
         return _buildSurface(
           child!,
           IgnorePointer(
@@ -117,14 +117,12 @@ class GlassSurface extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     ColoredBox(color: style.tint),
-                    if (highlight != null)
-                      DecoratedBox(
-                        decoration: BoxDecoration(
+                    if (rim != null)
+                      CustomPaint(
+                        painter: _GlassRimPainter(
                           borderRadius: borderRadius,
-                          border: Border.all(
-                            color: highlight,
-                            width: style.highlightWidth,
-                          ),
+                          color: rim,
+                          width: style.rimWidth,
                         ),
                       ),
                   ],
@@ -138,20 +136,20 @@ class GlassSurface extends StatelessWidget {
     );
   }
 
-  /// 回退路径的样式参数: 模糊半径, 着色与高光内描边.
-  ({double blurSigma, Color tint, Color? highlightColor, double highlightWidth})
+  /// 回退路径的样式参数: 模糊半径, 着色与高光描边.
+  ({double blurSigma, Color tint, Color? rimColor, double rimWidth})
   _resolveStyle(BuildContext context) {
     final isDark = Theme.of(context).brightness == .dark;
     return switch (Pref.glassPreset) {
-      // ColorOS 17 磨砂亚克力: 模糊 14, 浅色 10% 白, 深色 40% 黑 + 2.5% 白,
-      // 0.9 逻辑像素的 6% 白高光内描边.
-      .colorOS17 => (
-        blurSigma: blurSigma ?? 14,
+      // 液态玻璃: 模糊 20, 浅色 8% 白 / 深色 26% 黑着色,
+      // 1 逻辑像素、上亮下暗的高光描边.
+      .liquidGlass => (
+        blurSigma: blurSigma ?? 20,
         tint:
             tint ??
-            (isDark ? const Color(0x6A0F0F0F) : const Color(0x1AFFFFFF)),
-        highlightColor: highlightColor ?? const Color(0x0FFFFFFF),
-        highlightWidth: 0.9,
+            (isDark ? const Color(0x42000000) : const Color(0x14FFFFFF)),
+        rimColor: highlightColor ?? const Color(0xFFFFFFFF),
+        rimWidth: 1,
       ),
       // 简洁: 模糊 20, 仅半透明着色.
       .neutral => (
@@ -159,8 +157,8 @@ class GlassSurface extends StatelessWidget {
         tint:
             tint ??
             (isDark ? const Color(0x66000000) : const Color(0x66FFFFFF)),
-        highlightColor: highlightColor,
-        highlightWidth: 1,
+        rimColor: highlightColor,
+        rimWidth: 1,
       ),
     };
   }
@@ -188,4 +186,42 @@ class GlassSurface extends StatelessWidget {
     }
     return 0;
   }
+}
+
+/// 沿圆角绘制上亮下暗的高光描边, 模拟玻璃边缘的反光.
+class _GlassRimPainter extends CustomPainter {
+  const _GlassRimPainter({
+    required this.borderRadius,
+    required this.color,
+    required this.width,
+  });
+
+  final BorderRadius borderRadius;
+  final Color color;
+  final double width;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          color.withValues(alpha: 0.32),
+          color.withValues(alpha: 0.10),
+          color.withValues(alpha: 0.03),
+        ],
+        stops: const [0, 0.55, 1],
+      ).createShader(rect);
+    canvas.drawRRect(borderRadius.toRRect(rect.deflate(width / 2)), paint);
+  }
+
+  @override
+  bool shouldRepaint(_GlassRimPainter oldDelegate) =>
+      oldDelegate.borderRadius != borderRadius ||
+      oldDelegate.color != color ||
+      oldDelegate.width != width;
 }

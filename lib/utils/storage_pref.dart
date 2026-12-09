@@ -1113,7 +1113,7 @@ abstract final class Pref {
 
   static GlassPresetType get glassPreset => GlassPresetType.values[_setting.get(
     SettingBoxKey.glassPreset,
-    defaultValue: GlassPresetType.colorOS17.index,
+    defaultValue: GlassPresetType.liquidGlass.index,
   )];
 
   static bool get removeSafeArea =>

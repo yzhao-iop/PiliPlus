@@ -58,8 +58,8 @@ class AppBarAni extends StatelessWidget {
             child: child,
           );
     Widget bar;
-    if (!isTop && GlassEffect.isActive) {
-      // 玻璃仅用于底部控制栏, 顶部保留渐变.
+    if (!isTop && !isFullScreen && GlassEffect.isActive) {
+      // 玻璃仅用于非全屏的底部控制栏, 顶部与全屏保留渐变.
       bar = GlassSurface(
         child: DecoratedBox(
           decoration: const BoxDecoration(
