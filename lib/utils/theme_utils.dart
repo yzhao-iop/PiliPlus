@@ -196,6 +196,9 @@ abstract final class ThemeUtils {
             scheme.surfaceContainerHighest,
             0.70,
           ),
+          // 回复预览卡, 标签, 骨架块等都以 onInverseSurface 作底色,
+          // 玻璃模式下同样改为半透明, 避免整屏突兀的白色块.
+          onInverseSurface: translucent(scheme.onInverseSurface, 0.60),
         ),
         appBarTheme: result.appBarTheme.copyWith(
           backgroundColor: translucent(scheme.surface, 0.55),

@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/controller.dart'
     show RichTextType, RichTextEditingDeltaReplacement;
 import 'package:PiliPlus/common/widgets/flutter/text_field/text_field.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show platformClampingPhysics;
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -31,6 +32,8 @@ import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassQuality;
 import 'package:material_ui/material_ui.dart' hide TextField;
 
 class ReplyPage extends CommonRichTextPubPage {
@@ -87,26 +90,37 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
 
   @override
   Widget build(BuildContext context) {
-    Widget child = ViewSafeArea(
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 640),
-          decoration: BoxDecoration(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-            color: theme.colorScheme.surface,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ...buildInputView(),
-              buildImagePreview(),
-              Flexible(child: buildPanelContainer(Colors.transparent)),
-            ],
-          ),
-        ),
+    const radius = BorderRadius.vertical(top: Radius.circular(12));
+    final glass = GlassEffect.isActive && !darkVideoPage;
+    Widget panel = Container(
+      constraints: const BoxConstraints(maxWidth: 640),
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        // 玻璃模式下底色由玻璃层提供, 否则半透明的 surface 会
+        // 让输入面板透出下方评论区, 文字叠在一起无法阅读.
+        color: glass ? null : theme.colorScheme.surface,
       ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ...buildInputView(),
+          buildImagePreview(),
+          Flexible(child: buildPanelContainer(Colors.transparent)),
+        ],
+      ),
+    );
+    if (glass) {
+      // 评论输入面板铺一层磨砂玻璃, 高不透明度保证输入区清晰.
+      panel = GlassSurface(
+        borderRadius: radius,
+        tint: theme.colorScheme.surface.withValues(alpha: 0.82),
+        quality: GlassQuality.standard,
+        child: panel,
+      );
+    }
+    Widget child = ViewSafeArea(
+      child: Align(alignment: Alignment.bottomCenter, child: panel),
     );
     return darkVideoPage ? Theme(data: theme, child: child) : child;
   }
