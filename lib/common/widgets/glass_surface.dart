@@ -46,8 +46,9 @@ abstract final class GlassEffect {
 ///
 /// iOS 26+ 使用原生 UIGlassEffect 平台视图; 其他平台与旧系统在
 /// [allowFallback] 为 true 时回退为 `liquid_glass_widgets` 的
-/// [GlassContainer] 渲染: 液态玻璃预设采用 iOS 26 校准参数
-/// (折射, 高光, 色散), 简洁预设采用经典磨砂参数.
+/// [GlassContainer] 渲染: 液态玻璃预设采用对照 iOS 27 系统
+/// glassBackground 滤镜实测校准的 clear 参数 (无磨砂白纱, 背景直接
+/// 透出, 只有边缘折射与高光), 简洁预设采用经典磨砂参数.
 /// 关闭玻璃效果时直接返回 [child].
 class GlassSurface extends StatelessWidget {
   const GlassSurface({
@@ -147,24 +148,14 @@ class GlassSurface extends StatelessWidget {
   LiquidGlassSettings _resolveSettings(bool isDark) {
     final preset = Pref.glassPreset;
     var settings = switch (preset) {
-      // 液态玻璃: 库内以 iOS 26 模拟器校准的 regular 玻璃预设.
-      .liquidGlass => isDark
-          ? LiquidGlassSettings.ios26Dark
-          : LiquidGlassSettings.ios26Light,
+      // 液态玻璃: 对照 iOS 27 系统 glassBackground 滤镜实测校准的
+      // clear 玻璃, 不铺磨砂白纱, 背景颜色直接透出.
+      .liquidGlass => LiquidGlassSettings.ios27Clear,
       // 简洁: 低折射, 弱高光的经典磨砂玻璃.
       .neutral => isDark
           ? LiquidGlassSettings.classicDark
           : LiquidGlassSettings.classicLight,
     };
-    if (preset == .liquidGlass) {
-      // 降低白色磨砂的覆盖度, 让背景颜色更明显地透出.
-      settings = isDark
-          ? settings.copyWith(frostOpacity: 0.60)
-          : settings.copyWith(
-              glassColor: const Color(0x59FFFFFF),
-              frostOpacity: 0.50,
-            );
-    }
     if (blurSigma != null) {
       settings = settings.copyWith(blur: blurSigma);
     }

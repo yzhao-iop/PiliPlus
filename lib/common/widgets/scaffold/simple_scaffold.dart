@@ -24,26 +24,40 @@ class SimpleScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final glass = GlassEffect.isActive && backgroundColor == null;
-    // 玻璃效果下页面内容铺在一层半透明磨砂面上, 透出本页的环境渐变.
-    // 渐变同时充当页面底色, 遮住下层路由 (GetX 路由不透明标志为 false).
-    final scaffold = ScaffoldLayout(
-      fab: fab,
-      appBar: appBar,
-      body: glass
-          ? ColoredBox(
-              color: Theme.of(
-                context,
-              ).colorScheme.surfaceContainerLow.withValues(alpha: 0.35),
-              child: body,
-            )
-          : body,
-    );
+    var appBar = this.appBar;
+    if (glass && appBar != null) {
+      // 标题栏透明, 与整页磨砂面连成一体 (仅本页的标题栏, 不影响
+      // 页面内滚动的 SliverAppBar).
+      final theme = Theme.of(context);
+      appBar = Theme(
+        data: theme.copyWith(
+          appBarTheme: theme.appBarTheme.copyWith(
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            scrolledUnderElevation: 0,
+          ),
+        ),
+        child: appBar,
+      );
+    }
+    final scaffold = ScaffoldLayout(fab: fab, appBar: appBar, body: body);
+    // 玻璃效果下整页铺在一层半透明磨砂面上 (含标题栏), 透出本页的
+    // 环境渐变. 渐变同时充当页面底色, 遮住下层路由
+    // (GetX 路由不透明标志为 false, 透明页面会透出上一页).
     return Material(
       color: backgroundColor ?? (glass ? Colors.transparent : null),
       child: glass
           ? Stack(
               fit: StackFit.expand,
-              children: [const GlassBackdrop(), scaffold],
+              children: [
+                const GlassBackdrop(),
+                ColoredBox(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainerLow.withValues(alpha: 0.35),
+                  child: scaffold,
+                ),
+              ],
             )
           : scaffold,
     );
