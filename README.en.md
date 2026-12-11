@@ -28,7 +28,6 @@
 
 ## Changes in This Fork
 
-- **Liquid glass**: iOS 26/27-style glass surfaces following [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets), applied to the page backdrop, navigation bars, switches, floating buttons, dialogs and bottom sheets while keeping text readable; the material is controlled by shared widgets and can be toggled in Settings → Style.
 - **SponsorBlock**: Adapted to the community-maintained [BilibiliSponsorBlock](https://github.com/yingluom/BilibiliSponsorBlock). The legacy bsbsb.top/bsbsb.cc service is discontinued and is migrated automatically; install tokens now use UUID format, and segments from bound reposted videos can be merged. The SponsorBlock settings page can import the community's public historical snapshot ([data-2026-11-22](https://github.com/yingluom/BilibiliSponsorBlock/releases/tag/data-2026-11-22), CC BY-NC-SA 4.0) into a local index that is merged with online results, so historical segments still skip when the server is unreachable.
 - **Comment anti-fraud check**: When the external "哔哩发评反诈" app is missing or fails to launch, the app now reports the reason and falls back to the built-in check instead of doing nothing; sourceId passing is fixed for video, article and dynamic pages.
 
