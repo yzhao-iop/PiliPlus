@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/report_member.dart';
 import 'package:PiliPlus/common/widgets/dynamic_sliver_app_bar/dynamic_sliver_app_bar.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart'
     show NoOverscrollIndicator;
@@ -88,87 +89,101 @@ class _MemberPageState extends State<MemberPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context).colorScheme;
     final padding = MediaQuery.viewPaddingOf(context);
-    return Material(
-      color: theme.surface,
-      child: Obx(
-        () => switch (_userController.loadingState.value) {
-          Loading() => m3eLoading,
-          Success(:final response) => ExtendedNestedScrollView(
-            onlyOneScrollInBody: true,
-            key: _userController.scrollKey,
-            scrollBehavior: const NoOverscrollIndicator(),
-            pinnedHeaderSliverHeightBuilder: () =>
-                kToolbarHeight + MediaQuery.viewPaddingOf(context).top,
-            headerSliverBuilder: (context, innerBoxIsScrolled) {
-              if (response != null) {
-                return [
-                  DynamicSliverAppBar.medium(
-                    actions: _actions(theme),
-                    title: Text(_userController.username ?? ''),
-                    flexibleSpace: Obx(
-                      () => UserInfoCard(
-                        isOwner:
-                            _userController.mid == _userController.account.mid,
-                        relation: _userController.relation.value,
-                        card: response.card!,
-                        images: response.images!,
-                        onFollow: () => _userController.onFollow(context),
-                        live: _userController.live,
-                        silence: _userController.silence,
-                        headerControllerBuilder: getHeaderController,
-                        showLiveMedalWall: _showLiveMedalWall,
-                        charges: _userController.charges,
-                        chargeCount: _userController.chargeCount,
-                        guards: _userController.guards,
-                        guardCount: _userController.guardCount,
-                        hasMedal: _userController.medal == 1,
-                      ),
-                    ),
-                  ),
-                ];
-              }
+    final content = Obx(
+      () => switch (_userController.loadingState.value) {
+        Loading() => m3eLoading,
+        Success(:final response) => ExtendedNestedScrollView(
+          onlyOneScrollInBody: true,
+          key: _userController.scrollKey,
+          scrollBehavior: const NoOverscrollIndicator(),
+          pinnedHeaderSliverHeightBuilder: () =>
+              kToolbarHeight + MediaQuery.viewPaddingOf(context).top,
+          headerSliverBuilder: (context, innerBoxIsScrolled) {
+            if (response != null) {
               return [
-                SliverAppBar(
-                  pinned: true,
+                DynamicSliverAppBar.medium(
                   actions: _actions(theme),
-                  title: GestureDetector(
-                    onTap: _userController.onReload,
-                    behavior: HitTestBehavior.opaque,
-                    child: Text(_userController.username ?? ''),
+                  title: Text(_userController.username ?? ''),
+                  flexibleSpace: Obx(
+                    () => UserInfoCard(
+                      isOwner:
+                          _userController.mid == _userController.account.mid,
+                      relation: _userController.relation.value,
+                      card: response.card!,
+                      images: response.images!,
+                      onFollow: () => _userController.onFollow(context),
+                      live: _userController.live,
+                      silence: _userController.silence,
+                      headerControllerBuilder: getHeaderController,
+                      showLiveMedalWall: _showLiveMedalWall,
+                      charges: _userController.charges,
+                      chargeCount: _userController.chargeCount,
+                      guards: _userController.guards,
+                      guardCount: _userController.guardCount,
+                      hasMedal: _userController.medal == 1,
+                    ),
                   ),
                 ),
               ];
-            },
-            body: _userController.tab2?.isNotEmpty == true
-                ? Padding(
-                    padding: .only(left: padding.left, right: padding.right),
-                    child: Column(
-                      children: [
-                        if ((_userController.tab2?.length ?? 0) > 1)
-                          SizedBox(
-                            height: 45,
-                            child: TabBar(
-                              labelPadding: .zero,
-                              controller: _userController.tabController,
-                              tabs: _userController.tabs,
-                              onTap: _userController.onTapTab,
-                              dividerColor: theme.outline.withValues(
-                                alpha: 0.2,
-                              ),
+            }
+            return [
+              SliverAppBar(
+                pinned: true,
+                flexibleSpace: const GlassAppBarBacking(),
+                actions: _actions(theme),
+                title: GestureDetector(
+                  onTap: _userController.onReload,
+                  behavior: HitTestBehavior.opaque,
+                  child: Text(_userController.username ?? ''),
+                ),
+              ),
+            ];
+          },
+          body: _userController.tab2?.isNotEmpty == true
+              ? Padding(
+                  padding: .only(left: padding.left, right: padding.right),
+                  child: Column(
+                    children: [
+                      if ((_userController.tab2?.length ?? 0) > 1)
+                        SizedBox(
+                          height: 45,
+                          child: TabBar(
+                            labelPadding: .zero,
+                            controller: _userController.tabController,
+                            tabs: _userController.tabs,
+                            onTap: _userController.onTapTab,
+                            dividerColor: theme.outline.withValues(
+                              alpha: 0.2,
                             ),
                           ),
-                        Expanded(child: _buildBody),
-                      ],
-                    ),
-                  )
-                : scrollableError,
-          ),
-          Error(:final errMsg) => scrollErrorWidget(
-            errMsg: errMsg,
-            onReload: _userController.onReload,
-          ),
-        },
-      ),
+                        ),
+                      Expanded(child: _buildBody),
+                    ],
+                  ),
+                )
+              : scrollableError,
+        ),
+        Error(:final errMsg) => scrollErrorWidget(
+          errMsg: errMsg,
+          onReload: _userController.onReload,
+        ),
+      },
+    );
+    return ValueListenableBuilder<int>(
+      valueListenable: GlassEffect.revision,
+      builder: (context, _, _) {
+        final glass = GlassEffect.isActive;
+        return Material(
+          color: glass ? Colors.transparent : theme.surface,
+          child: glass
+              // Page-level gradient keeps the page opaque during transitions.
+              ? Stack(
+                  fit: StackFit.expand,
+                  children: [const GlassAmbientBackground(), content],
+                )
+              : content,
+        );
+      },
     );
   }
 

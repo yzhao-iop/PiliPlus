@@ -15,6 +15,7 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get_rx/src/rx_types/rx_types.dart';
 import 'package:get/get_state_manager/src/rx_flutter/rx_obx_widget.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:PiliPlus/common/widgets/glass_switch.dart';
 
 const _kSqueeze = 1.25;
 const _kItemExtent = 38.0;
@@ -309,13 +310,9 @@ class ShutdownTimerService {
                         dense: true,
                         onTap: onChanged,
                         title: const Text('额外等待视频播放完毕', style: titleStyle),
-                        trailing: Transform.scale(
-                          alignment: .centerRight,
-                          scale: 0.8,
-                          child: Switch(
-                            value: _waitUntilCompleted,
-                            onChanged: onChanged,
-                          ),
+                        trailing: GlassToggleSwitch(
+                          value: _waitUntilCompleted,
+                          onChanged: onChanged,
                         ),
                       );
                     },

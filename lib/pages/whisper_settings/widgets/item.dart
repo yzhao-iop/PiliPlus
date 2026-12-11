@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
     show SelectItem, Setting, SettingSwitch;
 import 'package:material_ui/material_ui.dart';
+import 'package:PiliPlus/common/widgets/glass_switch.dart';
 
 class ImSettingsItem extends StatelessWidget {
   const ImSettingsItem({
@@ -49,13 +50,9 @@ class ImSettingsItem extends StatelessWidget {
         subtitle: item.switch_1.hasSubtitle()
             ? Text(item.switch_1.subtitle, style: subtitleStyle)
             : null,
-        trailing: Transform.scale(
-          alignment: Alignment.centerRight,
-          scale: 0.8,
-          child: Switch(
-            value: item.switch_1.switchOn,
-            onChanged: (value) => onChanged(),
-          ),
+        trailing: GlassToggleSwitch(
+          value: item.switch_1.switchOn,
+          onChanged: (value) => onChanged(),
         ),
       );
     }

@@ -20,6 +20,7 @@ import 'dart:math' as math;
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
 import 'package:PiliPlus/common/widgets/dynamic_sliver_app_bar/rendering/sliver_persistent_header.dart';
 import 'package:PiliPlus/common/widgets/dynamic_sliver_app_bar/sliver_persistent_header.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/only_layout_widget.dart'
     show LayoutCallback;
 import 'package:flutter/foundation.dart';
@@ -122,46 +123,73 @@ class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
       child: title,
     );
 
+    final glassActive = GlassEffect.isActive;
+    final appBar = AppBar(
+      clipBehavior: clipBehavior,
+      leading: leading,
+      automaticallyImplyLeading: automaticallyImplyLeading,
+      title: effectiveTitle,
+      actions: actions,
+      automaticallyImplyActions: automaticallyImplyActions,
+      flexibleSpace: IgnorePointer(
+        ignoring: isScrolledUnder,
+        child: DynamicFlexibleSpaceBar(background: flexibleSpace),
+      ),
+      bottom: bottom,
+      elevation: glassActive ? 0.0 : (isScrolledUnder ? elevation : 0.0),
+      scrolledUnderElevation: scrolledUnderElevation,
+      shadowColor: shadowColor,
+      surfaceTintColor: glassActive ? Colors.transparent : surfaceTintColor,
+      backgroundColor: glassActive ? Colors.transparent : backgroundColor,
+      foregroundColor: foregroundColor,
+      iconTheme: iconTheme,
+      actionsIconTheme: actionsIconTheme,
+      primary: primary,
+      centerTitle: centerTitle,
+      excludeHeaderSemantics: excludeHeaderSemantics,
+      titleSpacing: titleSpacing,
+      shape: shape,
+      toolbarHeight: toolbarHeight,
+      leadingWidth: leadingWidth,
+      toolbarTextStyle: toolbarTextStyle,
+      titleTextStyle: titleTextStyle,
+      systemOverlayStyle: systemOverlayStyle,
+      forceMaterialTransparency: forceMaterialTransparency,
+      useDefaultSemanticsOrder: useDefaultSemanticsOrder,
+      actionsPadding: actionsPadding,
+    );
+
     return FlexibleSpaceBar.createSettings(
       minExtent: minExtent,
       maxExtent: maxExtent,
       currentExtent: math.max(minExtent, maxExtent - shrinkOffset),
       isScrolledUnder: isScrolledUnder,
       hasLeading: leading != null || automaticallyImplyLeading,
-      child: AppBar(
-        clipBehavior: clipBehavior,
-        leading: leading,
-        automaticallyImplyLeading: automaticallyImplyLeading,
-        title: effectiveTitle,
-        actions: actions,
-        automaticallyImplyActions: automaticallyImplyActions,
-        flexibleSpace: IgnorePointer(
-          ignoring: isScrolledUnder,
-          child: DynamicFlexibleSpaceBar(background: flexibleSpace),
-        ),
-        bottom: bottom,
-        elevation: isScrolledUnder ? elevation : 0.0,
-        scrolledUnderElevation: scrolledUnderElevation,
-        shadowColor: shadowColor,
-        surfaceTintColor: surfaceTintColor,
-        backgroundColor: backgroundColor,
-        foregroundColor: foregroundColor,
-        iconTheme: iconTheme,
-        actionsIconTheme: actionsIconTheme,
-        primary: primary,
-        centerTitle: centerTitle,
-        excludeHeaderSemantics: excludeHeaderSemantics,
-        titleSpacing: titleSpacing,
-        shape: shape,
-        toolbarHeight: toolbarHeight,
-        leadingWidth: leadingWidth,
-        toolbarTextStyle: toolbarTextStyle,
-        titleTextStyle: titleTextStyle,
-        systemOverlayStyle: systemOverlayStyle,
-        forceMaterialTransparency: forceMaterialTransparency,
-        useDefaultSemanticsOrder: useDefaultSemanticsOrder,
-        actionsPadding: actionsPadding,
-      ),
+      child: glassActive
+          ? Stack(
+              // Loose so the app bar keeps its preferred height (and its hit
+              // testing) instead of being stretched over the whole header.
+              fit: StackFit.loose,
+              children: [
+                // Scrolled-under bar: the app bar is transparent while the
+                // page scrolls beneath it, so this frosted layer keeps the
+                // title readable over live content, like the reference
+                // package's scroll-under bar. Hidden while the expanded
+                // header is on screen.
+                if (isScrolledUnder)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: topPadding +
+                        (toolbarHeight ?? kToolbarHeight) +
+                        _bottomHeight,
+                    child: const GlassAppBarBacking(),
+                  ),
+                appBar,
+              ],
+            )
+          : appBar,
     );
   }
 

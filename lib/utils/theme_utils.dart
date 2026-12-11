@@ -4,6 +4,8 @@ import 'package:PiliPlus/utils/font_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoThemeData;
 import 'package:flutter/foundation.dart' show PlatformDispatcher;
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 
 abstract final class ThemeUtils {
@@ -57,17 +59,26 @@ abstract final class ThemeUtils {
       );
     }
 
+    final glassActive = Pref.enableGlassEffect;
     final theme = ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
       fontFamily: fontFamily,
       textTheme: textTheme,
+      // While the glass effect is on, pages and bars go transparent so the
+      // ambient backdrop shows through; the glass layer floats above it.
+      scaffoldBackgroundColor: glassActive
+          ? Colors.transparent
+          : colorScheme.surface,
       appBarTheme: AppBarTheme(
         elevation: 0,
         titleSpacing: 0,
         centerTitle: false,
         scrolledUnderElevation: 0,
-        backgroundColor: colorScheme.surface,
+        surfaceTintColor: Colors.transparent,
+        backgroundColor: glassActive
+            ? Colors.transparent
+            : colorScheme.surface,
         titleTextStyle: TextStyle(
           fontSize: 16,
           fontWeight: fontWeight,
@@ -159,26 +170,35 @@ abstract final class ThemeUtils {
           shadowColor: WidgetStatePropertyAll(Colors.transparent),
         ),
       ),
-      pageTransitionsTheme: const PageTransitionsTheme(
+      pageTransitionsTheme: PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: ZoomPageTransitionsBuilder(),
+          // The glass preset's iOS 26 slide: the outgoing page recedes and the
+          // incoming one slides in with a continuous superellipse corner clip,
+          // which is what makes the chrome above it read as one floating layer.
+          TargetPlatform.android: glassActive
+              ? const GlassPageTransitionsBuilder()
+              : const ZoomPageTransitionsBuilder(),
         },
       ),
     );
     if (isDark && Pref.isPureBlackTheme) {
-      return darkenTheme(theme);
+      return darkenTheme(theme, glassActive: glassActive);
     }
     return theme;
   }
 
-  static ThemeData darkenTheme(ThemeData theme) {
+  static ThemeData darkenTheme(
+    ThemeData theme, {
+    bool glassActive = false,
+  }) {
     final colorScheme = theme.colorScheme;
     final color = colorScheme.surfaceContainerHighest.darken(0.7);
+    final pageColor = glassActive ? Colors.transparent : Colors.black;
     return theme.copyWith(
       canvasColor: Colors.black,
-      scaffoldBackgroundColor: Colors.black,
+      scaffoldBackgroundColor: pageColor,
       appBarTheme: theme.appBarTheme.copyWith(
-        backgroundColor: Colors.black,
+        backgroundColor: pageColor,
       ),
       cardTheme: theme.cardTheme.copyWith(
         color: colorScheme.surfaceContainer.darken(0.75),

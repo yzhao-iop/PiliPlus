@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -157,62 +158,76 @@ class _SubDetailPageState extends State<SubDetailPage>
           ),
         ],
       ),
-      flexibleSpace: FlexibleSpaceBar(
-        background: Container(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: theme.dividerColor.withValues(alpha: 0.2),
+      flexibleSpace: Stack(
+        fit: StackFit.expand,
+        children: [
+          FlexibleSpaceBar(
+            background: Container(
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: theme.dividerColor.withValues(alpha: 0.2),
+                  ),
+                ),
+              ),
+              padding: EdgeInsets.only(
+                top: kToolbarHeight + padding.top + 10,
+                left: 12 + padding.left,
+                right: 12,
+                bottom: 12,
+              ),
+              child: Row(
+                spacing: 12,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  cover,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            info.title!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () =>
+                              Get.toNamed('/member?mid=${info.upper!.mid}'),
+                          child: Text(
+                            info.upper!.name!,
+                            style: TextStyle(color: theme.colorScheme.primary),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text('共${info.mediaCount}条视频', style: style),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${NumUtils.numFormat(info.viewCount ?? info.cntInfo?.play)}次播放',
+                          style: style,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-          padding: EdgeInsets.only(
-            top: kToolbarHeight + padding.top + 10,
-            left: 12 + padding.left,
-            right: 12,
-            bottom: 12,
+          // Glass backing for the collapsed bar, so the title never sits
+          // directly on scrolling content.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: padding.top + kToolbarHeight,
+            child: const GlassAppBarBacking(),
           ),
-          child: Row(
-            spacing: 12,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              cover,
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        info.title!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () =>
-                          Get.toNamed('/member?mid=${info.upper!.mid}'),
-                      child: Text(
-                        info.upper!.name!,
-                        style: TextStyle(color: theme.colorScheme.primary),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text('共${info.mediaCount}条视频', style: style),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${NumUtils.numFormat(info.viewCount ?? info.cntInfo?.play)}次播放',
-                      style: style,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+        ],
       ),
       actions: [pageOrderBtn, const SizedBox(width: 10)],
     );

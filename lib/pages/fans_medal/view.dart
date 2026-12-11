@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
@@ -48,29 +49,31 @@ class _FansMedalPageState extends State<FansMedalPage> with MedalSettingMixin {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Obx(() {
-          final count = _controller.count.value;
-          return Text('粉丝勋章${count != null ? '($count)' : ''}');
-        }),
-        actions: [
-          IconButton(
-            tooltip: '展示设置',
-            onPressed: showMedalSettingDialog,
-            icon: const Icon(Icons.settings),
-          ),
-          const SizedBox(width: 16),
-        ],
-      ),
-      body: refreshIndicator(
-        onRefresh: _controller.onRefresh,
-        child: CustomScrollView(
-          slivers: [
-            ViewSliverSafeArea(
-              sliver: Obx(() => _buildBody(_controller.loadingState.value)),
+    return GlassPageBackground(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Obx(() {
+            final count = _controller.count.value;
+            return Text('粉丝勋章${count != null ? '($count)' : ''}');
+          }),
+          actions: [
+            IconButton(
+              tooltip: '展示设置',
+              onPressed: showMedalSettingDialog,
+              icon: const Icon(Icons.settings),
             ),
+            const SizedBox(width: 16),
           ],
+        ),
+        body: refreshIndicator(
+          onRefresh: _controller.onRefresh,
+          child: CustomScrollView(
+            slivers: [
+              ViewSliverSafeArea(
+                sliver: Obx(() => _buildBody(_controller.loadingState.value)),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -368,6 +368,16 @@ class MyApp extends StatelessWidget {
       type: MaterialType.transparency,
       child: child!,
     );
+    // Ambient backdrop for the glass layer. Page scaffolds and app bars are
+    // transparent while the effect is on (see `ThemeUtils`), so the gradient
+    // shows through and the floating chrome has something to refract.
+    child = Stack(
+      fit: StackFit.expand,
+      children: [
+        const GlassAmbientBackground(),
+        child,
+      ],
+    );
     if (PlatformUtils.isDesktop) {
       return BackDetector(
         onBack: _onBack,

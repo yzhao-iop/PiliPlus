@@ -19,6 +19,7 @@ import 'package:get/get.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:PiliPlus/common/widgets/glass_switch.dart';
 
 class CreateFavPage extends StatefulWidget {
   const CreateFavPage({super.key});
@@ -380,13 +381,9 @@ class _CreateFavPageState extends State<CreateFavPage> {
                   '公开',
                   style: leadingStyle,
                 ),
-                trailing: Transform.scale(
-                  alignment: Alignment.centerRight,
-                  scale: 0.8,
-                  child: Switch(
-                    value: _isPublic,
-                    onChanged: (value) => onTap(),
-                  ),
+                trailing: GlassToggleSwitch(
+                  value: _isPublic,
+                  onChanged: (value) => onTap(),
                 ),
               );
             },

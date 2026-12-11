@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/slotted_layout_helper.dart';
 import 'package:flutter/rendering.dart' show ChildLayoutHelper;
 import 'package:material_ui/material_ui.dart';
@@ -20,8 +21,27 @@ class SimpleScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: backgroundColor,
+    return ValueListenableBuilder<int>(
+      valueListenable: GlassEffect.revision,
+      builder: (context, _, child) {
+        final glass = GlassEffect.isActive;
+        return Material(
+          color: backgroundColor ?? (glass ? Colors.transparent : null),
+          child: glass && backgroundColor == null
+              // Every page carries the ambient gradient itself, so it stays an
+              // opaque surface: route transitions then slide one complete page
+              // over another instead of showing the previous page through a
+              // transparent one.
+              ? Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    const GlassAmbientBackground(),
+                    child!,
+                  ],
+                )
+              : child,
+        );
+      },
       child: ScaffoldLayout(
         fab: fab,
         appBar: appBar,

@@ -50,6 +50,7 @@ import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart' hide StatefulBuilder;
 import 'package:path/path.dart' as path;
+import 'package:PiliPlus/common/widgets/glass_switch.dart';
 
 List<SettingsModel> get styleSettings => [
   if (PlatformUtils.isDesktop) ...[
@@ -366,10 +367,13 @@ List<SettingsModel> get styleSettings => [
   SwitchModel(
     leading: const Icon(Icons.blur_on_outlined),
     title: '液态玻璃效果',
-    subtitle: 'iOS 26/27 风格的玻璃质感, 作用于悬浮导航栏与对话框',
+    subtitle: 'iOS 26/27 风格的玻璃质感, 作用于页面背景, 导航栏, 开关与对话框',
     setKey: SettingBoxKey.enableGlassEffect,
     defaultVal: true,
-    onChanged: (_) => GlassEffect.notifyChanged(),
+    onChanged: (_) {
+      GlassEffect.notifyChanged();
+      Get.updateMyAppTheme();
+    },
   ),
   NormalModel(
     onTap: (context, setState) => Get.toNamed('/colorSetting'),
@@ -887,14 +891,10 @@ NormalModel _useSSDModel() {
     leading: const Icon(Icons.web_asset),
     onTap: onChanged,
     getTrailing: (theme) => Builder(
-      builder: (context) => Transform.scale(
-        scale: 0.8,
-        alignment: .centerRight,
-        child: Switch(
-          value: file.existsSync(),
-          onChanged: (_) =>
-              onChanged(context, (context as Element).markNeedsBuild),
-        ),
+      builder: (context) => GlassToggleSwitch(
+        value: file.existsSync(),
+        onChanged: (_) =>
+            onChanged(context, (context as Element).markNeedsBuild),
       ),
     ),
   );

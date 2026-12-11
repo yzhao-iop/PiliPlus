@@ -7,6 +7,7 @@ import 'package:PiliPlus/models_new/space_setting/privacy.dart';
 import 'package:PiliPlus/pages/space_setting/controller.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:PiliPlus/common/widgets/glass_switch.dart';
 
 class SpaceSettingPage extends StatefulWidget {
   const SpaceSettingPage({super.key});
@@ -119,13 +120,9 @@ class _SpaceSettingPageState extends State<SpaceSettingPage> {
             item.name,
             style: const TextStyle(fontSize: 14),
           ),
-          trailing: Transform.scale(
-            alignment: Alignment.centerRight,
-            scale: 0.8,
-            child: Switch(
-              value: item.boolVal,
-              onChanged: onChanged,
-            ),
+          trailing: GlassToggleSwitch(
+            value: item.boolVal,
+            onChanged: onChanged,
           ),
         );
       },

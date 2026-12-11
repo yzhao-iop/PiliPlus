@@ -12,6 +12,7 @@ import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/scroll_offset_helper.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:PiliPlus/common/widgets/glass_switch.dart';
 
 class ViewPointsPage extends CommonSlidePage {
   const ViewPointsPage({
@@ -87,13 +88,9 @@ class _ViewPointsPageState extends State<ViewPointsPage>
             const Expanded(child: Text('分段信息', style: TextStyle(fontSize: 16))),
             const Text('分段进度条 ', style: TextStyle(fontSize: 16)),
             Obx(
-              () => Transform.scale(
-                alignment: .centerLeft,
-                scale: 0.8,
-                child: Switch(
-                  value: videoDetailController.showVP.value,
-                  onChanged: videoDetailController.showVP.call,
-                ),
+              () => GlassToggleSwitch(
+                value: videoDetailController.showVP.value,
+                onChanged: videoDetailController.showVP.call,
               ),
             ),
             iconButton(

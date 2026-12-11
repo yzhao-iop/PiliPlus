@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +33,136 @@ LiquidGlassSettings glassOverlaySettings(BuildContext context) {
       ? LiquidGlassSettings.ios27Dark
       : LiquidGlassSettings.ios27Light;
   return base.copyWith(frostOpacity: 1.0);
+}
+
+/// The ambient backdrop that makes glass readable *and* visible.
+///
+/// This follows the reference package's own example composition: a soft
+/// gradient sits behind the whole app, content surfaces stay near the theme
+/// surface colour (so text keeps its contrast), and only the control layer
+/// (bars, switches, dialogs) is refractive glass on top of it.
+///
+/// The gradient is deliberately subtle and concentrated near the top and
+/// bottom edges, which is where the floating chrome lives; the middle of the
+/// screen stays close to `colorScheme.surface` so dense content (feeds,
+/// comments, settings rows) is unaffected.
+class GlassAmbientBackground extends StatelessWidget {
+  const GlassAmbientBackground({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: GlassEffect.revision,
+      builder: (context, _, _) {
+        if (!GlassEffect.isActive) {
+          return const SizedBox.shrink();
+        }
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        // `canvasColor` rather than `surface`: it stays pure black under the
+        // pure-black theme, so the gradient never washes it out to grey.
+        final base = theme.canvasColor;
+        final isDark = scheme.brightness == Brightness.dark;
+        Color tint(Color color, double alpha) =>
+            Color.alphaBlend(color.withValues(alpha: alpha), base);
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                tint(scheme.primary, isDark ? .22 : .12),
+                base,
+                tint(scheme.tertiary, isDark ? .18 : .10),
+              ],
+              stops: const [0.0, 0.5, 1.0],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Wraps a page root so the page carries the ambient gradient itself.
+///
+/// A page that paints its own gradient stays opaque, so route transitions
+/// slide one complete page over another instead of letting the previous
+/// page's content show through a transparent one. Renders [child] unchanged
+/// when the effect is off.
+class GlassPageBackground extends StatelessWidget {
+  const GlassPageBackground({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: GlassEffect.revision,
+      builder: (context, _, child) {
+        if (!GlassEffect.isActive) return child!;
+        return Stack(
+          fit: StackFit.expand,
+          children: [const GlassAmbientBackground(), child!],
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// Glass backing for an app bar.
+///
+/// Material app bars are transparent while the glass effect is on (see
+/// `ThemeUtils`), so a pinned bar would let scrolling content run directly
+/// under its title. Pass it as `SliverAppBar.flexibleSpace` or
+/// `AppBar.flexibleSpace`; when the effect is off it renders nothing, leaving
+/// the bar exactly as it was.
+///
+/// This is the same treatment the reference package gives its own
+/// `GlassAppBar` scroll-under surface: a heavy blur plus a strong surface
+/// tint and a hairline, not a refractive platter. Refraction on a full-width
+/// bar would distort the content it covers, which is exactly where text has
+/// to stay crisp.
+class GlassAppBarBacking extends StatelessWidget {
+  const GlassAppBarBacking({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: GlassEffect.revision,
+      builder: (context, _, _) {
+        if (!GlassEffect.isActive) return const SizedBox.shrink();
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        return ClipRect(
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(
+              sigmaX: 20,
+              sigmaY: 20,
+              tileMode: ui.TileMode.clamp,
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.canvasColor.withValues(
+                  alpha: isDark ? .72 : .80,
+                ),
+                border: Border(
+                  bottom: BorderSide(
+                    color: (isDark ? Colors.white : Colors.black).withValues(
+                      alpha: .10,
+                    ),
+                    width: .5,
+                  ),
+                ),
+              ),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// A liquid glass surface that falls back to [fallback] (or [child]) when

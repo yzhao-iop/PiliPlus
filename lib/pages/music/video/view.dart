@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -77,6 +78,7 @@ class _MusicRecommendPageState extends State<MusicRecommendPage>
     final info = _controller.musicDetail;
     return SliverAppBar(
       pinned: true,
+      flexibleSpace: const GlassAppBarBacking(),
       title: Row(
         spacing: 12,
         children: [
