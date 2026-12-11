@@ -119,10 +119,17 @@ class GlassPopupMenuButton<T> extends StatelessWidget {
     final items = <Widget>[];
     for (final entry in itemBuilder(context)) {
       if (entry is PopupMenuDivider) {
+        // Must be a GlassMenuDivider, not a bare Divider: the menu's
+        // slide-to-select hit test sizes every row from a height table that
+        // only understands GlassMenuItem/GlassMenuDivider/GlassMenuLabel and
+        // otherwise assumes 44. A bare divider renders ~11, so every item
+        // after it (e.g. 举报) would be unresponsive on its label and only
+        // react a row lower.
         items.add(
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: Divider(height: 1, color: dividerColor),
+          GlassMenuDivider(
+            height: entry.height.clamp(8.0, 12.0),
+            color: dividerColor,
+            indent: 12,
           ),
         );
       } else if (entry is PopupMenuItem<T>) {
