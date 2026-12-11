@@ -9,6 +9,12 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+// 文件格式常量放在顶层，后台 isolate 的建库函数与类共用。
+const _magic = 'PPDB';
+const _formatVersion = 1;
+const _headerSize = 16;
+const _recordSize = 32;
+
 /// 本地空降片段数据库。
 ///
 /// 将社区公开的 CSV 快照转换为按 (bvid, cid) 排序的定长二进制索引，
@@ -29,11 +35,6 @@ class LocalSegmentDatabase {
       'https://github.com/yingluom/BilibiliSponsorBlock/releases/download/'
       'data-2026-11-22/public-skip-segments-2026-11-22.zip';
   static const snapshotLicense = '数据来源：小电视空降助手社区快照（CC BY-NC-SA 4.0）';
-
-  static const _magic = 'PPDB';
-  static const _formatVersion = 1;
-  static const _headerSize = 16;
-  static const _recordSize = 32;
 
   Future<Directory> _dir() async {
     final support = await getApplicationSupportDirectory();
