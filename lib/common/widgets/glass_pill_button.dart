@@ -66,7 +66,11 @@ class GlassPillButton extends StatelessWidget {
           // keeps the whole interaction on the frame budget; premium captures
           // a texture every frame and is documented as unsuitable here.
           quality: GlassQuality.standard,
-          shape: const LiquidOval(),
+          // A capsule, not a true ellipse: an oval stretched across a wide row
+          // reads as a squashed lens, while this keeps the straight top and
+          // bottom edges a button needs. The shader clamps the radius to half
+          // the height, so any width still ends in perfect semicircles.
+          shape: LiquidRoundedRectangle(borderRadius: height / 2),
           label: semanticLabel ?? '',
           child: Padding(padding: padding, child: child),
         );
