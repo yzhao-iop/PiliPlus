@@ -16,7 +16,7 @@ class GlassDialog extends StatelessWidget {
 
   final Widget child;
   final double borderRadius;
-  final EdgeInsetsGeometry insetPadding;
+  final EdgeInsets insetPadding;
 
   @override
   Widget build(BuildContext context) {
