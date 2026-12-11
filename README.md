@@ -27,6 +27,7 @@
 - [x] Pad
 - [x] Windows
 - [x] Linux
+- [x] macOS
 
 [![Packaging status](https://repology.org/badge/vertical-allrepos/piliplus.svg)](https://repology.org/project/piliplus/versions)
 
@@ -143,72 +144,86 @@
 
 ## 功能
 
-- [x] 推荐视频列表(app端)
-- [x] 最热视频列表
-- [x] 热门直播
-- [x] 番剧列表
-- [x] 屏蔽黑名单内用户视频
-- [x] 无痕模式（播放视为未登录）
-- [x] 游客模式（推荐视为未登录）
+- **首页与发现**
+  - 推荐视频列表 (app 端), 最热视频列表, 热门直播, 番剧列表
+  - 直播分区浏览
+  - 屏蔽黑名单内用户视频
+  - 无痕模式 (播放视为未登录), 游客模式 (推荐视为未登录)
 
-- [x] 用户相关
-  - [x] 粉丝、关注用户、拉黑用户查看
-  - [x] 用户主页查看
-  - [x] 关注/取关用户
-  - [x] 离线缓存
-  - [x] 稍后再看
-  - [x] 观看记录
-  - [x] 我的收藏
-  - [x] 站内私信
-  
-- [x] 动态相关
-  - [x] 全部、投稿、番剧分类查看
-  - [x] 动态评论查看
-  - [x] 动态评论回复功能
+- **搜索**
+  - 热搜, 搜索历史, 默认搜索词
+  - 投稿, 番剧, 直播间, 用户搜索
+  - 视频搜索排序, 按时长筛选
 
-- [x] 视频播放相关
-  - [x] 双击快进/快退
-  - [x] 双击播放/暂停
-  - [x] 垂直方向调节亮度/音量
-  - [x] 垂直方向上滑全屏、下滑退出全屏
-  - [x] 水平方向手势快进/快退
-  - [x] 全屏方向设置
-  - [x] 倍速选择/长按2倍速
-  - [x] 硬件加速（视机型而定）
-  - [x] 画质选择（高清画质未解锁）
-  - [x] 音质选择（视视频而定）
-  - [x] 解码格式选择（视视频而定）
-  - [x] 弹幕
-  - [x] 字幕
-  - [x] 记忆播放
-  - [x] 视频比例：高度/宽度适应、填充、包含等
-     
-- [x] 搜索相关
-  - [x] 热搜
-  - [x] 搜索历史
-  - [x] 默认搜索词
-  - [x] 投稿、番剧、直播间、用户搜索
-  - [x] 视频搜索排序、按时长筛选
-    
-- [x] 视频详情页相关
-  - [x] 视频选集(分p)切换
-  - [x] 点赞、投币、收藏/取消收藏
-  - [x] 相关视频查看
-  - [x] 评论用户身份标识
-  - [x] 评论(排序)查看、二楼评论查看
-  - [x] 主楼、二楼评论回复功能
-  - [x] 评论点赞
-  - [x] 评论笔记图片查看、保存
+- **用户与账号**
+  - 用户主页, 粉丝/关注/拉黑用户查看
+  - 关注/取关, 关注分组管理, 移除粉丝
+  - 多账号切换, Cookie 登录, Win/Mac 极验与短信登录
+  - 修改头像/用户名/签名/性别/生日
+  - 观看记录, 稍后再看, 我的收藏, 离线缓存
+  - WebDAV 备份与恢复设置
 
-- [x] 设置相关
-  - [x] 画质、音质、解码方式预设      
-  - [x] 图片质量设定
-  - [x] 主题模式：亮色/暗色/跟随系统
-  - [x] 震动反馈(可选)
-  - [x] 高帧率
-  - [x] 自动全屏
-  - [x] 横屏适配
-- [ ] 等等
+- **动态**
+  - 全部, 投稿, 番剧分类查看
+  - 发布/删除/置顶文本与图片动态, 转发动态
+  - 富文本编辑, 表情显示, @用户
+  - 动态话题, 查看用户图文, 搜索用户动态
+  - 动态评论查看与回复, 保存动态
+  - 屏蔽带货动态
+
+- **视频播放**
+  - 双击快进/快退, 双击播放/暂停
+  - 垂直方向调节亮度/音量, 上滑全屏/下滑退出全屏
+  - 水平方向手势快进/快退, 滑动跳转预览视频缩略图
+  - 全屏方向设置, 倍速选择/长按 2 倍速, 记忆播放, 自动全屏
+  - 画质/音质/解码格式选择, 硬件加速, 超分辨率
+  - 视频比例: 高度/宽度适应, 填充, 包含
+  - 弹幕开关, 弹幕大小, 合并弹幕, 会员彩色弹幕, 高级弹幕, 点击悬停点赞/复制/举报
+  - 字幕与字幕大小调节
+  - 视频截取动图, Live Photo, 播放音频
+  - PIP, DLNA 投屏
+  - 跳过番剧片头/片尾, 空降助手 (SponsorBlock)
+  - AI 原声翻译
+
+- **视频详情**
+  - 视频选集 (分 P) 切换, 显示视频完整合集与合集图片, 订阅/取消订阅合集
+  - 点赞/投币/收藏, 三连动画, 番剧三连
+  - 视频 TAG, 视频分段信息, 视频 staff
+  - 相关视频查看
+  - 评论排序, 二楼评论, 楼中楼对话与定位, 按热度/时间排序
+  - 评论用户身份标识, 评论点赞/点踩, 带图评论, 保存评论, 取消/置顶评论, 记笔记
+  - 评论笔记图片查看与保存
+  - 举报用户/评论/视频/动态
+  - 互动视频, 播放课堂视频, 发起投票
+
+- **直播**
+  - 直播弹幕与弹幕表情
+  - SuperChat
+
+- **番剧**
+  - 番剧列表, 取消/追番, 更新追番状态
+  - 番剧分集点赞/投币/收藏
+
+- **消息与私信**
+  - 站内私信, 私信发图, 删除/置顶/撤回私信
+  - 分享视频/番剧/动态/专栏/直播至消息
+  - 消息设置, 聊天设置, 折叠消息展示
+  - 系统通知
+
+- **收藏与缓存**
+  - 创建/编辑/删除收藏夹, 收藏夹排序
+  - 复制/移动/排序收藏夹与稍后再看视频
+  - 收藏夹/稍后再看多选删除
+  - 播放全部/继续播放/倒序播放
+  - 稍后再看未看完分类
+  - 离线缓存与离线播放
+
+- **界面与设置**
+  - 液态玻璃材质, 可在设置中关闭
+  - 主题模式: 亮色/暗色/跟随系统, 支持动态取色
+  - 画质/音质/解码方式预设, 图片质量设定
+  - 震动反馈 (可选), 高帧率, 横屏适配
+  - 发评/动态反诈
 
 <br/>
 
@@ -236,14 +251,15 @@
 
 ## 致谢
 
-- [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect) (哔哩哔哩接口文档)
-- [flutter_meedu_videoplayer](https://github.com/zezo357/flutter_meedu_videoplayer)
-- [media-kit](https://github.com/media-kit/media-kit)
-- [dio](https://pub.dev/packages/dio)
-- [BilibiliSponsorBlock](https://github.com/yingluom/BilibiliSponsorBlock) (空降助手社区版)
-- [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets) (液态玻璃材质参考)
-- [My-Responsitories](https://github.com/My-Responsitories) (多账号, 高级弹幕, 投屏, loudnorm 等贡献)
-- [audio-service-mpris](https://github.com/Tobiichi-Origuchi/audio-service-mpris) (MPRIS 适配)
-- [webdav_client](https://github.com/wgh136/webdav_client) (WebDAV 备份)
-- 以及所有为本项目提交代码与反馈问题的贡献者
-
+- **上游项目**: [guozhigq/pilipala](https://github.com/guozhigq/pilipala) (原作者), [orz12/PiliPalaX](https://github.com/orz12/PiliPalaX), [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) (当前上游)
+- **液态玻璃**: [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets) (玻璃材质与折射效果参考)
+- **播放内核**: [media-kit](https://github.com/media-kit/media-kit), [My-Responsitories/media-kit](https://github.com/My-Responsitories/media-kit) (native 分支), [flutter_meedu_videoplayer](https://github.com/zezo357/flutter_meedu_videoplayer)
+- **网络与状态**: [dio](https://pub.dev/packages/dio), [dio_http2_adapter](https://pub.dev/packages/dio_http2_adapter), [get](https://github.com/bggRGjQaUbCoE/getx), [hive_ce](https://pub.dev/packages/hive_ce)
+- **弹幕与评论**: [canvas_danmaku](https://github.com/bggRGjQaUbCoE/canvas_danmaku), [chat_bottom_container](https://github.com/bggRGjQaUbCoE/flutter_chat_packages)
+- **图片与媒体**: [cached_network_image_ce](https://github.com/bggRGjQaUbCoE/flutter_cached_network_image_ce), [live_photo_maker](https://pub.dev/packages/live_photo_maker), [image_cropper](https://pub.dev/packages/image_cropper), [saver_gallery](https://pub.dev/packages/saver_gallery)
+- **音频与系统集成**: [audio_service](https://github.com/bggRGjQaUbCoE/audio_service), [audio_session](https://github.com/bggRGjQaUbCoE/audio_session), [audio-service-mpris](https://github.com/Tobiichi-Origuchi/audio-service-mpris) (MPRIS 适配)
+- **存储与投屏**: [webdav_client](https://github.com/wgh136/webdav_client) (WebDAV 备份), [dlna_dart](https://pub.dev/packages/dlna_dart)
+- **空降助手**: [BilibiliSponsorBlock](https://github.com/yingluom/BilibiliSponsorBlock) (社区版) 及其公开标注快照 [data-2026-11-22](https://github.com/yingluom/BilibiliSponsorBlock/releases/tag/data-2026-11-22) (CC BY-NC-SA 4.0)
+- **接口文档**: [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect)
+- **构建与资源**: [flutter_launcher_icons](https://pub.dev/packages/flutter_launcher_icons), [flutter_native_splash](https://pub.dev/packages/flutter_native_splash)
+- **社区贡献**: [My-Responsitories](https://github.com/My-Responsitories) (多账号, 高级弹幕, 投屏, loudnorm, 视频截取动图等), [Tobiichi-Origuchi](https://github.com/Tobiichi-Origuchi), 以及所有提交代码与反馈问题的贡献者
