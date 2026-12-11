@@ -176,7 +176,7 @@ class GlassSurface extends StatelessWidget {
     this.borderSide = BorderSide.none,
     this.padding,
     this.settings,
-    this.quality = GlassQuality.premium,
+    this.quality = GlassQuality.standard,
     this.clipBehavior = Clip.antiAlias,
   });
 

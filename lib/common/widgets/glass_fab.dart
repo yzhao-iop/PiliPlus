@@ -41,7 +41,10 @@ class GlassFab extends StatelessWidget {
           size: size,
           iconColor: ColorScheme.of(context).onSurface,
           useOwnLayer: true,
-          quality: GlassQuality.premium,
+          // The button floats over scrolling content, so it stays on the
+          // lightweight shader; premium captures a texture every frame and is
+          // documented as unsuitable for scrollable layouts.
+          quality: GlassQuality.standard,
           semanticLabel: tooltip,
         );
         return tooltip == null

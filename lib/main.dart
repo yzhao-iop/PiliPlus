@@ -239,6 +239,9 @@ Widget _glassApp() => LiquidGlassWidgets.wrap(
   child: const MyApp(),
   brightnessResolver: Theme.maybeBrightnessOf,
   theme: const GlassThemeData.ios27(),
+  // Let the package cap premium quality when the device cannot sustain the
+  // raster budget, so heavy surfaces never turn into sustained jank.
+  adaptiveQuality: true,
 );
 
 KeyEventResult _onKeyEvent(KeyEvent event) {
