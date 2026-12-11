@@ -6,6 +6,8 @@ import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/expandable.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
+import 'package:PiliPlus/common/widgets/glass_pill_button.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
@@ -438,28 +440,42 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
     return Obx(
       () {
         int attr = introController.followStatus.value.attribute ?? 0;
-        return TextButton(
-          onPressed: () => introController.actionRelationMod(context),
-          style: TextButton.styleFrom(
-            tapTargetSize: .shrinkWrap,
-            visualDensity: const VisualDensity(vertical: -2.8),
-            foregroundColor: attr != 0
-                ? colorScheme.outline
-                : colorScheme.onSecondaryContainer,
-            backgroundColor: attr != 0
-                ? colorScheme.onInverseSurface
-                : colorScheme.secondaryContainer,
-          ),
+        final followed = attr != 0;
+        final label = switch (attr) {
+          1 => '悄悄关注',
+          2 => '已关注',
+          4 || 6 => '已互关',
+          128 => '已拉黑',
+          -10 => '特别关注',
+          _ => '关注',
+        };
+        void onPressed() => introController.actionRelationMod(context);
+        return GlassPillButton(
+          onPressed: onPressed,
+          prominent: !followed,
+          tintColor: glassVividAccent(colorScheme.primary),
+          semanticLabel: label,
           child: Text(
-            switch (attr) {
-              1 => '悄悄关注',
-              2 => '已关注',
-              4 || 6 => '已互关',
-              128 => '已拉黑',
-              -10 => '特别关注',
-              _ => ' 关注 ',
-            },
-            style: const TextStyle(fontSize: 13),
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 14,
+              color: followed ? colorScheme.outline : colorScheme.onPrimary,
+            ),
+          ),
+          fallback: TextButton(
+            onPressed: onPressed,
+            style: TextButton.styleFrom(
+              tapTargetSize: .shrinkWrap,
+              visualDensity: const VisualDensity(vertical: -2.8),
+              foregroundColor: followed
+                  ? colorScheme.outline
+                  : colorScheme.onSecondaryContainer,
+              backgroundColor: followed
+                  ? colorScheme.onInverseSurface
+                  : colorScheme.secondaryContainer,
+            ),
+            child: Text(' $label ', style: const TextStyle(fontSize: 13)),
           ),
         );
       },

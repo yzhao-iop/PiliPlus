@@ -28,7 +28,10 @@ class GlassSearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const inner = EdgeInsets.symmetric(horizontal: 4);
+    // The hint and caret used to sit a few pixels from the capsule's edge;
+    // the left inset gives them the same breathing room the home search bar
+    // gets from its leading icon.
+    const inner = EdgeInsets.only(left: 14, right: 4);
     final colorScheme = ColorScheme.of(context);
     return Padding(
       padding: EdgeInsets.symmetric(vertical: verticalPadding),

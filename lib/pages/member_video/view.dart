@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass_pill_button.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
@@ -150,6 +151,27 @@ class _MemberVideoState extends State<MemberVideo>
       ],
     );
     if (_controller.isVideo && _controller.fromViewAid?.isNotEmpty == true) {
+      void onLocate() {
+        final fromViewAid = _controller.fromViewAid;
+        final locatedIndex =
+            _controller.loadingState.value.dataOrNull?.indexWhere(
+              (i) => i.param == fromViewAid,
+            ) ??
+            -1;
+        if (locatedIndex == -1) {
+          _controller
+            ..setIsLocating(true)
+            ..lastAid = fromViewAid
+            ..reload = true
+            ..page = 0
+            ..loadingState.value = LoadingState.loading()
+            ..queryData();
+        } else {
+          _controller.setIsLocating(true, isOnlyInnerScroll: false);
+          _jumpToIndex(locatedIndex);
+        }
+      }
+
       child = ScaffoldLayout(
         body: fabAnimWrapper(child: child),
         fab: Obx(
@@ -161,32 +183,33 @@ class _MemberVideoState extends State<MemberVideo>
                       right: kFloatingActionButtonMargin,
                       bottom: kFloatingActionButtonMargin + padding.bottom,
                     ),
-                    child: FloatingActionButton.extended(
-                      onPressed: () {
-                        final fromViewAid = _controller.fromViewAid;
-                        final locatedIndex =
-                            _controller.loadingState.value.dataOrNull
-                                ?.indexWhere(
-                                  (i) => i.param == fromViewAid,
-                                ) ??
-                            -1;
-                        if (locatedIndex == -1) {
-                          _controller
-                            ..setIsLocating(true)
-                            ..lastAid = fromViewAid
-                            ..reload = true
-                            ..page = 0
-                            ..loadingState.value = LoadingState.loading()
-                            ..queryData();
-                        } else {
-                          _controller.setIsLocating(
-                            true,
-                            isOnlyInnerScroll: false,
-                          );
-                          _jumpToIndex(locatedIndex);
-                        }
-                      },
-                      label: const Text('定位至上次观看'),
+                    child: GlassPillButton(
+                      onPressed: onLocate,
+                      prominent: false,
+                      height: 40,
+                      semanticLabel: '定位至上次观看',
+                      child: Row(
+                        mainAxisSize: .min,
+                        spacing: 6,
+                        children: [
+                          Icon(
+                            Icons.my_location,
+                            size: 18,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                          Text(
+                            '定位至上次观看',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ],
+                      ),
+                      fallback: FloatingActionButton.extended(
+                        onPressed: onLocate,
+                        label: const Text('定位至上次观看'),
+                      ),
                     ),
                   ),
                 )

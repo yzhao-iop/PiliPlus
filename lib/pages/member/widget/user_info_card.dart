@@ -530,6 +530,9 @@ class UserInfoCard extends StatelessWidget {
       onPressed: enabled ? onFollow : null,
       prominent: !followed,
       tintColor: glassVividAccent(colorScheme.primary),
+      // Matches the 40 dp mail button in the same row, so the two caps line
+      // up instead of the pill sitting visibly shorter than the circle.
+      height: 40,
       semanticLabel: _relationLabel,
       child: _followLabel(
         colorScheme,
