@@ -7,9 +7,9 @@
 
 [中文](README.md) | English
 
-![GitHub repo size](https://img.shields.io/github/repo-size/bggRGjQaUbCoE/PiliPlus)
-![GitHub Repo stars](https://img.shields.io/github/stars/bggRGjQaUbCoE/PiliPlus)
-![GitHub all releases](https://img.shields.io/github/downloads/bggRGjQaUbCoE/PiliPlus/total)
+![GitHub repo size](https://img.shields.io/github/repo-size/yzhao-iop/PiliPlus)
+![GitHub Repo stars](https://img.shields.io/github/stars/yzhao-iop/PiliPlus)
+![GitHub all releases](https://img.shields.io/github/downloads/yzhao-iop/PiliPlus/total)
 
 </div>
 
@@ -26,14 +26,17 @@
 
 <br/>
 
-## Changes in This Fork
+## Changes in This Repository
 
+- **Liquid glass**: Reworked the interface material with [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets). Dialogs, bottom sheets, page chrome, switches, popup menus, search fields, follow buttons and pull-to-refresh share one glass implementation, so changing the shared widget updates the whole app; translucency and highlights are tuned to keep text readable, and the effect can be turned off in settings.
 - **SponsorBlock**: Adapted to the community-maintained [BilibiliSponsorBlock](https://github.com/yingluom/BilibiliSponsorBlock). The legacy bsbsb.top/bsbsb.cc service is discontinued and is migrated automatically; install tokens now use UUID format, and segments from bound reposted videos can be merged. The SponsorBlock settings page can import the community's public historical snapshot ([data-2026-11-22](https://github.com/yingluom/BilibiliSponsorBlock/releases/tag/data-2026-11-22), CC BY-NC-SA 4.0) into a local index that is merged with online results, so historical segments still skip when the server is unreachable.
 - **Comment anti-fraud check**: When the external "哔哩发评反诈" app is missing or fails to launch, the app now reports the reason and falls back to the built-in check instead of doing nothing; sourceId passing is fixed for video, article and dynamic pages.
 
 ## Download
 
-Download a build from [Releases](https://github.com/bggRGjQaUbCoE/PiliPlus/releases), or clone the repository and build it locally.
+Download a build from [Releases](https://github.com/yzhao-iop/PiliPlus/releases), or clone the repository and build it locally.
+
+This repository has used its own version line since 1.0.0, independent of upstream.
 
 ## Disclaimer
 
@@ -49,11 +52,14 @@ Thank you for using PiliPlus.
 
 ## Acknowledgements
 
-- [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect)
+- [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect) (Bilibili API documentation)
 - [flutter_meedu_videoplayer](https://github.com/zezo357/flutter_meedu_videoplayer)
 - [media-kit](https://github.com/media-kit/media-kit)
 - [dio](https://pub.dev/packages/dio)
 - [BilibiliSponsorBlock](https://github.com/yingluom/BilibiliSponsorBlock) (community SponsorBlock)
 - [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets) (liquid glass reference)
-- And others
+- [My-Responsitories](https://github.com/My-Responsitories) (multi-account, advanced danmaku, casting, loudnorm and more)
+- [audio-service-mpris](https://github.com/Tobiichi-Origuchi/audio-service-mpris) (MPRIS support)
+- [webdav_client](https://github.com/wgh136/webdav_client) (WebDAV backup)
+- And everyone who contributed code or reported issues
 

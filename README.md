@@ -10,9 +10,9 @@
 
 中文 | [English](README.en.md)
 
-![GitHub repo size](https://img.shields.io/github/repo-size/bggRGjQaUbCoE/PiliPlus) 
-![GitHub Repo stars](https://img.shields.io/github/stars/bggRGjQaUbCoE/PiliPlus) 
-![GitHub all releases](https://img.shields.io/github/downloads/bggRGjQaUbCoE/PiliPlus/total) 
+![GitHub repo size](https://img.shields.io/github/repo-size/yzhao-iop/PiliPlus) 
+![GitHub Repo stars](https://img.shields.io/github/stars/yzhao-iop/PiliPlus) 
+![GitHub all releases](https://img.shields.io/github/downloads/yzhao-iop/PiliPlus/total) 
 </div>
     <p>使用Flutter开发的BiliBili第三方客户端</p>
     
@@ -39,6 +39,7 @@
 
 ## 本仓库改动
 
+- **液态玻璃**: 基于 [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets) 重做界面材质. 对话框, 底部弹层, 页面栏, 开关, 弹出菜单, 搜索框, 关注按钮与下拉刷新等共享控件统一玻璃化, 只改主类即可全局生效; 在保证阅读性的前提下提供半透明折射与高光, 可在设置中关闭.
 - **空降助手**: 已适配社区维护版 [BilibiliSponsorBlock](https://github.com/yingluom/BilibiliSponsorBlock). 原 bsbsb.top/bsbsb.cc 服务已失效, 应用会自动迁移到社区版接口; 安装令牌改为 UUID 格式, 并支持合并已绑定搬运视频的片段. 支持在空降助手设置页导入社区公开的历史标注快照 ([data-2026-11-22](https://github.com/yingluom/BilibiliSponsorBlock/releases/tag/data-2026-11-22), CC BY-NC-SA 4.0), 建立本地索引后与在线结果合并, 服务器不可用时也能跳过历史视频的片段.
 - **发评反诈**: 外部应用 "哔哩发评反诈" 未安装或启动失败时, 会提示原因并回退到内置检查, 不再无响应; 同时修复了视频/专栏/动态等页面 sourceId 的传递.
 
@@ -220,7 +221,9 @@
 
 ## 下载
 
-可以从 [Releases](https://github.com/bggRGjQaUbCoE/PiliPlus/releases) 下载，或克隆仓库拉取代码后在本地编译。
+可以从 [Releases](https://github.com/yzhao-iop/PiliPlus/releases) 下载, 或克隆仓库拉取代码后在本地编译.
+
+本仓库自 1.0.0 起使用自有版本号, 与上游版本线相互独立.
 
 <br/>
 
@@ -240,11 +243,14 @@
 
 ## 致谢
 
-- [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect)
+- [bilibili-API-collect](https://github.com/SocialSisterYi/bilibili-API-collect) (哔哩哔哩接口文档)
 - [flutter_meedu_videoplayer](https://github.com/zezo357/flutter_meedu_videoplayer)
 - [media-kit](https://github.com/media-kit/media-kit)
 - [dio](https://pub.dev/packages/dio)
-- [BilibiliSponsorBlock](https://github.com/yingluom/BilibiliSponsorBlock)（空降助手社区版）
-- [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets)（液态玻璃材质参考）
-- 等等
+- [BilibiliSponsorBlock](https://github.com/yingluom/BilibiliSponsorBlock) (空降助手社区版)
+- [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets) (液态玻璃材质参考)
+- [My-Responsitories](https://github.com/My-Responsitories) (多账号, 高级弹幕, 投屏, loudnorm 等贡献)
+- [audio-service-mpris](https://github.com/Tobiichi-Origuchi/audio-service-mpris) (MPRIS 适配)
+- [webdav_client](https://github.com/wgh136/webdav_client) (WebDAV 备份)
+- 以及所有为本项目提交代码与反馈问题的贡献者
 
