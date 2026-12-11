@@ -3,6 +3,8 @@ import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart'
     show displacement;
+import 'package:PiliPlus/common/widgets/glass_pill_button.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
@@ -341,48 +343,7 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
         spacing: 8,
         children: [
           Expanded(
-            child: FilledButton.tonal(
-              style: FilledButton.styleFrom(
-                backgroundColor: memberInfoModel.isFollowed == true
-                    ? colorScheme.onInverseSurface
-                    : null,
-                foregroundColor: memberInfoModel.isFollowed == true
-                    ? colorScheme.outline
-                    : null,
-                padding: EdgeInsets.zero,
-                tapTargetSize: .shrinkWrap,
-                visualDensity: const VisualDensity(vertical: -2),
-              ),
-              onPressed: () {
-                if (widget.mid == account.mid) {
-                  Get.toNamed('/editProfile');
-                } else {
-                  if (!account.isLogin) {
-                    SmartDialog.showToast('账号未登录');
-                    return;
-                  }
-                  RequestUtils.actionRelationMod(
-                    context: context,
-                    mid: widget.mid,
-                    isFollow: memberInfoModel.isFollowed ?? false,
-                    afterMod: (attribute) {
-                      _controller
-                        ..userState.value.data.isFollowed = attribute != 0
-                        ..userState.refresh();
-                    },
-                  );
-                }
-              },
-              child: Text(
-                widget.mid == account.mid
-                    ? '编辑资料'
-                    : memberInfoModel.isFollowed == true
-                    ? '已关注'
-                    : '关注',
-                maxLines: 1,
-                style: const TextStyle(fontSize: 14),
-              ),
-            ),
+            child: _buildFollowButton(memberInfoModel, colorScheme),
           ),
           Expanded(
             child: OutlinedButton(
@@ -403,6 +364,69 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
       ),
     ],
   );
+
+  Widget _buildFollowButton(
+    MemberInfoModel memberInfoModel,
+    ColorScheme colorScheme,
+  ) {
+    final isSelf = widget.mid == account.mid;
+    final isFollowed = memberInfoModel.isFollowed == true;
+    final label = isSelf
+        ? '编辑资料'
+        : isFollowed
+        ? '已关注'
+        : '关注';
+    void onFollow() {
+      if (isSelf) {
+        Get.toNamed('/editProfile');
+      } else {
+        if (!account.isLogin) {
+          SmartDialog.showToast('账号未登录');
+          return;
+        }
+        RequestUtils.actionRelationMod(
+          context: context,
+          mid: widget.mid,
+          isFollow: memberInfoModel.isFollowed ?? false,
+          afterMod: (attribute) {
+            _controller
+              ..userState.value.data.isFollowed = attribute != 0
+              ..userState.refresh();
+          },
+        );
+      }
+    }
+
+    return GlassPillButton(
+      onPressed: onFollow,
+      prominent: !isFollowed,
+      tintColor: glassVividAccent(colorScheme.primary),
+      semanticLabel: label,
+      child: Text(
+        label,
+        maxLines: 1,
+        style: TextStyle(
+          fontSize: 14,
+          color: isFollowed ? colorScheme.outline : colorScheme.onPrimary,
+        ),
+      ),
+      fallback: FilledButton.tonal(
+        style: FilledButton.styleFrom(
+          backgroundColor: isFollowed ? colorScheme.onInverseSurface : null,
+          foregroundColor: isFollowed ? colorScheme.outline : null,
+          padding: EdgeInsets.zero,
+          tapTargetSize: .shrinkWrap,
+          visualDensity: const VisualDensity(vertical: -2),
+        ),
+        onPressed: onFollow,
+        child: Text(
+          label,
+          maxLines: 1,
+          style: const TextStyle(fontSize: 14),
+        ),
+      ),
+    );
+  }
 
   Widget _buildChildInfo({
     required UserInfoType type,

@@ -25,8 +25,9 @@ class GlassToggleSwitch extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
   final String? semanticLabel;
 
-  /// Track colour when on; defaults to the theme's primary colour so the
-  /// switch follows the app's accent instead of iOS green.
+  /// Track colour when on; defaults to a vivid tone of the theme's primary
+  /// colour so the switch follows the app's accent without turning into the
+  /// muted grey-blue that a neutral seed's tonal palette hands back.
   final Color? activeColor;
 
   @override
@@ -37,10 +38,11 @@ class GlassToggleSwitch extends StatelessWidget {
         if (!GlassEffect.isActive) {
           return Switch(value: value, onChanged: onChanged);
         }
+        final colorScheme = Theme.of(context).colorScheme;
         return GlassSwitch(
           value: value,
           onChanged: onChanged,
-          activeColor: activeColor ?? Theme.of(context).colorScheme.primary,
+          activeColor: activeColor ?? glassVividAccent(colorScheme.primary),
           semanticLabel: semanticLabel,
           useOwnLayer: true,
           quality: GlassQuality.standard,

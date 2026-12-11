@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -40,6 +41,27 @@ LiquidGlassSettings glassOverlaySettings(BuildContext context) {
   return Theme.maybeBrightnessOf(context) == Brightness.dark
       ? _overlayDark
       : _overlayLight;
+}
+
+/// Lifts an accent to a tone that reads clearly on small glass controls.
+///
+/// The tonal palette of a neutral seed (blue-grey, grey) hands back a muted,
+/// dark tone (e.g. `#495E8A`) that looks like a grey-black smudge on a glass
+/// surface. Vivid accents pass through unchanged; muted ones are raised along
+/// their own hue, and a colour with no hue at all falls back to the native
+/// iOS green. Switches and prominent action pills share this one rule.
+Color glassVividAccent(Color accent) {
+  final hsv = HSVColor.fromColor(accent);
+  if (hsv.saturation < 0.12) {
+    return const Color(0xFF34C759);
+  }
+  if (hsv.saturation >= 0.55 && hsv.value >= 0.55) {
+    return accent;
+  }
+  return hsv
+      .withSaturation(math.max(hsv.saturation, 0.62))
+      .withValue(math.max(hsv.value, 0.72))
+      .toColor();
 }
 
 /// The ambient backdrop that makes glass readable *and* visible.

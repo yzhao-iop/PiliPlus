@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
@@ -11,6 +12,7 @@ import 'package:PiliPlus/pages/dynamics_tab/view.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart' hide DraggableScrollableSheet;
 
 class DynamicsPage extends StatefulWidget {
@@ -29,27 +31,57 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
   @override
   bool get wantKeepAlive => true;
 
-  Widget _createDynamicBtn(ColorScheme colorScheme, {bool isRight = true}) =>
-      Container(
-        width: 34,
-        height: 34,
-        margin: isRight ? const .only(right: 16) : const .only(left: 16),
-        child: IconButton(
-          tooltip: '发布动态',
-          style: ButtonStyle(
-            padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-            backgroundColor: WidgetStatePropertyAll(
-              colorScheme.secondaryContainer,
+  Widget _createDynamicBtn(ColorScheme colorScheme, {bool isRight = true}) {
+    final margin = isRight ? const .only(right: 16) : const .only(left: 16);
+    void onPressed() => CreateDynPanel.onCreateDyn(context);
+    return ValueListenableBuilder<int>(
+      valueListenable: GlassEffect.revision,
+      builder: (context, _, _) {
+        if (!GlassEffect.isActive) {
+          return Container(
+            width: 34,
+            height: 34,
+            margin: margin,
+            child: IconButton(
+              tooltip: '发布动态',
+              style: ButtonStyle(
+                padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+                backgroundColor: WidgetStatePropertyAll(
+                  colorScheme.secondaryContainer,
+                ),
+              ),
+              onPressed: onPressed,
+              icon: Icon(
+                Icons.add,
+                size: 18,
+                color: colorScheme.onSecondaryContainer,
+              ),
+            ),
+          );
+        }
+        return Container(
+          width: 34,
+          height: 34,
+          margin: margin,
+          child: Tooltip(
+            message: '发布动态',
+            child: GlassIconButton(
+              icon: const Icon(Icons.add),
+              iconColor: colorScheme.onPrimary,
+              size: 34,
+              iconSize: 18,
+              style: GlassButtonStyle.prominent,
+              tintColor: glassVividAccent(colorScheme.primary),
+              useOwnLayer: true,
+              quality: GlassQuality.standard,
+              semanticLabel: '发布动态',
+              onPressed: onPressed,
             ),
           ),
-          onPressed: () => CreateDynPanel.onCreateDyn(context),
-          icon: Icon(
-            Icons.add,
-            size: 18,
-            color: colorScheme.onSecondaryContainer,
-          ),
-        ),
-      );
+        );
+      },
+    );
+  }
 
   Widget upPanelPart(ColorScheme colorScheme) {
     final isTop = upPanelPosition == .top;

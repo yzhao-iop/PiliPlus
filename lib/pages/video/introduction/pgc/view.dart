@@ -5,6 +5,8 @@ import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_pill_button.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
@@ -219,43 +221,59 @@ class _PgcIntroPageState extends State<PgcIntroPage> {
         () {
           final isFollowed = introController.isFollowed.value;
           final followStatus = introController.followStatus.value;
-          return FilledButton.tonal(
-            style: FilledButton.styleFrom(
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 10,
-              ),
-              visualDensity: VisualDensity.compact,
-              foregroundColor: isFollowed ? colorScheme.outline : null,
-              backgroundColor: isFollowed ? colorScheme.onInverseSurface : null,
-            ),
-            onPressed: followStatus == -1
-                ? null
-                : () {
-                    if (isFollowed) {
-                      showPgcFollowDialog(
-                        context: context,
-                        type: introController.pgcType,
-                        followStatus: followStatus,
-                        onUpdateStatus: (followStatus) {
-                          if (followStatus == -1) {
-                            introController.pgcDel();
-                          } else {
-                            introController.pgcUpdate(
-                              followStatus,
-                            );
-                          }
-                        },
-                      );
-                    } else {
-                      introController.pgcAdd();
-                    }
-                  },
+          final label = isFollowed
+              ? '已${introController.pgcType}'
+              : introController.pgcType;
+          void onPressed() {
+            if (isFollowed) {
+              showPgcFollowDialog(
+                context: context,
+                type: introController.pgcType,
+                followStatus: followStatus,
+                onUpdateStatus: (followStatus) {
+                  if (followStatus == -1) {
+                    introController.pgcDel();
+                  } else {
+                    introController.pgcUpdate(
+                      followStatus,
+                    );
+                  }
+                },
+              );
+            } else {
+              introController.pgcAdd();
+            }
+          }
+
+          return GlassPillButton(
+            onPressed: followStatus == -1 ? null : onPressed,
+            prominent: !isFollowed,
+            tintColor: glassVividAccent(colorScheme.primary),
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            semanticLabel: label,
             child: Text(
-              isFollowed
-                  ? '已${introController.pgcType}'
-                  : introController.pgcType,
+              label,
+              style: TextStyle(
+                fontSize: 14,
+                color: isFollowed ? colorScheme.outline : colorScheme.onPrimary,
+              ),
+            ),
+            fallback: FilledButton.tonal(
+              style: FilledButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 10,
+                ),
+                visualDensity: VisualDensity.compact,
+                foregroundColor: isFollowed ? colorScheme.outline : null,
+                backgroundColor: isFollowed
+                    ? colorScheme.onInverseSurface
+                    : null,
+              ),
+              onPressed: followStatus == -1 ? null : onPressed,
+              child: Text(label),
             ),
           );
         },

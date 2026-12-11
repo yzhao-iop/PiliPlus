@@ -205,6 +205,20 @@ void main() async {
     runApp(_glassApp());
   }
 
+  if (Platform.isAndroid && Pref.enableGlassEffect) {
+    // `LiquidGlassWidgets.initialize` deliberately skips eager shader
+    // preloading on native Android to protect startup frames and image
+    // decoding on GLES drivers. Compile the shared shaders once the home feed
+    // has settled instead, so the first menu, sheet or dialog does not pay the
+    // lazy compile in the middle of its opening animation.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future<void>.delayed(const Duration(seconds: 3), () {
+        LightweightLiquidGlass.preWarm();
+        ProgressiveBlur.preload();
+      });
+    });
+  }
+
   if (PlatformUtils.isDesktop) {
     final window = WindowManager.instance.getCurrent();
     if (window != null) {

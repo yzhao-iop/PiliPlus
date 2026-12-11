@@ -1,6 +1,8 @@
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/avatars.dart';
+import 'package:PiliPlus/common/widgets/glass_pill_button.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
@@ -494,65 +496,84 @@ class UserInfoCard extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: FilledButton.tonal(
-              onPressed: !isOwner && relation == -1 ? null : onFollow,
-              style: ButtonStyle(
-                padding: const WidgetStatePropertyAll(.zero),
-                backgroundColor: relation != 0
-                    ? WidgetStatePropertyAll(colorScheme.onInverseSurface)
-                    : null,
-                tapTargetSize: .padded,
-                visualDensity: const VisualDensity(vertical: -1.8),
-              ),
-              child: Text.rich(
-                style: relation != 0
-                    ? TextStyle(color: colorScheme.outline)
-                    : null,
-                TextSpan(
-                  children: [
-                    if (relation == -1) ...[
-                      WidgetSpan(
-                        alignment: .middle,
-                        child: Icon(
-                          Icons.block,
-                          size: 16,
-                          color: colorScheme.outline,
-                        ),
-                      ),
-                      const TextSpan(text: ' '),
-                    ] else if (relation != 0 && relation != 128) ...[
-                      WidgetSpan(
-                        alignment: .middle,
-                        child: Icon(
-                          Icons.sort,
-                          size: 16,
-                          color: colorScheme.outline,
-                        ),
-                      ),
-                      const TextSpan(text: ' '),
-                    ],
-                    TextSpan(
-                      text: isOwner
-                          ? '编辑资料'
-                          : switch (relation) {
-                              0 || -1 => '关注',
-                              1 => '悄悄关注',
-                              2 => '已关注',
-                              // 3 => '回关',
-                              4 || 6 => '已互关',
-                              128 => '移除黑名单',
-                              -10 => '特别关注', // 该状态码并不是官方状态码
-                              _ => relation.toString(),
-                            },
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            child: _buildFollowButton(colorScheme),
           ),
         ],
       ),
     ],
+  );
+
+  Widget _buildFollowButton(ColorScheme colorScheme) {
+    final followed = relation != 0;
+    final enabled = isOwner || relation != -1;
+    return GlassPillButton(
+      onPressed: enabled ? onFollow : null,
+      prominent: !followed,
+      tintColor: glassVividAccent(colorScheme.primary),
+      semanticLabel: _relationLabel,
+      child: _followLabel(
+        colorScheme,
+        followed ? colorScheme.outline : colorScheme.onPrimary,
+      ),
+      fallback: FilledButton.tonal(
+        onPressed: enabled ? onFollow : null,
+        style: ButtonStyle(
+          padding: const WidgetStatePropertyAll(.zero),
+          backgroundColor: followed
+              ? WidgetStatePropertyAll(colorScheme.onInverseSurface)
+              : null,
+          tapTargetSize: .padded,
+          visualDensity: const VisualDensity(vertical: -1.8),
+        ),
+        child: _followLabel(
+          colorScheme,
+          followed ? colorScheme.outline : null,
+        ),
+      ),
+    );
+  }
+
+  String get _relationLabel => isOwner
+      ? '编辑资料'
+      : switch (relation) {
+          0 || -1 => '关注',
+          1 => '悄悄关注',
+          2 => '已关注',
+          // 3 => '回关',
+          4 || 6 => '已互关',
+          128 => '移除黑名单',
+          -10 => '特别关注', // 该状态码并不是官方状态码
+          _ => relation.toString(),
+        };
+
+  Widget _followLabel(ColorScheme colorScheme, Color? color) => Text.rich(
+    style: color != null ? TextStyle(color: color) : null,
+    TextSpan(
+      children: [
+        if (relation == -1) ...[
+          WidgetSpan(
+            alignment: .middle,
+            child: Icon(
+              Icons.block,
+              size: 16,
+              color: colorScheme.outline,
+            ),
+          ),
+          const TextSpan(text: ' '),
+        ] else if (relation != 0 && relation != 128) ...[
+          WidgetSpan(
+            alignment: .middle,
+            child: Icon(
+              Icons.sort,
+              size: 16,
+              color: colorScheme.outline,
+            ),
+          ),
+          const TextSpan(text: ' '),
+        ],
+        TextSpan(text: _relationLabel),
+      ],
+    ),
   );
 
   Widget _buildAvatar(ColorScheme scheme) {
