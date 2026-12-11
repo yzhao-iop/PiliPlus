@@ -7,6 +7,7 @@ import 'package:PiliPlus/models/common/sponsor_block/post_segment_model.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models_new/sponsor_block/segment_item.dart';
 import 'package:PiliPlus/models_new/sponsor_block/user_info.dart';
+import 'package:PiliPlus/services/local_segment_db.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
@@ -102,7 +103,18 @@ abstract final class SponsorBlock {
     required int cid,
     int? duration,
   }) async {
-    var res = await _getSegments(bvid, cid);
+    final local = await LocalSegmentDatabase.instance.query(bvid, cid);
+
+    Response res;
+    try {
+      res = await _getSegments(bvid, cid);
+    } catch (_) {
+      // 网络异常时用本地快照兜底
+      if (local != null && local.isNotEmpty) {
+        return Success(local);
+      }
+      rethrow;
+    }
 
     // 本地暂无片段时，尝试合并已绑定的 YouTube 搬运视频片段
     if (res.statusCode == 200 &&
@@ -124,11 +136,42 @@ abstract final class SponsorBlock {
     if (res.statusCode == 200) {
       if (res.data case final List list) {
         return Success(
-          list.map((i) => SegmentItemModel.fromCommunityJson(i)).toList(),
+          _mergeLocalSegments(
+            list.map((i) => SegmentItemModel.fromCommunityJson(i)).toList(),
+            local,
+          ),
         );
       }
     }
+    if (local != null && local.isNotEmpty) {
+      return Success(local);
+    }
     return getErrMsg(res);
+  }
+
+  /// 合并本地快照与在线结果。
+  ///
+  /// 同一片段（起止时间与分类相同）优先保留在线版本，因为在线数据带有
+  /// UUID 与投票数，可以继续参与投票和失效反馈。
+  static List<SegmentItemModel> _mergeLocalSegments(
+    List<SegmentItemModel> remote,
+    List<SegmentItemModel>? local,
+  ) {
+    if (local == null || local.isEmpty) {
+      return remote;
+    }
+    final merged = [...remote];
+    final keys = <String>{
+      for (final item in merged)
+        '${item.segment.first}-${item.segment.last}-${item.category}',
+    };
+    for (final item in local) {
+      final key = '${item.segment.first}-${item.segment.last}-${item.category}';
+      if (keys.add(key)) {
+        merged.add(item);
+      }
+    }
+    return merged;
   }
 
   static Future<LoadingState<void>> voteOnSponsorTime({

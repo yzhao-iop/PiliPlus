@@ -8,6 +8,7 @@ import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/models_new/sponsor_block/user_info.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
+import 'package:PiliPlus/services/local_segment_db.dart';
 import 'package:PiliPlus/utils/accounts/account_manager/account_mgr.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -42,6 +43,8 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
   bool _blockTrack = Pref.blockTrack;
   final _serverStatus = Rxn<bool>();
   final _userInfo = LoadingState<UserInfo>.loading().obs;
+  LocalSegmentDbStatus? _localDbStatus;
+  bool _localDbBusy = false;
 
   Box setting = GStorage.setting;
 
@@ -50,12 +53,96 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     super.initState();
     _checkServerStatus();
     _getUserInfo();
+    _refreshLocalDb();
   }
 
   @override
   void dispose() {
     _textController.dispose();
     super.dispose();
+  }
+
+  Future<void> _refreshLocalDb() async {
+    final status = await LocalSegmentDatabase.instance.status();
+    if (mounted) {
+      setState(() => _localDbStatus = status);
+    }
+  }
+
+  Future<void> _importLocalDb() async {
+    setState(() => _localDbBusy = true);
+    final progress = ValueNotifier<double?>(null);
+    var importing = false;
+    var dialogOpen = true;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => GlassAlertDialog(
+        title: const Text('本地数据库'),
+        content: ValueListenableBuilder<double?>(
+          valueListenable: progress,
+          builder: (_, value, _) {
+            final text = value == null
+                ? (importing ? '正在建立索引…' : '正在连接…')
+                : '正在下载 ${(value * 100).toStringAsFixed(0)}%';
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(text, style: const TextStyle(fontSize: 14)),
+                const SizedBox(height: 12),
+                LinearProgressIndicator(value: value),
+              ],
+            );
+          },
+        ),
+        actions: const [],
+      ),
+    ).whenComplete(() => dialogOpen = false);
+    try {
+      final status = await LocalSegmentDatabase.instance.downloadAndImport(
+        onProgress: (received, total) {
+          if (total > 0) {
+            progress.value = received / total;
+          }
+        },
+        onImportStart: () {
+          importing = true;
+          progress.value = null;
+        },
+      );
+      if (mounted) {
+        setState(() => _localDbStatus = status);
+      }
+      SmartDialog.showToast('本地数据库已更新：${status.count} 条片段');
+    } catch (e) {
+      SmartDialog.showToast('导入失败：$e');
+    } finally {
+      if (dialogOpen) {
+        Get.back();
+      }
+      if (mounted) {
+        setState(() => _localDbBusy = false);
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) => progress.dispose());
+    }
+  }
+
+  Future<void> _deleteLocalDb() async {
+    setState(() => _localDbBusy = true);
+    try {
+      await LocalSegmentDatabase.instance.delete();
+      if (mounted) {
+        setState(() => _localDbStatus = null);
+      }
+      SmartDialog.showToast('本地数据库已删除');
+    } catch (e) {
+      SmartDialog.showToast('删除失败：$e');
+    } finally {
+      if (mounted) {
+        setState(() => _localDbBusy = false);
+      }
+    }
   }
 
   Future<void> _checkServerStatus() async {
@@ -358,6 +445,97 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     },
   );
 
+  Widget _localDbItem(
+    ThemeData theme,
+    TextStyle titleStyle,
+    TextStyle subTitleStyle,
+  ) {
+    final status = _localDbStatus;
+    return ListTile(
+      dense: true,
+      enabled: !_localDbBusy,
+      onTap: _localDbBusy
+          ? null
+          : () => _showLocalDbDialog(theme, titleStyle),
+      title: Text('本地数据库', style: titleStyle),
+      subtitle: Text(
+        status == null
+            ? '下载社区快照后可离线匹配历史视频，并减少服务器请求'
+            : '${status.count} 条片段 · ${status.videos} 个视频 · 快照 ${status.version}',
+        style: subTitleStyle,
+      ),
+      trailing: _localDbBusy
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Text(
+              status == null ? '未导入' : '已导入',
+              style: TextStyle(
+                fontSize: 13,
+                color: status == null
+                    ? theme.colorScheme.outline
+                    : theme.colorScheme.primary,
+              ),
+            ),
+    );
+  }
+
+  void _showLocalDbDialog(ThemeData theme, TextStyle titleStyle) {
+    final status = _localDbStatus;
+    showDialog(
+      context: context,
+      builder: (_) => GlassAlertDialog(
+        title: Text('本地数据库', style: titleStyle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              status == null
+                  ? '下载社区公开快照（约 7 MB）并建立本地索引。之后查询片段时先查本地再合并在线结果，服务器不可用时也能跳过历史视频的片段。'
+                  : '已导入 ${status.count} 条片段，覆盖 ${status.videos} 个视频，快照版本 ${status.version}。',
+              style: const TextStyle(fontSize: 14),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              LocalSegmentDatabase.snapshotLicense,
+              style: TextStyle(fontSize: 12, color: theme.colorScheme.outline),
+            ),
+          ],
+        ),
+        actions: [
+          if (status != null)
+            TextButton(
+              onPressed: () {
+                Get.back();
+                _deleteLocalDb();
+              },
+              child: Text(
+                '删除',
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ),
+          TextButton(
+            onPressed: Get.back,
+            child: Text(
+              '取消',
+              style: TextStyle(color: theme.colorScheme.outline),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              Get.back();
+              _importLocalDb();
+            },
+            child: Text(status == null ? '下载' : '更新'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _serverStatusItem(ThemeData theme, TextStyle titleStyle) => Obx(
     () {
       String status;
@@ -499,6 +677,10 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
           sliverDivider,
           SliverToBoxAdapter(
             child: _blockServerItem(theme, titleStyle, subTitleStyle),
+          ),
+          sliverDivider,
+          SliverToBoxAdapter(
+            child: _localDbItem(theme, titleStyle, subTitleStyle),
           ),
           dividerL,
           SliverToBoxAdapter(child: _aboutItem(titleStyle, subTitleStyle)),
