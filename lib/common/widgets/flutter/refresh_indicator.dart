@@ -6,6 +6,7 @@
 
 import 'dart:async' show Completer;
 
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/refresh_layout.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
@@ -524,16 +525,7 @@ class RefreshIndicatorState extends State<RefreshIndicator>
       position: _positionFactor,
       indicator: _status == null
           ? null
-          : AnimatedBuilder(
-              animation: _positionController,
-              builder: (context, child) => RefreshProgressIndicator(
-                value: showIndeterminateIndicator ? null : _value.value,
-                valueColor: _valueColor,
-                backgroundColor: widget.backgroundColor,
-                strokeWidth: widget.strokeWidth,
-                elevation: widget.elevation,
-              ),
-            ),
+          : _buildIndicator(showIndeterminateIndicator),
     );
 
     if (PlatformUtils.isDarwin) {
@@ -558,6 +550,33 @@ class RefreshIndicatorState extends State<RefreshIndicator>
         ),
       ),
       child: child,
+    );
+  }
+
+  /// The spinner that follows the pull, on a glass capsule when the effect is
+  /// on.
+  ///
+  /// The capsule sits outside the [AnimatedBuilder] so the glass is built once
+  /// per pull instead of once per frame; only the progress ring repaints while
+  /// the indicator moves. Its Material disc is made transparent and flat, since
+  /// an opaque disc would hide the refraction underneath.
+  Widget _buildIndicator(bool showIndeterminateIndicator) {
+    final glass = GlassEffect.isActive;
+    final indicator = AnimatedBuilder(
+      animation: _positionController,
+      builder: (context, child) => RefreshProgressIndicator(
+        value: showIndeterminateIndicator ? null : _value.value,
+        valueColor: _valueColor,
+        backgroundColor: glass ? Colors.transparent : widget.backgroundColor,
+        strokeWidth: widget.strokeWidth,
+        elevation: glass ? 0.0 : widget.elevation,
+      ),
+    );
+    if (!glass) return indicator;
+    return GlassSurface(
+      borderRadius: kIndicatorSize / 2,
+      settings: glassOverlaySettings(context),
+      child: indicator,
     );
   }
 

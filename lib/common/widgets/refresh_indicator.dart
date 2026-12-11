@@ -1,5 +1,6 @@
 import 'dart:async' show StreamSubscription;
 
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:get/get_rx/src/rx_types/rx_types.dart' show RxBool;
 import 'package:material_ui/material_ui.dart';
@@ -69,19 +70,25 @@ class _RefreshIndicatorState extends State<RefreshIndicator_>
     if (!widget.isRefreshing.value) {
       return const SizedBox.shrink();
     }
+    final indicator = const Padding(
+      padding: .all(6),
+      child: CircularProgressIndicator(strokeWidth: 2.5),
+    );
     return ScaleTransition(
       scale: _scaleController,
       child: Center(
         child: SizedBox.square(
           dimension: 40,
-          child: Material(
-            type: .circle,
-            elevation: 2.0,
-            color: _color,
-            child: const Padding(
-              padding: .all(6),
-              child: CircularProgressIndicator(strokeWidth: 2.5),
+          child: GlassSurface(
+            borderRadius: 20,
+            settings: glassOverlaySettings(context),
+            fallback: Material(
+              type: .circle,
+              elevation: 2.0,
+              color: _color,
+              child: indicator,
             ),
+            child: indicator,
           ),
         ),
       ),
