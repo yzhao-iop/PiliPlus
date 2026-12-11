@@ -1,6 +1,7 @@
 import 'dart:convert' show jsonDecode;
 import 'dart:io' show Platform;
 
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/main.dart';
 import 'package:PiliPlus/plugin/linux_webview.dart';
@@ -58,7 +59,7 @@ class _GeetestWebviewDialogState extends State<GeetestWebviewDialog> {
     final html = _buildHtml(widget.gt, widget.challenge);
 
     if (Platform.isLinux) {
-      return AlertDialog(
+      return GlassAlertDialog(
         title: const Text('验证码'),
         content: SizedBox(
           width: 300,

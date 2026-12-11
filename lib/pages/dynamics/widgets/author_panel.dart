@@ -4,6 +4,8 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
+import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/common/widgets/translucent_row.dart';
 import 'package:PiliPlus/http/constants.dart';
@@ -260,7 +262,7 @@ class AuthorPanel extends StatelessWidget {
     } catch (_) {}
     final commentType = item.basic!.commentType;
 
-    showModalBottomSheet(
+    showGlassModalBottomSheet(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -436,7 +438,7 @@ class AuthorPanel extends StatelessWidget {
                               final reply = response.upReply;
                               final enableReply = reply.status == 1;
 
-                              return SimpleDialog(
+                              return GlassSimpleDialog(
                                 clipBehavior: .hardEdge,
                                 contentPadding: const .symmetric(vertical: 12),
                                 children: [
@@ -505,7 +507,7 @@ class AuthorPanel extends StatelessWidget {
 
                       showDialog(
                         context: context,
-                        builder: (context) => SimpleDialog(
+                        builder: (context) => GlassSimpleDialog(
                           clipBehavior: Clip.hardEdge,
                           contentPadding: const .symmetric(vertical: 12),
                           children: [
@@ -551,7 +553,7 @@ class AuthorPanel extends StatelessWidget {
                       Get.back();
                       showDialog(
                         context: context,
-                        builder: (context) => AlertDialog(
+                        builder: (context) => GlassAlertDialog(
                           title: const Text('确定删除该动态?'),
                           actions: [
                             TextButton(

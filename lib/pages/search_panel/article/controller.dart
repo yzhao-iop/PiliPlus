@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/models/common/search/article_search_type.dart';
 import 'package:PiliPlus/models/search/result.dart';
 import 'package:PiliPlus/pages/article/view.dart';
@@ -38,7 +39,7 @@ class SearchArticleController
   Rx<ArticleOrderType> articleOrderType = ArticleOrderType.totalrank.obs;
 
   void onShowFilterDialog(BuildContext context) {
-    showModalBottomSheet(
+    showGlassModalBottomSheet(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,

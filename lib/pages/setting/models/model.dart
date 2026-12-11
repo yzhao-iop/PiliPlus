@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
 import 'package:PiliPlus/pages/setting/widgets/normal_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/popup_item.dart';
@@ -227,7 +228,7 @@ SettingsModel getBanWordModel({
       String editValue = banWord;
       showDialog(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => GlassAlertDialog(
           constraints: Style.dialogFixedConstraints,
           title: Text(title),
           content: Column(
@@ -320,7 +321,7 @@ SettingsModel getVideoFilterSelectModel({
           String valueStr = '';
           await showDialog(
             context: context,
-            builder: (context) => AlertDialog(
+            builder: (context) => GlassAlertDialog(
               title: Text('自定义$title'),
               content: TextField(
                 autofocus: true,

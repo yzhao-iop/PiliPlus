@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:PiliPlus/common/widgets/fractionally_sized_box.dart';
+import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/gallery_viewer.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero_dialog_route.dart';
 import 'package:PiliPlus/grpc/im.dart';
@@ -96,7 +97,7 @@ abstract final class PageUtils {
     }
 
     if (context.mounted) {
-      showModalBottomSheet(
+      showGlassModalBottomSheet(
         context: context,
         builder: (context) => SharePanel(
           content: content,
@@ -154,7 +155,7 @@ abstract final class PageUtils {
     required BuildContext context,
     required FavMixin ctr,
   }) {
-    showModalBottomSheet(
+    showGlassModalBottomSheet(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,

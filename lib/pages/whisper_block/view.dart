@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
@@ -150,7 +151,7 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
 
   void _onAdd() {
     String keyword = '';
-    showModalBottomSheet(
+    showGlassModalBottomSheet(
       context: context,
       enableDrag: false,
       useSafeArea: true,

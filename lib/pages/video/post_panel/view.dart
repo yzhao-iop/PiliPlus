@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
+import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -129,7 +131,7 @@ class PostPanel extends CommonSlidePage {
                 if (PlatformUtils.isDesktop || MediaQuery.isTabletOf(context)) {
                   res = await showDialog<String>(
                     context: context,
-                    builder: (context) => AlertDialog(
+                    builder: (context) => GlassAlertDialog(
                       content: textField,
                       title: Text(
                         '${isFirst ? '开始' : '结束'}: ',
@@ -152,7 +154,7 @@ class PostPanel extends CommonSlidePage {
                     ),
                   );
                 } else {
-                  res = await showModalBottomSheet<String>(
+                  res = await showGlassModalBottomSheet<String>(
                     context: context,
                     useSafeArea: true,
                     isScrollControlled: true,
@@ -304,7 +306,7 @@ class _PostPanelState extends State<PostPanel>
                 tooltip: '提交',
                 onPressed: () => showDialog(
                   context: context,
-                  builder: (context) => AlertDialog(
+                  builder: (context) => GlassAlertDialog(
                     title: const Text('确定无误再提交'),
                     actions: [
                       TextButton(

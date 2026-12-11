@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/checkbox_num_list_tile.dart';
 import 'package:collection/collection.dart';
 import 'package:get/get.dart';
@@ -33,7 +34,7 @@ class _OrderedMultiSelectDialogState<T>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AlertDialog(
+    return GlassAlertDialog(
       clipBehavior: Clip.hardEdge,
       title: widget.title,
       contentPadding: const EdgeInsets.only(top: 12),

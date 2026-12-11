@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -167,7 +168,7 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
     final isUid = type == DmBlockType.uid;
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => GlassAlertDialog(
         title: Text('${itemId != null ? "编辑" : "添加新的"}${type.label}规则'),
         content: Column(
           mainAxisSize: MainAxisSize.min,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:PiliPlus/common/widgets/avatars.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/http/dynamics.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -160,7 +161,7 @@ class _VotePanelState extends State<VotePanel> {
                     context: context,
                     builder: (context) {
                       final colorScheme = ColorScheme.of(context);
-                      return SimpleDialog(
+                      return GlassSimpleDialog(
                         clipBehavior: .hardEdge,
                         title: const Text('关注的人的投票'),
                         contentPadding: const .only(bottom: 12),

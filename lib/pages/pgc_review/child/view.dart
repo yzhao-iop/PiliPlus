@@ -5,6 +5,8 @@ import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
@@ -130,7 +132,7 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
     final author = item.author!;
     void showMore() => showDialog(
       context: context,
-      builder: (context) => SimpleDialog(
+      builder: (context) => GlassSimpleDialog(
         clipBehavior: Clip.hardEdge,
         contentPadding: const EdgeInsets.symmetric(vertical: 12),
         children: [
@@ -139,7 +141,7 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
               child: const Text('编辑', style: TextStyle(fontSize: 14)),
               onPressed: () {
                 Get.back();
-                showModalBottomSheet(
+                showGlassModalBottomSheet(
                   context: context,
                   useSafeArea: true,
                   isScrollControlled: true,

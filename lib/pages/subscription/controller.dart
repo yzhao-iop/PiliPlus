@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/user.dart';
@@ -31,7 +32,7 @@ class SubController extends CommonListController<SubData, SubItemModel> {
   void cancelSub(SubItemModel subFolderItem) {
     showDialog(
       context: Get.context!,
-      builder: (context) => AlertDialog(
+      builder: (context) => GlassAlertDialog(
         title: const Text('提示'),
         content: const Text('确定取消订阅吗？'),
         actions: [

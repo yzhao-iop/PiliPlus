@@ -2,6 +2,7 @@ import 'dart:async' show StreamSubscription, Timer;
 import 'dart:math' as math;
 
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/segment_progress_bar.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/sponsor_block.dart';
@@ -294,7 +295,7 @@ mixin BlockMixin on GetxController {
     }
     showDialog(
       context: Get.context!,
-      builder: (context) => SimpleDialog(
+      builder: (context) => GlassSimpleDialog(
         clipBehavior: .hardEdge,
         contentPadding: const .symmetric(vertical: 10),
         children: [
@@ -332,7 +333,7 @@ mixin BlockMixin on GetxController {
   void _showCategoryDialog(SegmentModel segment) {
     showDialog(
       context: Get.context!,
-      builder: (context) => SimpleDialog(
+      builder: (context) => GlassSimpleDialog(
         clipBehavior: .hardEdge,
         contentPadding: const .symmetric(vertical: 10),
         children: SegmentType.values
@@ -388,7 +389,7 @@ mixin BlockMixin on GetxController {
   void showSBDetail() {
     showDialog(
       context: Get.context!,
-      builder: (context) => SimpleDialog(
+      builder: (context) => GlassSimpleDialog(
         clipBehavior: .hardEdge,
         contentPadding: const .symmetric(vertical: 10),
         children: _segmentList

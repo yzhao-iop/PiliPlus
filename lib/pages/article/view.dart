@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart';
+import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
@@ -529,7 +530,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                               return;
                             }
                             final summary = controller.summary;
-                            showModalBottomSheet(
+                            showGlassModalBottomSheet(
                               context: context,
                               isScrollControlled: true,
                               useSafeArea: true,

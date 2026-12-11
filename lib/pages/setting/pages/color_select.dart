@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/skeleton/video_card_v.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/animated_height.dart';
 import 'package:PiliPlus/common/widgets/color_palette.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/main.dart' show MyApp;
 import 'package:PiliPlus/models/common/home_tab_type.dart';
@@ -185,7 +186,7 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                 onTap: () {
                   showDialog(
                     context: context,
-                    builder: (context) => AlertDialog(
+                    builder: (context) => GlassAlertDialog(
                       clipBehavior: .hardEdge,
                       contentPadding: const .symmetric(vertical: 16),
                       title: const Text('Color Picker'),

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/pages/dynamics_repost/view.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
@@ -34,7 +35,7 @@ class ActionPanel extends StatelessWidget {
           child: Builder(
             builder: (context) {
               return TextButton.icon(
-                onPressed: () => showModalBottomSheet(
+                onPressed: () => showGlassModalBottomSheet(
                   context: context,
                   isScrollControlled: true,
                   useSafeArea: true,

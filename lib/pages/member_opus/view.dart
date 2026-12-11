@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/skeleton/space_opus.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/grpc/bilibili/app/dynamic/v2.pb.dart'
@@ -96,7 +97,7 @@ class _MemberOpusState extends State<MemberOpus>
                 child: FloatingActionButton.extended(
                   onPressed: () => showDialog(
                     context: context,
-                    builder: (context) => SimpleDialog(
+                    builder: (context) => GlassSimpleDialog(
                       clipBehavior: Clip.hardEdge,
                       contentPadding: const EdgeInsets.symmetric(
                         vertical: 12,

@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
@@ -93,7 +94,7 @@ class _BubblePageState extends State<BubblePage>
                   tooltip: '排序',
                   onPressed: () => showDialog(
                     context: context,
-                    builder: (context) => SimpleDialog(
+                    builder: (context) => GlassSimpleDialog(
                       clipBehavior: .hardEdge,
                       contentPadding: const .symmetric(vertical: 12),
                       children: sortInfo.sortItems!.map(

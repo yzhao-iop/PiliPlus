@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
@@ -147,7 +148,7 @@ class VideoPopupMenu extends StatelessWidget {
                         showDialog(
                           context: context,
                           builder: (context) {
-                            return SimpleDialog(
+                            return GlassSimpleDialog(
                               contentPadding: const .fromLTRB(24, 16, 24, 24),
                               children: [
                                 if (tp.dislikeReasons != null) ...[
@@ -204,7 +205,7 @@ class VideoPopupMenu extends StatelessWidget {
                       } else {
                         showDialog(
                           context: context,
-                          builder: (context) => SimpleDialog(
+                          builder: (context) => GlassSimpleDialog(
                             contentPadding: const .all(24),
                             children: [
                               const Center(child: Text("web端暂不支持精细选择")),
@@ -267,7 +268,7 @@ class VideoPopupMenu extends StatelessWidget {
                     () => showDialog(
                       context: context,
                       builder: (context) {
-                        return AlertDialog(
+                        return GlassAlertDialog(
                           title: const Text('提示'),
                           content: Text(
                             '确定拉黑:${videoItem.owner.name}(${videoItem.owner.mid})?'

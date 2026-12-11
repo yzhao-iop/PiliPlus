@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:PiliPlus/common/dial_prefix.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/radio_widget.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -314,7 +315,7 @@ class LoginPageController extends GetxController
         String captchaKey = '';
         showDialog(
           context: Get.context!,
-          builder: (context) => AlertDialog(
+          builder: (context) => GlassAlertDialog(
             titlePadding: const .only(left: 16, top: 18, right: 16, bottom: 12),
             contentPadding: const .symmetric(horizontal: 16),
             actionsPadding: const .symmetric(horizontal: 16, vertical: 12),
@@ -709,7 +710,7 @@ class LoginPageController extends GetxController
       context: parentContext,
       builder: (context) {
         final colorScheme = ColorScheme.of(context);
-        return AlertDialog(
+        return GlassAlertDialog(
           title: Row(
             crossAxisAlignment: .start,
             children: [

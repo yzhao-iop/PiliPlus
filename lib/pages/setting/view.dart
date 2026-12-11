@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/login.dart';
@@ -248,7 +249,7 @@ class _SettingPageState extends State<SettingPage> {
     showDialog(
       context: context,
       builder: (context) {
-        return AlertDialog(
+        return GlassAlertDialog(
           title: const Text('提示'),
           content: Text(
             "确认要退出以下账号登录吗\n\n${result.map((i) => i.mid).join('\n')}",

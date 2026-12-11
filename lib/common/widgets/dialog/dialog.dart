@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:get/get.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -20,6 +21,7 @@ Future<bool> showConfirmDialog({
     final result = await GlassDialog.show<bool>(
       context: context,
       barrierDismissible: true,
+      settings: glassOverlaySettings(context),
       title: titleText,
       content: titleText != null ? content : _glassDialogBody(title, content),
       actions: [
@@ -55,7 +57,7 @@ Future<bool> showConfirmDialog({
               child: const Text('确认'),
             ),
           ];
-          return AlertDialog(
+          return GlassAlertDialog(
             title: title,
             content: content,
             actions: actions,
@@ -113,6 +115,7 @@ void showPgcFollowDialog({
   if (GlassEffect.isActive) {
     showGlassConfirmationDialog<void>(
       context: context,
+      settings: glassOverlaySettings(context),
       cancelLabel: '取消',
       actions: [
         for (final item in const [
@@ -170,7 +173,7 @@ void showPgcFollowDialog({
           },
         ),
       ];
-      return SimpleDialog(
+      return GlassSimpleDialog(
         clipBehavior: Clip.hardEdge,
         contentPadding: const EdgeInsets.symmetric(vertical: 12),
         children: children,

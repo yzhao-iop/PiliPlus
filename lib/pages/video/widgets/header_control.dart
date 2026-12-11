@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/marquee.dart';
 import 'package:PiliPlus/common/widgets/player_bar.dart';
 import 'package:PiliPlus/http/danmaku.dart';
@@ -781,7 +782,7 @@ class HeaderControlState extends State<HeaderControl>
       builder: (context) {
         final state = player.state;
         final colorScheme = ColorScheme.of(context);
-        return AlertDialog(
+        return GlassAlertDialog(
           title: const Text('播放信息'),
           contentPadding: const EdgeInsets.only(top: 16),
           content: Material(
@@ -1128,7 +1129,7 @@ class HeaderControlState extends State<HeaderControl>
         SubtitleFormat format = .vtt;
         final subtitles = videoDetailCtr.subtitles;
         final secondary = ColorScheme.of(context).secondary;
-        return SimpleDialog(
+        return GlassSimpleDialog(
           clipBehavior: .hardEdge,
           contentPadding: const .only(bottom: 12),
           titlePadding: const .fromLTRB(20, 20, 20, 12),

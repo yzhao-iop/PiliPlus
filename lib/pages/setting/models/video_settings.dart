@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
@@ -210,7 +211,7 @@ Future<void> _showLiveCDNDialog(
   String host = Pref.liveCdnUrl ?? '';
   String? res = await showDialog<String>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => GlassAlertDialog(
       title: const Text('输入CDN host'),
       content: TextFormField(
         initialValue: host,
@@ -481,7 +482,7 @@ void _showAutoSyncDialog(BuildContext context, VoidCallback setState) {
   String autosync = Pref.autosync.toString();
   showDialog(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => GlassAlertDialog(
       title: const Text('自动同步'),
       content: TextFormField(
         autofocus: true,
@@ -528,7 +529,7 @@ void _showDecimalDialog(
   String value = (GStorage.setting.get(key) ?? defVal).toString();
   showDialog(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => GlassAlertDialog(
       title: Text(title),
       content: TextFormField(
         autofocus: true,

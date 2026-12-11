@@ -5,6 +5,8 @@ import 'dart:math' show min;
 import 'dart:ui';
 
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/segment_progress_bar.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
@@ -1530,7 +1532,7 @@ class VideoDetailController extends GetxController
       final targetCid = isUgc ? ugcIntroCtr.seasonCid ?? cid.value : cid.value;
       final index = episodes.indexWhere((e) => e.cid == targetCid);
 
-      showModalBottomSheet(
+      showGlassModalBottomSheet(
         context: context,
         useSafeArea: true,
         isScrollControlled: true,
@@ -1585,7 +1587,7 @@ class VideoDetailController extends GetxController
     );
     showDialog(
       context: Get.context!,
-      builder: (context) => AlertDialog(
+      builder: (context) => GlassAlertDialog(
         constraints: Style.dialogFixedConstraints,
         title: const Text('播放地址'),
         content: Column(

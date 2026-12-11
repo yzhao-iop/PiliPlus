@@ -1,4 +1,6 @@
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
+import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/models/common/pgc_review_type.dart';
 import 'package:PiliPlus/pages/pgc_review/child/controller.dart';
@@ -115,7 +117,7 @@ class _PgcReviewPageState extends State<PgcReviewPage>
         child: FloatingActionButton(
           onPressed: () => showDialog(
             context: context,
-            builder: (context) => SimpleDialog(
+            builder: (context) => GlassSimpleDialog(
               clipBehavior: Clip.hardEdge,
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
               children: [
@@ -123,7 +125,7 @@ class _PgcReviewPageState extends State<PgcReviewPage>
                   child: const Text('写短评', style: TextStyle(fontSize: 14)),
                   onPressed: () {
                     Get.back();
-                    showModalBottomSheet(
+                    showGlassModalBottomSheet(
                       context: context,
                       useSafeArea: true,
                       isScrollControlled: true,

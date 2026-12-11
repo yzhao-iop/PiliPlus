@@ -1,0 +1,470 @@
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:material_ui/material_ui.dart';
+
+const double _glassDialogRadius = 28;
+
+/// Drop-in replacements for [AlertDialog] and [SimpleDialog] that render the
+/// iOS 26/27 glass platter while [GlassEffect] is on.
+///
+/// `AlertDialog`/`SimpleDialog` build a full-screen `Align` box around their
+/// `Material`, so a platter wrapped *around* them would stretch to the whole
+/// screen. Instead these keep [Dialog] for the route/inset work, leave its
+/// `Material` transparent and draw the glass inside the dialog's child, where
+/// it hugs the content.
+///
+/// Both constructors mirror their Material counterparts, so call sites only
+/// change the class name; with the effect off they return the plain dialog.
+class GlassAlertDialog extends StatelessWidget {
+  const GlassAlertDialog({
+    super.key,
+    this.icon,
+    this.iconPadding,
+    this.iconColor,
+    this.title,
+    this.titlePadding,
+    this.titleTextStyle,
+    this.content,
+    this.contentPadding,
+    this.contentTextStyle,
+    this.actions,
+    this.actionsPadding,
+    this.actionsAlignment,
+    this.actionsOverflowAlignment,
+    this.actionsOverflowDirection,
+    this.actionsOverflowButtonSpacing,
+    this.buttonPadding,
+    this.backgroundColor,
+    this.elevation,
+    this.shadowColor,
+    this.surfaceTintColor,
+    this.semanticLabel,
+    this.insetPadding,
+    this.clipBehavior,
+    this.shape,
+    this.alignment,
+    this.constraints,
+    this.scrollable = false,
+  });
+
+  final Widget? icon;
+  final EdgeInsetsGeometry? iconPadding;
+  final Color? iconColor;
+  final Widget? title;
+  final EdgeInsetsGeometry? titlePadding;
+  final TextStyle? titleTextStyle;
+  final Widget? content;
+  final EdgeInsetsGeometry? contentPadding;
+  final TextStyle? contentTextStyle;
+  final List<Widget>? actions;
+  final EdgeInsetsGeometry? actionsPadding;
+  final MainAxisAlignment? actionsAlignment;
+  final OverflowBarAlignment? actionsOverflowAlignment;
+  final VerticalDirection? actionsOverflowDirection;
+  final double? actionsOverflowButtonSpacing;
+  final EdgeInsetsGeometry? buttonPadding;
+  final Color? backgroundColor;
+  final double? elevation;
+  final Color? shadowColor;
+  final Color? surfaceTintColor;
+  final String? semanticLabel;
+  final EdgeInsets? insetPadding;
+  final Clip? clipBehavior;
+  final ShapeBorder? shape;
+  final AlignmentGeometry? alignment;
+  final BoxConstraints? constraints;
+  final bool scrollable;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: GlassEffect.revision,
+      builder: (context, _, _) {
+        if (!GlassEffect.isActive) {
+          return _buildMaterial();
+        }
+        return _buildGlass(context);
+      },
+    );
+  }
+
+  Widget _buildMaterial() {
+    return AlertDialog(
+      icon: icon,
+      iconPadding: iconPadding,
+      iconColor: iconColor,
+      title: title,
+      titlePadding: titlePadding,
+      titleTextStyle: titleTextStyle,
+      content: content,
+      contentPadding: contentPadding,
+      contentTextStyle: contentTextStyle,
+      actions: actions,
+      actionsPadding: actionsPadding,
+      actionsAlignment: actionsAlignment,
+      actionsOverflowAlignment: actionsOverflowAlignment,
+      actionsOverflowDirection: actionsOverflowDirection,
+      actionsOverflowButtonSpacing: actionsOverflowButtonSpacing,
+      buttonPadding: buttonPadding,
+      backgroundColor: backgroundColor,
+      elevation: elevation,
+      shadowColor: shadowColor,
+      surfaceTintColor: surfaceTintColor,
+      semanticLabel: semanticLabel,
+      insetPadding: insetPadding,
+      clipBehavior: clipBehavior,
+      shape: shape,
+      alignment: alignment,
+      constraints: constraints,
+      scrollable: scrollable,
+    );
+  }
+
+  Widget _buildGlass(BuildContext context) {
+    final theme = Theme.of(context);
+    final dialogTheme = theme.dialogTheme;
+    final textDirection = Directionality.maybeOf(context);
+    final isM3 = theme.useMaterial3;
+
+    Widget? iconWidget;
+    if (icon != null) {
+      final belowIsTitle = title != null;
+      final belowIsContent = !belowIsTitle && content != null;
+      iconWidget = Padding(
+        padding:
+            iconPadding?.resolve(textDirection) ??
+            EdgeInsets.only(
+              left: 24,
+              top: 24,
+              right: 24,
+              bottom: belowIsTitle ? 16 : (belowIsContent ? 0 : 24),
+            ),
+        child: IconTheme(
+          data: IconThemeData(
+            color:
+                iconColor ??
+                dialogTheme.iconColor ??
+                theme.colorScheme.secondary,
+          ),
+          child: icon!,
+        ),
+      );
+    }
+
+    Widget? titleWidget;
+    if (title != null) {
+      titleWidget = Padding(
+        padding:
+            titlePadding?.resolve(textDirection) ??
+            EdgeInsets.only(
+              left: 24,
+              top: icon == null ? 24 : 0,
+              right: 24,
+              bottom: content == null ? 20 : 0,
+            ),
+        child: DefaultTextStyle(
+          style:
+              titleTextStyle ??
+              dialogTheme.titleTextStyle ??
+              theme.textTheme.headlineSmall ??
+              const TextStyle(),
+          textAlign: icon == null ? TextAlign.start : TextAlign.center,
+          child: Semantics(
+            namesRoute: false,
+            container: true,
+            child: title,
+          ),
+        ),
+      );
+    }
+
+    Widget? contentWidget;
+    if (content != null) {
+      contentWidget = Padding(
+        padding:
+            contentPadding?.resolve(textDirection) ??
+            EdgeInsets.only(
+              left: 24,
+              top: isM3 ? 16 : 20,
+              right: 24,
+              bottom: 24,
+            ),
+        child: DefaultTextStyle(
+          style:
+              contentTextStyle ??
+              dialogTheme.contentTextStyle ??
+              theme.textTheme.bodyMedium ??
+              const TextStyle(),
+          child: Semantics(
+            container: true,
+            explicitChildNodes: true,
+            child: content,
+          ),
+        ),
+      );
+    }
+
+    Widget? actionsWidget;
+    if (actions != null) {
+      final spacing = (buttonPadding?.horizontal ?? 16) / 2;
+      actionsWidget = Padding(
+        padding:
+            actionsPadding ??
+            dialogTheme.actionsPadding ??
+            (isM3
+                ? const EdgeInsets.only(left: 24, right: 24, bottom: 24)
+                : EdgeInsets.all(spacing)),
+        child: OverflowBar(
+          alignment: actionsAlignment ?? MainAxisAlignment.end,
+          spacing: spacing,
+          overflowAlignment:
+              actionsOverflowAlignment ?? OverflowBarAlignment.end,
+          overflowDirection: actionsOverflowDirection ?? VerticalDirection.down,
+          overflowSpacing: actionsOverflowButtonSpacing ?? 0,
+          children: actions!,
+        ),
+      );
+    }
+
+    final List<Widget> columnChildren;
+    if (scrollable) {
+      columnChildren = <Widget>[
+        if (title != null || content != null)
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  if (iconWidget != null) iconWidget,
+                  if (titleWidget != null) titleWidget,
+                  if (contentWidget != null) contentWidget,
+                ],
+              ),
+            ),
+          ),
+        if (actionsWidget != null) actionsWidget,
+      ];
+    } else {
+      columnChildren = <Widget>[
+        if (iconWidget != null) iconWidget,
+        if (titleWidget != null) titleWidget,
+        if (contentWidget != null) Flexible(child: contentWidget),
+        if (actionsWidget != null) actionsWidget,
+      ];
+    }
+
+    return _glassDialogPlatter(
+      context: context,
+      label:
+          semanticLabel ?? MaterialLocalizations.of(context).alertDialogLabel,
+      insetPadding:
+          insetPadding ??
+          dialogTheme.insetPadding ??
+          const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      clipBehavior: clipBehavior ?? dialogTheme.clipBehavior ?? Clip.none,
+      shape: shape,
+      alignment: alignment,
+      constraints: constraints,
+      child: IntrinsicWidth(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: columnChildren,
+        ),
+      ),
+    );
+  }
+}
+
+/// Drop-in replacement for [SimpleDialog] that renders the iOS 26/27 glass
+/// platter while [GlassEffect] is on. See [GlassAlertDialog].
+class GlassSimpleDialog extends StatelessWidget {
+  const GlassSimpleDialog({
+    super.key,
+    this.title,
+    this.titlePadding = const EdgeInsets.fromLTRB(24, 24, 24, 0),
+    this.titleTextStyle,
+    this.children,
+    this.contentPadding = const EdgeInsets.fromLTRB(0, 12, 0, 16),
+    this.contentTextStyle,
+    this.backgroundColor,
+    this.elevation,
+    this.shadowColor,
+    this.surfaceTintColor,
+    this.semanticLabel,
+    this.insetPadding,
+    this.clipBehavior,
+    this.shape,
+    this.alignment,
+    this.constraints,
+  });
+
+  final Widget? title;
+  final EdgeInsetsGeometry titlePadding;
+  final TextStyle? titleTextStyle;
+  final List<Widget>? children;
+  final EdgeInsetsGeometry contentPadding;
+  final TextStyle? contentTextStyle;
+  final Color? backgroundColor;
+  final double? elevation;
+  final Color? shadowColor;
+  final Color? surfaceTintColor;
+  final String? semanticLabel;
+  final EdgeInsets? insetPadding;
+  final Clip? clipBehavior;
+  final ShapeBorder? shape;
+  final AlignmentGeometry? alignment;
+  final BoxConstraints? constraints;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: GlassEffect.revision,
+      builder: (context, _, _) {
+        if (!GlassEffect.isActive) {
+          return _buildMaterial();
+        }
+        return _buildGlass(context);
+      },
+    );
+  }
+
+  Widget _buildMaterial() {
+    return SimpleDialog(
+      title: title,
+      titlePadding: titlePadding,
+      titleTextStyle: titleTextStyle,
+      children: children,
+      contentPadding: contentPadding,
+      contentTextStyle: contentTextStyle,
+      backgroundColor: backgroundColor,
+      elevation: elevation,
+      shadowColor: shadowColor,
+      surfaceTintColor: surfaceTintColor,
+      semanticLabel: semanticLabel,
+      insetPadding: insetPadding,
+      clipBehavior: clipBehavior,
+      shape: shape,
+      alignment: alignment,
+      constraints: constraints,
+    );
+  }
+
+  Widget _buildGlass(BuildContext context) {
+    final theme = Theme.of(context);
+    final dialogTheme = theme.dialogTheme;
+    final textDirection = Directionality.maybeOf(context);
+    final label = semanticLabel ?? MaterialLocalizations.of(context).dialogLabel;
+
+    Widget? titleWidget;
+    if (title != null) {
+      titleWidget = Padding(
+        padding: titlePadding.resolve(textDirection),
+        child: DefaultTextStyle(
+          style:
+              titleTextStyle ??
+              dialogTheme.titleTextStyle ??
+              theme.textTheme.titleLarge ??
+              const TextStyle(),
+          child: Semantics(
+            namesRoute: false,
+            container: true,
+            child: title,
+          ),
+        ),
+      );
+    }
+
+    Widget? contentWidget;
+    if (children != null) {
+      contentWidget = Flexible(
+        child: SingleChildScrollView(
+          padding: contentPadding.resolve(textDirection),
+          child: DefaultTextStyle(
+            style:
+                contentTextStyle ??
+                dialogTheme.contentTextStyle ??
+                theme.textTheme.bodyMedium ??
+                const TextStyle(),
+            child: ListBody(children: children!),
+          ),
+        ),
+      );
+    }
+
+    return _glassDialogPlatter(
+      context: context,
+      label: label,
+      insetPadding:
+          insetPadding ??
+          dialogTheme.insetPadding ??
+          const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      clipBehavior: clipBehavior ?? dialogTheme.clipBehavior ?? Clip.none,
+      shape: shape,
+      alignment: alignment,
+      constraints: constraints,
+      child: IntrinsicWidth(
+        stepWidth: 56,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (titleWidget != null) titleWidget,
+            if (contentWidget != null) contentWidget,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The glass platter shared by [GlassAlertDialog] and [GlassSimpleDialog].
+///
+/// [Dialog] still handles the route, insets and centring, but its `Material`
+/// is made transparent; the glass is drawn inside the child so it hugs the
+/// content instead of filling the screen. The inner transparent [Material]
+/// keeps ink splashes of buttons and list rows above the glass, where they
+/// stay visible.
+Widget _glassDialogPlatter({
+  required BuildContext context,
+  required String label,
+  required EdgeInsets insetPadding,
+  required Clip clipBehavior,
+  required ShapeBorder? shape,
+  required AlignmentGeometry? alignment,
+  required BoxConstraints? constraints,
+  required Widget child,
+}) {
+  return Semantics(
+    scopesRoute: true,
+    explicitChildNodes: true,
+    namesRoute: true,
+    label: label,
+    child: Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: insetPadding,
+      clipBehavior: clipBehavior,
+      shape: shape ?? const LiquidRoundedSuperellipse(borderRadius: _glassDialogRadius),
+      alignment: alignment,
+      constraints: constraints,
+      child: GlassContainer(
+        useOwnLayer: true,
+        quality: GlassQuality.premium,
+        settings: glassOverlaySettings(context),
+        shape: const LiquidRoundedSuperellipse(borderRadius: _glassDialogRadius),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          type: MaterialType.transparency,
+          child: ConstrainedBox(
+            constraints: constraints ?? const BoxConstraints(minWidth: 280),
+            child: child,
+          ),
+        ),
+      ),
+    ),
+  );
+}

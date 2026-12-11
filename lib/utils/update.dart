@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/init.dart';
@@ -50,7 +51,7 @@ abstract final class Update {
               onPressed: () => onDownload(data, ext: ext),
               child: Text(text),
             );
-            return AlertDialog(
+            return GlassAlertDialog(
               title: const Text('🎉 发现新版本 '),
               content: SizedBox(
                 height: 280,

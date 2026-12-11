@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
@@ -83,7 +84,7 @@ class _WhisperSettingsPageState extends State<WhisperSettingsPage> {
       String? selected;
       showDialog(
         context: context,
-        builder: (context) => SimpleDialog(
+        builder: (context) => GlassSimpleDialog(
           clipBehavior: Clip.hardEdge,
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
           children: item.redirect.windowSelect.item.map(

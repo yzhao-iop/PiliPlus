@@ -1,0 +1,97 @@
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:material_ui/material_ui.dart';
+
+const double _glassSheetTopRadius = 28;
+
+/// Drop-in replacement for [showModalBottomSheet] that draws the sheet on a
+/// liquid glass platter while [GlassEffect] is on.
+///
+/// The sheet's own [Material] is made transparent and the caller's builder is
+/// wrapped in a [GlassContainer] whose top corners follow the sheet radius, so
+/// every call site gets the same treatment without touching its content. The
+/// inner transparent [Material] keeps list-row and button ink splashes above
+/// the glass, where they stay visible.
+Future<T?> showGlassModalBottomSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  Color? backgroundColor,
+  String? barrierLabel,
+  double? elevation,
+  ShapeBorder? shape,
+  Clip? clipBehavior,
+  BoxConstraints? constraints,
+  Color? barrierColor,
+  bool isScrollControlled = false,
+  double scrollControlDisabledMaxHeightRatio = 9 / 16,
+  bool useRootNavigator = false,
+  bool isDismissible = true,
+  bool enableDrag = true,
+  bool? showDragHandle,
+  bool useSafeArea = false,
+  RouteSettings? routeSettings,
+  AnimationController? transitionAnimationController,
+  Offset? anchorPoint,
+  bool? requestFocus,
+}) {
+  if (!GlassEffect.isActive) {
+    return showModalBottomSheet<T>(
+      context: context,
+      builder: builder,
+      backgroundColor: backgroundColor,
+      barrierLabel: barrierLabel,
+      elevation: elevation,
+      shape: shape,
+      clipBehavior: clipBehavior,
+      constraints: constraints,
+      barrierColor: barrierColor,
+      isScrollControlled: isScrollControlled,
+      scrollControlDisabledMaxHeightRatio: scrollControlDisabledMaxHeightRatio,
+      useRootNavigator: useRootNavigator,
+      isDismissible: isDismissible,
+      enableDrag: enableDrag,
+      showDragHandle: showDragHandle,
+      useSafeArea: useSafeArea,
+      routeSettings: routeSettings,
+      transitionAnimationController: transitionAnimationController,
+      anchorPoint: anchorPoint,
+      requestFocus: requestFocus,
+    );
+  }
+  return showModalBottomSheet<T>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    barrierLabel: barrierLabel,
+    elevation: 0,
+    // The glass platter clips itself; the sheet's Material must not cut it
+    // with the opaque theme shape.
+    clipBehavior: Clip.none,
+    constraints: constraints,
+    barrierColor: barrierColor,
+    isScrollControlled: isScrollControlled,
+    scrollControlDisabledMaxHeightRatio: scrollControlDisabledMaxHeightRatio,
+    useRootNavigator: useRootNavigator,
+    isDismissible: isDismissible,
+    enableDrag: enableDrag,
+    showDragHandle: showDragHandle,
+    useSafeArea: useSafeArea,
+    routeSettings: routeSettings,
+    transitionAnimationController: transitionAnimationController,
+    anchorPoint: anchorPoint,
+    requestFocus: requestFocus,
+    builder: (context) => GlassContainer(
+      useOwnLayer: true,
+      // `standard` is the package's own choice for modal sheets: the premium
+      // pipeline re-captures the backdrop on every frame, which a tall
+      // scrolling sheet cannot afford.
+      quality: GlassQuality.standard,
+      settings: glassOverlaySettings(context),
+      shape: const LiquidVerticalRoundedSuperellipse(
+        topRadius: _glassSheetTopRadius,
+        bottomRadius: 0,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(type: MaterialType.transparency, child: builder(context)),
+    ),
+  );
+}

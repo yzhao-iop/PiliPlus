@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo;
@@ -150,7 +151,7 @@ abstract final class ReplyUtils {
                 ),
               ),
           ];
-          return AlertDialog(
+          return GlassAlertDialog(
             title: Text.rich(
               TextSpan(
                 children: [

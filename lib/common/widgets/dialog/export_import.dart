@@ -5,6 +5,7 @@ import 'dart:typed_data' show Uint8List;
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/utils/config_archive.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
@@ -84,7 +85,7 @@ Future<void> importFromClipBoard<T>(
             );
             result.render(renderer);
           }
-          return AlertDialog(
+          return GlassAlertDialog(
             title: Text('是否导入如下$title？'),
             content: SingleChildScrollView(
               child: Text.rich(renderer.span!),
@@ -155,7 +156,7 @@ void importFromInput<T>(
 
   showDialog(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => GlassAlertDialog(
       title: Text('输入$title'),
       constraints: Style.dialogFixedConstraints,
       content: TextFormField(
@@ -284,7 +285,7 @@ Future<void> _importAllDataFromArchive(BuildContext context) async {
 
   final res = await showDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => GlassAlertDialog(
       title: const Text('导入所有数据？'),
       content: const Text('将用压缩包内的设置、账号信息、历史评论、搜索记录、黑名单、自定义字体覆盖当前数据，此操作不可撤销。'),
       actions: actions,
@@ -300,7 +301,7 @@ Future<void> _importAllDataFromArchive(BuildContext context) async {
         if (!context.mounted) return false;
         return await showDialog<bool>(
               context: context,
-              builder: (context) => AlertDialog(
+              builder: (context) => GlassAlertDialog(
                 title: const Text('注意'),
                 content: Text(warning),
                 actions: actions,
@@ -323,7 +324,7 @@ Future<void> showDataImportExportDialog(BuildContext context) {
     context: context,
     builder: (context) {
       const style = TextStyle(fontSize: 15);
-      return SimpleDialog(
+      return GlassSimpleDialog(
         clipBehavior: .hardEdge,
         title: const Text('导入/导出所有数据'),
         children: [
@@ -357,7 +358,7 @@ Future<void> showImportExportDialog<T>(
   context: context,
   builder: (context) {
     const style = TextStyle(fontSize: 15);
-    return SimpleDialog(
+    return GlassSimpleDialog(
       clipBehavior: .hardEdge,
       title: Text('导入/导出$title'),
       children: [

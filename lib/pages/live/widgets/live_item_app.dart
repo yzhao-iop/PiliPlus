@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/http/live.dart';
@@ -100,7 +101,7 @@ class LiveCardVApp extends StatelessWidget {
                 showDialog(
                   context: context,
                   builder: (context) {
-                    return SimpleDialog(
+                    return GlassSimpleDialog(
                       contentPadding: const .fromLTRB(24, 16, 24, 19),
                       children: [
                         for (var i in feedback) ...[

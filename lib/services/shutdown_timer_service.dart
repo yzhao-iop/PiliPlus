@@ -2,6 +2,7 @@
 
 import 'dart:async' show Timer;
 
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/menu_row.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
@@ -185,7 +186,7 @@ class ShutdownTimerService {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => GlassAlertDialog(
         contentPadding: const .fromLTRB(20, 6, 20, 0),
         actionsPadding: const .fromLTRB(20, 0, 20, 16),
         constraints: const .tightFor(width: 320, height: 320),

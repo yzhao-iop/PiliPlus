@@ -9,6 +9,7 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/utils/accounts.dart';
@@ -66,7 +67,7 @@ class _AboutPageState extends State<AboutPage> {
 
   void _showDialog() => showDialog(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => GlassAlertDialog(
       constraints: Style.dialogFixedConstraints,
       content: TextField(
         autofocus: true,
@@ -267,7 +268,7 @@ Commit Hash: ${BuildConfig.commitHash}''',
             onTap: () => showDialog(
               context: context,
               builder: (context) {
-                return SimpleDialog(
+                return GlassSimpleDialog(
                   clipBehavior: Clip.hardEdge,
                   title: const Text('是否重置所有设置？'),
                   children: [
