@@ -1,6 +1,6 @@
-import 'package:PiliPlus/common/widgets/dialog/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<bool> showConfirmDialog({
@@ -10,6 +10,32 @@ Future<bool> showConfirmDialog({
   // @Deprecated('use `bool result = await showConfirmDialog()` instead')
   VoidCallback? onConfirm,
 }) async {
+  if (GlassEffect.isActive) {
+    // Use the package's own alert route instead of Material's `showDialog`:
+    // it pushes a `CupertinoDialogRoute` whose transition drives the glass
+    // shader's visibility (never an `OpacityLayer` over the backdrop filter)
+    // and renders the iOS 26/27 platter with the full frost cloud and native
+    // label colors, so the message stays readable over live content.
+    final titleText = title is Text ? title.data : null;
+    final result = await GlassDialog.show<bool>(
+      context: context,
+      barrierDismissible: true,
+      title: titleText,
+      content: titleText != null ? content : _glassDialogBody(title, content),
+      actions: [
+        GlassDialogAction(label: '取消', onPressed: Get.back),
+        GlassDialogAction(
+          label: '确认',
+          isPrimary: true,
+          onPressed: () {
+            Get.back(result: true);
+            onConfirm?.call();
+          },
+        ),
+      ],
+    );
+    return result ?? false;
+  }
   return await showDialog<bool>(
         context: context,
         builder: (context) {
@@ -29,52 +55,33 @@ Future<bool> showConfirmDialog({
               child: const Text('确认'),
             ),
           ];
-          if (!GlassEffect.isActive) {
-            return AlertDialog(
-              title: title,
-              content: content,
-              actions: actions,
-            );
-          }
-          final theme = Theme.of(context);
-          return GlassDialog(
-            child: IntrinsicWidth(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-                    child: DefaultTextStyle.merge(
-                      style: theme.textTheme.headlineSmall,
-                      child: title,
-                    ),
-                  ),
-                  if (content != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                      child: DefaultTextStyle.merge(
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        child: content,
-                      ),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-                    child: OverflowBar(
-                      alignment: MainAxisAlignment.end,
-                      spacing: 8,
-                      children: actions,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          return AlertDialog(
+            title: title,
+            content: content,
+            actions: actions,
           );
         },
       ) ??
       false;
+}
+
+/// Body for the glass alert when [title] is not a plain [Text] and cannot be
+/// passed as the platter's title string.
+Widget _glassDialogBody(Widget title, Widget? content) {
+  final Widget titleWidget = DefaultTextStyle.merge(
+    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+    child: title,
+  );
+  if (content == null) return titleWidget;
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      titleWidget,
+      const SizedBox(height: 12),
+      content,
+    ],
+  );
 }
 
 Widget _statusItem({
@@ -103,6 +110,33 @@ void showPgcFollowDialog({
   required int followStatus,
   required ValueChanged<int> onUpdateStatus,
 }) {
+  if (GlassEffect.isActive) {
+    showGlassConfirmationDialog<void>(
+      context: context,
+      cancelLabel: '取消',
+      actions: [
+        for (final item in const [
+          (followStatus: 3, title: '看过'),
+          (followStatus: 2, title: '在看'),
+          (followStatus: 1, title: '想看'),
+        ])
+          GlassConfirmationDialogAction(
+            label: item.title,
+            icon: followStatus == item.followStatus
+                ? const Icon(Icons.check)
+                : null,
+            onPressed: followStatus == item.followStatus
+                ? null
+                : () => onUpdateStatus(item.followStatus),
+          ),
+        GlassConfirmationDialogAction(
+          label: '取消$type',
+          onPressed: () => onUpdateStatus(-1),
+        ),
+      ],
+    );
+    return;
+  }
   showDialog(
     context: context,
     builder: (context) {
@@ -136,24 +170,10 @@ void showPgcFollowDialog({
           },
         ),
       ];
-      if (!GlassEffect.isActive) {
-        return SimpleDialog(
-          clipBehavior: Clip.hardEdge,
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          children: children,
-        );
-      }
-      return GlassDialog(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: IntrinsicWidth(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
-            ),
-          ),
-        ),
+      return SimpleDialog(
+        clipBehavior: Clip.hardEdge,
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        children: children,
       );
     },
   );

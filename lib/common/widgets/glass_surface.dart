@@ -1,7 +1,6 @@
 import 'package:PiliPlus/utils/storage_pref.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Global switch for the liquid glass surfaces.
 ///
@@ -21,6 +20,19 @@ abstract final class GlassEffect {
   static void notifyChanged() => revision.value++;
 }
 
+/// Optics for floating surfaces that carry text over live content.
+///
+/// Mirrors how the package renders its own iOS 26/27 alert platters: the
+/// preset's frost cloud (0.5 in light, 0.65 in dark) is raised to full
+/// opacity so sharp background text cannot ghost through and wash the
+/// labels out, while the preset's refraction, rim and tint are kept.
+LiquidGlassSettings glassOverlaySettings(BuildContext context) {
+  final base = Theme.maybeBrightnessOf(context) == Brightness.dark
+      ? LiquidGlassSettings.ios27Dark
+      : LiquidGlassSettings.ios27Light;
+  return base.copyWith(frostOpacity: 1.0);
+}
+
 /// A liquid glass surface that falls back to [fallback] (or [child]) when
 /// the effect is disabled or the renderer failed to initialize.
 class GlassSurface extends StatelessWidget {
@@ -31,6 +43,7 @@ class GlassSurface extends StatelessWidget {
     this.borderRadius = 24,
     this.borderSide = BorderSide.none,
     this.padding,
+    this.settings,
     this.quality = GlassQuality.premium,
     this.clipBehavior = Clip.antiAlias,
   });
@@ -43,6 +56,10 @@ class GlassSurface extends StatelessWidget {
   final double borderRadius;
   final BorderSide borderSide;
   final EdgeInsetsGeometry? padding;
+
+  /// Optics override; when null the ambient iOS 27 theme preset applies.
+  final LiquidGlassSettings? settings;
+
   final GlassQuality quality;
   final Clip clipBehavior;
 
@@ -57,6 +74,7 @@ class GlassSurface extends StatelessWidget {
         return GlassContainer(
           useOwnLayer: true,
           quality: quality,
+          settings: settings,
           padding: padding,
           clipBehavior: clipBehavior,
           shape: LiquidRoundedSuperellipse(
