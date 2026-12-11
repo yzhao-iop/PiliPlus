@@ -39,6 +39,7 @@
 
 ## 本仓库改动
 
+- **液态玻璃**: 参考 [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets) 的 iOS 26/27 设计, 在保证阅读性的前提下, 为页面背景, 导航栏, 开关, 悬浮按钮, 对话框与底部弹窗引入玻璃材质; 材质统一由共享组件控制, 可在 设置 → 样式 中一键开关.
 - **空降助手**: 已适配社区维护版 [BilibiliSponsorBlock](https://github.com/yingluom/BilibiliSponsorBlock). 原 bsbsb.top/bsbsb.cc 服务已失效, 应用会自动迁移到社区版接口; 安装令牌改为 UUID 格式, 并支持合并已绑定搬运视频的片段. 支持在空降助手设置页导入社区公开的历史标注快照 ([data-2026-11-22](https://github.com/yingluom/BilibiliSponsorBlock/releases/tag/data-2026-11-22), CC BY-NC-SA 4.0), 建立本地索引后与在线结果合并, 服务器不可用时也能跳过历史视频的片段.
 - **发评反诈**: 外部应用 "哔哩发评反诈" 未安装或启动失败时, 会提示原因并回退到内置检查, 不再无响应; 同时修复了视频/专栏/动态等页面 sourceId 的传递.
 
