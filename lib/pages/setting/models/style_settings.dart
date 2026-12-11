@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/emote_tooltip.dart'
     show enableEmoteTooltip;
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/common/widgets/scale_app.dart';
@@ -361,6 +362,14 @@ List<SettingsModel> get styleSettings => [
         Get.updateMyAppTheme();
       }
     },
+  ),
+  SwitchModel(
+    leading: const Icon(Icons.blur_on_outlined),
+    title: '液态玻璃效果',
+    subtitle: 'iOS 26/27 风格的玻璃质感, 作用于悬浮导航栏与对话框',
+    setKey: SettingBoxKey.enableGlassEffect,
+    defaultVal: true,
+    onChanged: (_) => GlassEffect.notifyChanged(),
   ),
   NormalModel(
     onTap: (context, setState) => Get.toNamed('/colorSetting'),

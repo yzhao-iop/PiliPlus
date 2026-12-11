@@ -4,6 +4,7 @@ import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/back_detector.dart';
 import 'package:PiliPlus/common/widgets/custom_toast.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
 import 'package:PiliPlus/common/widgets/scale_app.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
@@ -42,6 +43,7 @@ import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path/path.dart' as path;
@@ -173,6 +175,13 @@ void main() async {
     await MyApp.initPlatformState();
   }
 
+  try {
+    await LiquidGlassWidgets.initialize();
+    GlassEffect.initialized = true;
+  } catch (e) {
+    if (kDebugMode) debugPrint('liquid glass init error: $e');
+  }
+
   if (Pref.enableLog) {
     // 异常捕获 logo记录
     final customParameters = {
@@ -188,12 +197,12 @@ void main() async {
 
     Catcher2(
       [?fileHandler, const ConsoleHandler()],
-      const MyApp(),
+      _glassApp(),
       logger: logger,
       customParameters: customParameters,
     );
   } else {
-    runApp(const MyApp());
+    runApp(_glassApp());
   }
 
   if (PlatformUtils.isDesktop) {
@@ -225,6 +234,12 @@ void main() async {
     }
   }
 }
+
+Widget _glassApp() => LiquidGlassWidgets.wrap(
+  child: const MyApp(),
+  brightnessResolver: Theme.maybeBrightnessOf,
+  theme: const GlassThemeData.ios27(),
+);
 
 KeyEventResult _onKeyEvent(KeyEvent event) {
   if (event is KeyDownEvent && event.logicalKey == .escape) {
@@ -349,6 +364,10 @@ class MyApp extends StatelessWidget {
         child: child!,
       );
     }
+    child = Material(
+      type: MaterialType.transparency,
+      child: child!,
+    );
     if (PlatformUtils.isDesktop) {
       return BackDetector(
         onBack: _onBack,

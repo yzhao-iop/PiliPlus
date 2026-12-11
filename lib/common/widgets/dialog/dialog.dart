@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/widgets/dialog/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,10 +12,8 @@ Future<bool> showConfirmDialog({
 }) async {
   return await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: title,
-          content: content,
-          actions: [
+        builder: (context) {
+          final actions = <Widget>[
             TextButton(
               onPressed: Get.back,
               child: Text(
@@ -28,8 +28,51 @@ Future<bool> showConfirmDialog({
               },
               child: const Text('确认'),
             ),
-          ],
-        ),
+          ];
+          if (!GlassEffect.isActive) {
+            return AlertDialog(
+              title: title,
+              content: content,
+              actions: actions,
+            );
+          }
+          final theme = Theme.of(context);
+          return GlassDialog(
+            child: IntrinsicWidth(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+                    child: DefaultTextStyle.merge(
+                      style: theme.textTheme.headlineSmall,
+                      child: title,
+                    ),
+                  ),
+                  if (content != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                      child: DefaultTextStyle.merge(
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        child: content,
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+                    child: OverflowBar(
+                      alignment: MainAxisAlignment.end,
+                      spacing: 8,
+                      children: actions,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ) ??
       false;
 }
@@ -62,10 +105,8 @@ void showPgcFollowDialog({
 }) {
   showDialog(
     context: context,
-    builder: (context) => SimpleDialog(
-      clipBehavior: Clip.hardEdge,
-      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-      children: [
+    builder: (context) {
+      final children = <Widget>[
         ...const [
           (followStatus: 3, title: '看过'),
           (followStatus: 2, title: '在看'),
@@ -94,7 +135,26 @@ void showPgcFollowDialog({
             onUpdateStatus(-1);
           },
         ),
-      ],
-    ),
+      ];
+      if (!GlassEffect.isActive) {
+        return SimpleDialog(
+          clipBehavior: Clip.hardEdge,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          children: children,
+        );
+      }
+      return GlassDialog(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: IntrinsicWidth(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
+        ),
+      );
+    },
   );
 }

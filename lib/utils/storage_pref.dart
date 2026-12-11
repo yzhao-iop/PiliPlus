@@ -102,6 +102,11 @@ abstract final class Pref {
     _ => ThemeMode.system,
   };
 
+  static bool get enableGlassEffect => _setting.get(
+    SettingBoxKey.enableGlassEffect,
+    defaultValue: true,
+  );
+
   static List<double> get springDescription => List<double>.from(
     _setting.get(SettingBoxKey.springDescription) ??
         // duration: 0.3, bounce: 0.0
