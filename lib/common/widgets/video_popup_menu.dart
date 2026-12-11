@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
@@ -14,6 +15,7 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,16 +42,78 @@ class VideoPopupMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton(
-      padding: EdgeInsets.zero,
-      icon: Icon(
-        Icons.more_vert_outlined,
-        color: Theme.of(context).colorScheme.outline,
-        size: iconSize,
+    return ValueListenableBuilder<int>(
+      valueListenable: GlassEffect.revision,
+      builder: (context, _, _) {
+        if (!GlassEffect.isActive) {
+          return PopupMenuButton(
+            padding: EdgeInsets.zero,
+            icon: Icon(
+              Icons.more_vert_outlined,
+              color: Theme.of(context).colorScheme.outline,
+              size: iconSize,
+            ),
+            position: PopupMenuPosition.under,
+            itemBuilder: (context) =>
+                _buildActions(context).map(_popupItem).toList(),
+          );
+        }
+        return Obx(
+          () => GlassMenu(
+            trigger: SizedBox(
+              width: 48,
+              height: 48,
+              child: ColoredBox(
+                color: Colors.transparent,
+                child: Center(
+                  child: Icon(
+                    Icons.more_vert_outlined,
+                    color: Theme.of(context).colorScheme.outline,
+                    size: iconSize,
+                  ),
+                ),
+              ),
+            ),
+            semanticLabel: '更多',
+            autoAdjustToScreen: true,
+            menuPadding: const EdgeInsets.all(12),
+            settings: glassOverlaySettings(context),
+            quality: GlassQuality.standard,
+            morphSpeed: MorphSpeed.fast,
+            items: _buildActions(context)
+                .map(
+                  (e) => GlassMenuItem(
+                    title: e.title,
+                    icon: e.icon,
+                    iconSize: 16,
+                    height: menuItemHeight,
+                    titleStyle: const TextStyle(fontSize: 13),
+                    onTap: e.onTap,
+                  ),
+                )
+                .toList(),
+          ),
+        );
+      },
+    );
+  }
+
+  PopupMenuItem _popupItem(_VideoCustomAction e) {
+    return PopupMenuItem(
+      height: menuItemHeight,
+      onTap: e.onTap,
+      child: Row(
+        children: [
+          e.icon,
+          const SizedBox(width: 6),
+          Text(e.title, style: const TextStyle(fontSize: 13)),
+        ],
       ),
-      position: PopupMenuPosition.under,
-      itemBuilder: (context) =>
-          [
+    );
+  }
+
+  List<_VideoCustomAction> _buildActions(BuildContext context) {
+    return [
                 if (videoItem.bvid?.isNotEmpty == true) ...[
                   _VideoCustomAction(
                     videoItem.bvid!,
@@ -321,21 +385,6 @@ class VideoPopupMenu extends StatelessWidget {
                       : const Icon(MdiIcons.incognito, size: 16),
                   MineController.onChangeAnonymity,
                 ),
-              ]
-              .map(
-                (e) => PopupMenuItem(
-                  height: menuItemHeight,
-                  onTap: e.onTap,
-                  child: Row(
-                    children: [
-                      e.icon,
-                      const SizedBox(width: 6),
-                      Text(e.title, style: const TextStyle(fontSize: 13)),
-                    ],
-                  ),
-                ),
-              )
-              .toList(),
-    );
+    ];
   }
 }

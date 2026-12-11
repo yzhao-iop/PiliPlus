@@ -436,6 +436,28 @@ Widget _glassDialogPlatter({
   required BoxConstraints? constraints,
   required Widget child,
 }) {
+  final platter = GlassContainer(
+    useOwnLayer: true,
+    // Dialog routes animate in, and premium captures a texture every
+    // frame while also compiling its own shader program on first mount,
+    // which made every secondary window open with a visible stutter.
+    quality: GlassQuality.standard,
+    settings: glassOverlaySettings(context),
+    shape: const LiquidRoundedSuperellipse(borderRadius: _glassDialogRadius),
+    clipBehavior: Clip.antiAlias,
+    child: Material(
+      type: MaterialType.transparency,
+      child: ConstrainedBox(
+        constraints: constraints ?? const BoxConstraints(minWidth: 280),
+        child: child,
+      ),
+    ),
+  );
+  // The route already fades and scales the dialog; on top of that the glass
+  // shader itself materializes, so the platter condenses into place instead
+  // of appearing at full strength on the first frame. The route owns the
+  // scale, hence `scaleFrom: 1.0`.
+  final routeAnimation = ModalRoute.of(context)?.animation;
   return Semantics(
     scopesRoute: true,
     explicitChildNodes: true,
@@ -451,23 +473,14 @@ Widget _glassDialogPlatter({
       shape: shape ?? const LiquidRoundedSuperellipse(borderRadius: _glassDialogRadius),
       alignment: alignment,
       constraints: constraints,
-      child: GlassContainer(
-        useOwnLayer: true,
-        // Dialog routes animate in, and premium captures a texture every
-        // frame while also compiling its own shader program on first mount,
-        // which made every secondary window open with a visible stutter.
-        quality: GlassQuality.standard,
-        settings: glassOverlaySettings(context),
-        shape: const LiquidRoundedSuperellipse(borderRadius: _glassDialogRadius),
-        clipBehavior: Clip.antiAlias,
-        child: Material(
-          type: MaterialType.transparency,
-          child: ConstrainedBox(
-            constraints: constraints ?? const BoxConstraints(minWidth: 280),
-            child: child,
-          ),
-        ),
-      ),
+      child: routeAnimation == null
+          ? platter
+          : GlassMaterializeTransition(
+              animation: routeAnimation,
+              scaleFrom: 1.0,
+              contentSigma: 6.0,
+              child: platter,
+            ),
     ),
   );
 }

@@ -28,11 +28,18 @@ abstract final class GlassEffect {
 /// preset's frost cloud (0.5 in light, 0.65 in dark) is raised to full
 /// opacity so sharp background text cannot ghost through and wash the
 /// labels out, while the preset's refraction, rim and tint are kept.
+/// Both variants are built once: [LiquidGlassSettings] is immutable, so
+/// caching them keeps every glass surface from allocating a fresh settings
+/// object on each build.
+final LiquidGlassSettings _overlayLight = LiquidGlassSettings.ios27Light
+    .copyWith(frostOpacity: 1.0);
+final LiquidGlassSettings _overlayDark = LiquidGlassSettings.ios27Dark
+    .copyWith(frostOpacity: 1.0);
+
 LiquidGlassSettings glassOverlaySettings(BuildContext context) {
-  final base = Theme.maybeBrightnessOf(context) == Brightness.dark
-      ? LiquidGlassSettings.ios27Dark
-      : LiquidGlassSettings.ios27Light;
-  return base.copyWith(frostOpacity: 1.0);
+  return Theme.maybeBrightnessOf(context) == Brightness.dark
+      ? _overlayDark
+      : _overlayLight;
 }
 
 /// The ambient backdrop that makes glass readable *and* visible.
@@ -65,17 +72,21 @@ class GlassAmbientBackground extends StatelessWidget {
         final isDark = scheme.brightness == Brightness.dark;
         Color tint(Color color, double alpha) =>
             Color.alphaBlend(color.withValues(alpha: alpha), base);
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                tint(scheme.primary, isDark ? .22 : .12),
-                base,
-                tint(scheme.tertiary, isDark ? .18 : .10),
-              ],
-              stops: const [0.0, 0.5, 1.0],
+        // The gradient never changes on its own; isolating it keeps page
+        // repaints (scrolling, list updates) from re-rasterizing it.
+        return RepaintBoundary(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  tint(scheme.primary, isDark ? .22 : .12),
+                  base,
+                  tint(scheme.tertiary, isDark ? .18 : .10),
+                ],
+                stops: const [0.0, 0.5, 1.0],
+              ),
             ),
           ),
         );
@@ -111,6 +122,13 @@ class GlassPageBackground extends StatelessWidget {
   }
 }
 
+/// The blur is constant, so build the filter once instead of on every frame.
+final ui.ImageFilter _appBarBlur = ui.ImageFilter.blur(
+  sigmaX: 20,
+  sigmaY: 20,
+  tileMode: ui.TileMode.clamp,
+);
+
 /// Glass backing for an app bar.
 ///
 /// Material app bars are transparent while the glass effect is on (see
@@ -133,34 +151,56 @@ class GlassAppBarBacking extends StatelessWidget {
       valueListenable: GlassEffect.revision,
       builder: (context, _, _) {
         if (!GlassEffect.isActive) return const SizedBox.shrink();
-        final theme = Theme.of(context);
-        final isDark = theme.brightness == Brightness.dark;
-        return ClipRect(
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(
-              sigmaX: 20,
-              sigmaY: 20,
-              tileMode: ui.TileMode.clamp,
-            ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.canvasColor.withValues(
-                  alpha: isDark ? .72 : .80,
-                ),
-                border: Border(
-                  bottom: BorderSide(
-                    color: (isDark ? Colors.white : Colors.black).withValues(
-                      alpha: .10,
-                    ),
-                    width: .5,
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        return GlassFrostedBackdrop(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: (isDark ? Colors.white : Colors.black).withValues(
+                    alpha: .10,
                   ),
+                  width: .5,
                 ),
               ),
-              child: const SizedBox.expand(),
             ),
+            child: const SizedBox.expand(),
           ),
         );
       },
+    );
+  }
+}
+
+/// A frosted, non-refractive backdrop for content that scrolls under a
+/// pinned or floating bar.
+///
+/// Full-width bars sit behind long stretches of text, so unlike
+/// [GlassSurface] they must not refract what they cover. This blurs the
+/// backdrop and lays a strong surface tint over it, which is the same
+/// treatment the reference package gives its own `GlassAppBar`.
+class GlassFrostedBackdrop extends StatelessWidget {
+  const GlassFrostedBackdrop({super.key, required this.child, this.color});
+
+  final Widget child;
+
+  /// Surface colour to tint with; defaults to the theme canvas colour.
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return ClipRect(
+      child: BackdropFilter(
+        filter: _appBarBlur,
+        child: ColoredBox(
+          color: (color ?? theme.canvasColor).withValues(
+            alpha: isDark ? .72 : .80,
+          ),
+          child: child,
+        ),
+      ),
     );
   }
 }

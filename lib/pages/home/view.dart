@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/pages/common/common_page.dart';
@@ -144,44 +145,58 @@ class _HomePageState extends CommonPageState<HomePage>
 
   Widget searchBar() {
     const borderRadius = BorderRadius.all(Radius.circular(25));
+    void onTap() => Get.toNamed(
+      '/search',
+      parameters: _homeController.enableSearchWord
+          ? {'hintText': _homeController.defaultSearch.value}
+          : null,
+    );
+    final splashColor = _colorScheme.primaryContainer.withValues(alpha: 0.3);
+    final content = Row(
+      children: [
+        const SizedBox(width: 14),
+        Icon(
+          Icons.search_outlined,
+          color: _colorScheme.onSecondaryContainer,
+          semanticLabel: '搜索',
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Obx(
+            () => Text(
+              _homeController.defaultSearch.value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: _colorScheme.outline),
+            ),
+          ),
+        ),
+        const SizedBox(width: 5),
+      ],
+    );
     return Expanded(
       child: SizedBox(
         height: 44,
-        child: Material(
-          borderRadius: borderRadius,
-          color: _colorScheme.onSecondaryContainer.withValues(alpha: 0.05),
-          child: InkWell(
+        child: GlassSurface(
+          borderRadius: 25,
+          settings: glassOverlaySettings(context),
+          fallback: Material(
             borderRadius: borderRadius,
-            splashColor: _colorScheme.primaryContainer.withValues(
-              alpha: 0.3,
+            color: _colorScheme.onSecondaryContainer.withValues(alpha: 0.05),
+            child: InkWell(
+              borderRadius: borderRadius,
+              splashColor: splashColor,
+              onTap: onTap,
+              child: content,
             ),
-            onTap: () => Get.toNamed(
-              '/search',
-              parameters: _homeController.enableSearchWord
-                  ? {'hintText': _homeController.defaultSearch.value}
-                  : null,
-            ),
-            child: Row(
-              children: [
-                const SizedBox(width: 14),
-                Icon(
-                  Icons.search_outlined,
-                  color: _colorScheme.onSecondaryContainer,
-                  semanticLabel: '搜索',
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Obx(
-                    () => Text(
-                      _homeController.defaultSearch.value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: _colorScheme.outline),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 5),
-              ],
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: borderRadius,
+              splashColor: splashColor,
+              onTap: onTap,
+              child: content,
             ),
           ),
         ),

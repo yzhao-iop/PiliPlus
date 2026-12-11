@@ -79,19 +79,36 @@ Future<T?> showGlassModalBottomSheet<T>({
     transitionAnimationController: transitionAnimationController,
     anchorPoint: anchorPoint,
     requestFocus: requestFocus,
-    builder: (context) => GlassContainer(
-      useOwnLayer: true,
-      // `standard` is the package's own choice for modal sheets: the premium
-      // pipeline re-captures the backdrop on every frame, which a tall
-      // scrolling sheet cannot afford.
-      quality: GlassQuality.standard,
-      settings: glassOverlaySettings(context),
-      shape: const LiquidVerticalRoundedSuperellipse(
-        topRadius: _glassSheetTopRadius,
-        bottomRadius: 0,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Material(type: MaterialType.transparency, child: builder(context)),
-    ),
+    builder: (context) {
+      final platter = GlassContainer(
+        useOwnLayer: true,
+        // `standard` is the package's own choice for modal sheets: the premium
+        // pipeline re-captures the backdrop on every frame, which a tall
+        // scrolling sheet cannot afford.
+        quality: GlassQuality.standard,
+        settings: glassOverlaySettings(context),
+        shape: const LiquidVerticalRoundedSuperellipse(
+          topRadius: _glassSheetTopRadius,
+          bottomRadius: 0,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          type: MaterialType.transparency,
+          child: builder(context),
+        ),
+      );
+      // The route slides the sheet up; materializing the glass on the same
+      // animation makes it condense as it rises instead of arriving already
+      // at full strength. The route owns the motion, hence `scaleFrom: 1.0`.
+      final routeAnimation = ModalRoute.of(context)?.animation;
+      return routeAnimation == null
+          ? platter
+          : GlassMaterializeTransition(
+              animation: routeAnimation,
+              scaleFrom: 1.0,
+              contentSigma: 6.0,
+              child: platter,
+            );
+    },
   );
 }

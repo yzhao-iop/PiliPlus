@@ -17,6 +17,7 @@
 
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/rendering.dart'
     show RenderSliverSingleBoxAdapter, SliverGeometry, ScrollDirection;
@@ -36,9 +37,19 @@ class SliverFloatingHeaderWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _SliverFloatingHeaderWidget(
-      backgroundColor: backgroundColor,
-      child: _SliverFloatingHeaderScroll(child: child),
+    return ValueListenableBuilder<int>(
+      valueListenable: GlassEffect.revision,
+      builder: (context, _, _) {
+        final glass = GlassEffect.isActive;
+        return _SliverFloatingHeaderWidget(
+          backgroundColor: glass ? Colors.transparent : backgroundColor,
+          child: _SliverFloatingHeaderScroll(
+            child: glass
+                ? GlassFrostedBackdrop(color: backgroundColor, child: child)
+                : child,
+          ),
+        );
+      },
     );
   }
 }
