@@ -1,0 +1,229 @@
+# Rust 网络内核重构计划
+
+本文是 PiliPlus 网络层向 Rust 内核迁移的设计与实施计划. 目标是在不改动业务代码的前提下, 用 Rust 替换 Dio 的传输层, 降低 Dart 侧 CPU 开销, 统一连接复用与 DNS/TLS 策略, 并为 HTTP/3 预留能力.
+
+状态: 计划草案, 尚未开工.
+
+## 1. 背景
+
+当前网络层是 Dio + 平台 socket 的组合:
+
+| 组件 | 实现 | 位置 |
+| --- | --- | --- |
+| 请求门面 | `Request` 单例, get/post/download 包装 | `lib/http/init.dart` |
+| HTTP/1.1 传输 | `IOHttpClientAdapter` + `dart:io HttpClient` | `lib/http/init.dart` |
+| HTTP/2 传输 | `dio_http2_adapter` + 纯 Dart `http2` 包, 默认关闭 | `lib/http/init.dart`, `pubspec.yaml` |
+| 重试 | `RetryInterceptor`, 线性退避 | `lib/http/retry_interceptor.dart` |
+| 签名 | `AppSign`, 参数排序后 md5 | `lib/utils/app_sign.dart` |
+| Cookie | `AccountManager` 拦截器 + `LoginUtils.setWebCookie` | `lib/http/init.dart` |
+| 解压 | 纯 Dart brotli/gzip 解码 | `lib/http/init.dart` |
+| API 模块 | 22 个模块, 约 1 万行, 全部走 `Request()` | `lib/http/*.dart` |
+| 直播弹幕 | `web_socket_channel` | `lib/tcp/live.dart` |
+| 图片 | `cached_network_image_ce` (Flutter 自带 NetworkImage) | 不经过 Dio |
+| 下载 | Dio 流式下载 | `lib/http/download.dart` |
+
+这套栈能工作, 但有四个结构性问题:
+
+1. **解压占用 UI isolate**: brotli 是纯 Dart 实现, 动态/评论这类几百 KB 到数 MB 的响应在 UI isolate 上解压, 直接表现为掉帧. 这是当前最可测量的性能损失.
+2. **HTTP/2 不可用**: 纯 Dart `http2` 包性能与健壮性有限, 所以默认关闭 (`Pref.enableHttp2` 默认 false), 多路复用能力实际闲置.
+3. **没有 HTTP/3**: 移动网络下 QUIC 对弱网/切换网络的收益明显, 现有栈无法支持.
+4. **DNS/TLS/连接池策略分散**: 没有自定义 DNS 与 DoH; TLS 会话缓存、ALPN、代理行为由 `dart:io` 固定, 网络切换只有 iOS 做了适配器重建.
+
+## 2. 目标与非目标
+
+### 目标
+
+- **性能**: 主要列表页 API 总耗时 P50 降低 10% 以上; 大响应解压的 CPU 占用相对纯 Dart brotli 降低 50% 以上.
+- **协议**: 支持 HTTP/2 (默认开启) 与 HTTP/3 (实验开关).
+- **DNS**: 支持系统 DNS 与可选 DoH, 解析结果进程内缓存.
+- **稳定性**: 请求失败率与崩溃率不高于现有基线; 网络切换后可自动恢复.
+- **零侵入**: `lib/http/*.dart` 的 1 万行 API 模块与拦截器不改动, `Request` 门面签名不变.
+- **可回退**: 一个设置开关即可退回现有 Dio 原生栈.
+
+### 非目标 (首期)
+
+- 不把签名, Cookie, 重试, 业务解析搬进 Rust. 这些留在 Dart, Rust 只做传输.
+- 不接管图片与视频流. Flutter 引擎的图片解码与播放器有各自的网络栈, 强行统一收益低, 风险高.
+- 不做 WebSocket. 直播弹幕 (`lib/tcp/live.dart`) 二期再评估.
+- 不覆盖 Web. 本项目没有 Web 端.
+
+## 3. 总体方案
+
+**在 Dio 适配器层替换传输, Rust 作为 `HttpClientAdapter` 的实现.**
+
+```
+lib/http/*.dart  (22 个 API 模块, 不改)
+        |
+     Request / Dio  (拦截器: Cookie, 签名, 重试, 日志)
+        |
+  RustHttpAdapter  (Dart, 新增)
+        |  flutter_rust_bridge
+  pili_net crate   (Rust: reqwest + rustls + hickory + brotli)
+        |
+   tokio runtime
+```
+
+选适配器层而不是整体重写的原因:
+
+- 1 万行 API 模块, 拦截器链, 错误语义 (`DioException` → `Response(data: {'message': ...})`) 全部不动, 迁移面只有 `init.dart` 里创建 adapter 的几行.
+- 灰度与回退成本最低: 设置开关控制用哪个 adapter, 出问题用户可自行切回.
+- 与现有功能天然兼容: Cookie 注入, 签名, 重试, 取消, 流式下载都发生在 Dio 层, Rust 只需正确实现 HTTP 语义.
+
+### 3.1 Dart 侧
+
+新增 `lib/http/rust_http_adapter.dart`:
+
+```dart
+class RustHttpAdapter implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final id = await rustNet.startRequest(/* 由 options 构造 BridgeRequest */);
+    cancelFuture?.whenComplete(() => rustNet.cancel(id));
+    final events = rustNet.responseEvents(id); // Stream<ResponseEvent>
+    // 首个 Headers 事件决定 statusCode/headers, 之后 Bytes 事件组成 body 流
+  }
+
+  @override
+  void close({bool force = false}) => rustNet.closePool(force: force);
+}
+```
+
+映射关系:
+
+- `RequestOptions.method/uri/headers/data` → `BridgeRequest`.
+- `connectTimeout/receiveTimeout/sendTimeout` → Rust 超时参数.
+- `followRedirects/maxRedirects` → Rust 重定向策略, 最终 URL 与重定向链回传.
+- `validateStatus` 仍由 Dio 判断, Rust 只回传状态码.
+- `cancelFuture` → `cancel(requestId)`, Rust 侧 abort 任务.
+- 错误: Rust 的 error kind 映射为 `DioExceptionType.connectionTimeout / sendTimeout / receiveTimeout / badResponse / connectionError / cancel / unknown`.
+- 流式请求体 (上传): `requestStream` 通过 frb 的字节流通道送入 Rust.
+
+非 Android/iOS 平台或开关关闭时, 回退现有 `IOHttpClientAdapter`/`Http2Adapter`, 不做能力探测.
+
+### 3.2 Rust 侧
+
+新增 `rust/pili_net/` crate, 由 flutter_rust_bridge v2 生成桥接代码.
+
+```
+rust/pili_net/src/
+  api.rs         // frb 暴露的接口: start_request, cancel, close_pool, set_config
+  request.rs     // BridgeRequest -> reqwest::Request
+  response.rs    // 响应事件流: Headers / Bytes / End / Error
+  client.rs      // 连接池, 超时, 代理, 证书, HTTP/2/3 配置
+  dns.rs         // hickory-resolver, 系统 DNS + DoH
+  error.rs       // 错误分类
+  runtime.rs     // tokio runtime 生命周期
+```
+
+技术选型:
+
+| 能力 | 选型 | 说明 |
+| --- | --- | --- |
+| HTTP | `reqwest 0.12` (hyper 1.x) | HTTP/1.1, HTTP/2 默认, HTTP/3 实验 feature |
+| TLS | `rustls` + `rustls-native-certs` | 使用系统根证书; 自定义证书校验以支持现有 `badCertificateCallback` 语义 |
+| DNS | `hickory-resolver` | 系统 DNS + DoH (可选), 进程内缓存 |
+| 解压 | `reqwest` 内置 gzip/brotli | 解压发生在 Rust 线程池, 不占 UI isolate |
+| 异步 | `tokio` (multi-thread, 2-4 worker) | 限制 worker 数, 避免与 Flutter 抢核 |
+| 桥接 | `flutter_rust_bridge 2.x` + `cargokit` | Android/iOS 自动交叉编译 |
+
+Rust 不处理 Cookie (Dio 拦截器已注入 `Cookie` 头), 不处理签名, 不解析业务 JSON.
+
+### 3.3 配置项
+
+`set_config` 一次性下发, 变更时重建连接池:
+
+- 代理: 系统代理 (桌面) 或手动配置 (移动端), 对应现有 `findProxy`.
+- 证书: 是否允许用户证书/自签名 (对应 `badCertificateCallback`).
+- HTTP/2 开关, HTTP/3 实验开关.
+- 连接池: 每 host 最大空闲连接, idle timeout (对齐现有 15s).
+- DNS: 系统 / DoH 地址.
+- 超时默认值 (仍以每次请求的 `RequestOptions` 为准).
+
+## 4. 分阶段实施
+
+### Phase 0 - 技术验证 (1-2 周)
+
+- 搭 `rust/pili_net` 骨架与 frb 代码生成, 跑通 Android arm64 上的一次 GET/POST 与流式响应.
+- 验证 cargokit 与现有 `android/app/build.gradle.kts` (AGP 9, Kotlin 2.x) 兼容; 确认 16 KB page size 链接参数.
+- 产出 dev APK, 记录每 ABI 的二进制增量.
+- 退出标准: CI 能构建; 真机请求成功; 二进制增量 < 4 MB/ABI.
+
+### Phase 1 - Android 适配器 (2-3 周)
+
+- 实现 `RustHttpAdapter`, 覆盖 `lib/http` 全部调用形态: 普通 get/post, 流式下载, 上传, 取消.
+- 错误映射, 超时, 代理, 证书, 重定向.
+- 设置 > 网络新增 "Rust 网络内核 (实验)", 默认关闭; 开启后重建 Dio.
+- 与现有栈做同接口对比测试与性能基准.
+- 退出标准: 开关开启下主要页面 (首页, 动态, 评论, 搜索, 登录, 下载, 直播) 无功能回归; P50 不劣化; 无新增崩溃.
+
+### Phase 2 - iOS 与桌面 (约 2 周)
+
+- iOS 静态库 xcframework (device + simulator), 验证 App Store 链接要求.
+- Windows/Linux/macOS 视需要接入; 桌面可继续用现有栈, 不阻塞.
+- 退出标准: iOS 构建通过, 真机验证; 桌面构建不回归.
+
+### Phase 3 - 增强 (2-3 周, 可选)
+
+- HTTP/3 (QUIC) 实验开关, 弱网与网络切换场景验证.
+- DoH 支持.
+- 预连接: 进入视频页前预热 API host 连接.
+- 连接池参数调优与基准复测.
+
+## 5. 构建与 CI
+
+现状: 本机没有 Flutter/Dart SDK, 也没有 Rust 工具链, 所有构建走 GitHub Actions. 这决定了实施方式:
+
+- **本机**: 安装 rustup 即可做 `cargo check`/`cargo test`; frb 代码生成需要 Dart SDK, 建议同时安装 Flutter SDK, 否则代码生成也放到 CI.
+- **CI**: 在 `build.yml` 增加 `Swatinem/rust-cache`; 新增独立 job 跑 `cargo fmt --check`, `cargo clippy`, `cargo test` (不需要 Flutter).
+- **Android**: cargokit 在 Gradle 中自动调用 cargo; 目标 `aarch64-linux-android`, `armv7-linux-androideabi`, `x86_64-linux-android`; NDK r27+ (16 KB page).
+- **iOS**: `aarch64-apple-ios`, `aarch64-apple-ios-sim`, `x86_64-apple-ios`.
+- **体积**: `opt-level = "z"`, `lto = true`, `strip = "symbols"`, `panic = "abort"`, 预计每 ABI 2-4 MB.
+- **构建时间**: 冷缓存 +3-6 分钟, 热缓存 +1-2 分钟; 用 `rust-toolchain.toml` 锁定版本.
+
+## 6. 测试与验证
+
+1. **Rust 单测**: 用 `wiremock` 起本地 mock server, 覆盖状态码, 重定向, 超时, 取消, 压缩, 分块传输.
+2. **Dart 适配器单测**: 本地 `HttpServer`, 验证 `ResponseBody` 组装, 错误映射, 取消.
+3. **对比基准**: 同一批真实接口 (首页推荐, 动态, 评论, 搜索), 两套栈各跑 30 次, 记录 TTFB, 总耗时, CPU, 内存; 大响应单独测解压耗时.
+4. **真机回归清单**: 登录/刷新 Cookie, 视频播放与下载, 直播弹幕, 代理, 弱网切换, 证书错误提示.
+5. **灰度**: 设置开关 + 日志标记, 收集失败率与崩溃.
+
+## 7. 风险与对策
+
+| 风险 | 影响 | 对策 |
+| --- | --- | --- |
+| 构建复杂度上升 | CI 变慢, 本地无法构建 | cargokit 自动化; rust-cache; 独立 rust job 先行 |
+| 包体积增加 | APK 变大 | opt-level=z + LTO + strip; 实测增量; 必要时只对 arm64 启用 |
+| iOS 链接/审核问题 | 无法上架 | Phase 2 单独验证; 静态链接, 无动态框架 |
+| FFI 调试困难 | 排障成本高 | 错误分类透传; 日志带 request id; Dart 侧保留原始错误 |
+| 行为差异 (重定向, 代理, 证书) | 边缘场景回归 | 对比测试覆盖; 开关回退 |
+| 双栈维护 | 长期成本 | Phase 3 后评估下线旧栈; 否则明确只保留一个默认栈 |
+| Android 16 KB page | 新系统无法安装 | NDK r27+, 链接参数验证 |
+| 低端机内存 | OOM | 限制 worker 数与缓冲块大小; 流式回传, 不整包驻留 |
+
+## 8. 替代方案
+
+- **保持 Dio, 换平台原生栈**: Android 用 `cronet_http` (Cronet, 支持 HTTP/3), iOS 用 `cupertino_http` (NSURLSession). 优点是零 Rust, 成熟稳定; 缺点是两端行为不一致, 无法统一 DNS/代理策略, 桌面无解, 且 Cronet 增大包体.
+- **纯 Rust 全栈** (签名, Cookie, 重试, 解析全部进 Rust): 侵入 1 万行 API 模块, 收益主要在业务逻辑而非传输, 首期不做.
+- **结论**: 适配器级 Rust 方案在可控侵入下收益最大; `cronet_http` 作为 Plan B, 若 Phase 0 发现构建或体积不可接受, 可退回该方案.
+
+## 9. 工作量估算
+
+| 阶段 | 内容 | 估算 |
+| --- | --- | --- |
+| Phase 0 | 骨架, 桥接, CI 打通 | 1-2 周 |
+| Phase 1 | Android 适配器与验证 | 2-3 周 |
+| Phase 2 | iOS 与桌面 | 约 2 周 |
+| Phase 3 | HTTP/3, DoH, 预连接 | 2-3 周 |
+| 合计 | | 5-8 周 (不含发布缓冲) |
+
+## 10. 验收标准
+
+- 功能: 主要页面, 登录, 下载, 直播弹幕无回归; 开关关闭时行为与现在完全一致.
+- 性能: 主要接口总耗时 P50 降低 10% 以上; 大响应解压 CPU 降低 50% 以上.
+- 稳定性: 请求失败率与崩溃率不高于基线.
+- 可回退: 设置中一个开关即可回到 Dio 原生栈, 无需重装.
