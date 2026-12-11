@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_fab.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -66,10 +67,10 @@ class _LiveDmBlockPageState extends State<LiveDmBlockPage> {
           right: kFloatingActionButtonMargin + padding.right,
           bottom: kFloatingActionButtonMargin + padding.bottom,
         ),
-        child: FloatingActionButton(
+        child: GlassFab(
           tooltip: '添加',
           onPressed: _addShieldKeyword,
-          child: const Icon(Icons.add),
+          icon: const Icon(Icons.add),
         ),
       ),
     );

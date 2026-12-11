@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/widgets/appbar/appbar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart';
+import 'package:PiliPlus/common/widgets/glass_extended_fab.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
@@ -95,7 +96,8 @@ class _LaterPageState extends State<LaterPage>
                               _baseCtr.setIsPlayAll(
                                 details.localPosition.dx < _baseCtr.dx,
                               ),
-                          child: FloatingActionButton.extended(
+                          child: GlassExtendedFab(
+                            tooltip: '播放全部',
                             onPressed: () {
                               if (_baseCtr.isPlayAll.value) {
                                 currCtr().toViewPlayAll();
@@ -104,7 +106,7 @@ class _LaterPageState extends State<LaterPage>
                               }
                             },
                             label: const Text('播放全部'),
-                            icon: const Icon(Icons.playlist_play),
+                            icon: Icons.playlist_play,
                           ),
                         ),
                       )

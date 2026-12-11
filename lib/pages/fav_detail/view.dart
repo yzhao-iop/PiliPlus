@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_extended_fab.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -87,7 +88,8 @@ class _FavDetailPageState extends State<FavDetailPage>
                               controller.setIsPlayAll(
                                 details.localPosition.dx < controller.dx,
                               ),
-                          child: FloatingActionButton.extended(
+                          child: GlassExtendedFab(
+                            tooltip: '播放全部',
                             onPressed: () {
                               if (controller.isPlayAll.value) {
                                 controller.toViewPlayAll();
@@ -96,7 +98,7 @@ class _FavDetailPageState extends State<FavDetailPage>
                               }
                             },
                             label: const Text('播放全部'),
-                            icon: const Icon(Icons.playlist_play),
+                            icon: Icons.playlist_play,
                           ),
                         ),
                       )

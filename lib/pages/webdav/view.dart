@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/glass_fab.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
 import 'package:PiliPlus/pages/webdav/webdav.dart';
@@ -127,8 +128,9 @@ class _WebDavSettingPageState extends State<WebDavSettingPage> {
           bottom: kFloatingActionButtonMargin + padding.bottom,
         ),
         child: ViewInsetsSafeArea(
-          child: FloatingActionButton(
-            child: const Icon(Icons.save),
+          child: GlassFab(
+            tooltip: '保存',
+            icon: const Icon(Icons.save),
             onPressed: () async {
               await GStorage.setting.putAll({
                 SettingBoxKey.webdavUri: _uriCtr.text,

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_fab.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -205,7 +206,8 @@ class _DynMentionPanelState
                         ? .zero
                         : const Offset(0, 3),
                     duration: const Duration(milliseconds: 120),
-                    child: FloatingActionButton(
+                    child: GlassFab(
+                      tooltip: '完成',
                       onPressed: () {
                         if (_controller.mentionList.isNullOrEmpty) {
                           _controller.showBtn.value = false;
@@ -214,7 +216,7 @@ class _DynMentionPanelState
                         Get.back(result: _controller.mentionList);
                         _controller.showBtn.value = false;
                       },
-                      child: const Icon(Icons.check),
+                      icon: const Icon(Icons.check),
                     ),
                   ),
                 ),

@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_extended_fab.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/grpc/bilibili/app/dynamic/v2.pb.dart'
@@ -94,7 +95,8 @@ class _MemberOpusState extends State<MemberOpus>
                   right: kFloatingActionButtonMargin,
                   bottom: kFloatingActionButtonMargin + bottom,
                 ),
-                child: FloatingActionButton.extended(
+                child: GlassExtendedFab(
+                  tooltip: '筛选',
                   onPressed: () => showDialog(
                     context: context,
                     builder: (context) => GlassSimpleDialog(
@@ -127,7 +129,7 @@ class _MemberOpusState extends State<MemberOpus>
                           .toList(),
                     ),
                   ),
-                  icon: const Icon(size: 20, Icons.sort),
+                  icon: Icons.sort,
                   label: Obx(
                     () {
                       final type = _controller.type.value;

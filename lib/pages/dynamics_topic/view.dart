@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dynamic_sliver_app_bar/dynamic_sliver_app_bar.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass_extended_fab.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -149,7 +150,8 @@ class _DynTopicPageState extends State<DynTopicPage>
             right: kFloatingActionButtonMargin + padding.right,
             bottom: kFloatingActionButtonMargin + padding.bottom,
           ),
-          child: FloatingActionButton.extended(
+          child: GlassExtendedFab(
+            tooltip: '参与话题',
             onPressed: () {
               if (_controller.isLogin) {
                 CreateDynPanel.onCreateDyn(
@@ -163,7 +165,7 @@ class _DynTopicPageState extends State<DynTopicPage>
                 SmartDialog.showToast('账号未登录');
               }
             },
-            icon: const Icon(CustomIcons.topic_tag, size: 20),
+            icon: CustomIcons.topic_tag,
             label: const Text('参与话题'),
           ),
         ),

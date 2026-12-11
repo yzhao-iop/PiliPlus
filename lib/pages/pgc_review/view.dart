@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_fab.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/models/common/pgc_review_type.dart';
 import 'package:PiliPlus/pages/pgc_review/child/controller.dart';
@@ -114,7 +115,8 @@ class _PgcReviewPageState extends State<PgcReviewPage>
               MediaQuery.viewPaddingOf(context).bottom +
               kFloatingActionButtonMargin,
         ),
-        child: FloatingActionButton(
+        child: GlassFab(
+          tooltip: '写影评',
           onPressed: () => showDialog(
             context: context,
             builder: (context) => GlassSimpleDialog(
@@ -153,7 +155,7 @@ class _PgcReviewPageState extends State<PgcReviewPage>
               ],
             ),
           ),
-          child: const Icon(Icons.edit),
+          icon: const Icon(Icons.edit),
         ),
       ),
     );
