@@ -45,6 +45,7 @@ import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 class UserInfoCard extends StatelessWidget {
@@ -466,34 +467,53 @@ class UserInfoCard extends StatelessWidget {
         mainAxisSize: .min,
         children: [
           if (!isOwner)
-            IconButton.outlined(
-              onPressed: () {
-                if (Accounts.main.isLogin) {
-                  int mid = int.parse(card.mid!);
-                  Get.toNamed(
-                    '/whisperDetail',
-                    arguments: {
-                      'talkerId': mid,
-                      'name': card.name,
-                      'face': card.face,
-                      'mid': mid,
-                      'isLive': live?.liveStatus == 1,
-                    },
+            ValueListenableBuilder<int>(
+              valueListenable: GlassEffect.revision,
+              builder: (context, _, _) {
+                final onPressed = () {
+                  if (Accounts.main.isLogin) {
+                    int mid = int.parse(card.mid!);
+                    Get.toNamed(
+                      '/whisperDetail',
+                      arguments: {
+                        'talkerId': mid,
+                        'name': card.name,
+                        'face': card.face,
+                        'mid': mid,
+                        'isLive': live?.liveStatus == 1,
+                      },
+                    );
+                  }
+                };
+                if (!GlassEffect.isActive) {
+                  return IconButton.outlined(
+                    onPressed: onPressed,
+                    icon: const Icon(Icons.mail_outline, size: 21),
+                    style: ButtonStyle(
+                      side: WidgetStatePropertyAll(
+                        BorderSide(
+                          width: 1.0,
+                          color: colorScheme.outline.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      padding: const WidgetStatePropertyAll(.zero),
+                      tapTargetSize: .shrinkWrap,
+                      visualDensity: .compact,
+                    ),
                   );
                 }
+                return GlassIconButton(
+                  icon: const Icon(Icons.mail_outline),
+                  iconSize: 21,
+                  size: 40,
+                  iconColor: colorScheme.onSurface,
+                  style: GlassButtonStyle.filled,
+                  useOwnLayer: true,
+                  quality: GlassQuality.standard,
+                  semanticLabel: '发私信',
+                  onPressed: onPressed,
+                );
               },
-              icon: const Icon(Icons.mail_outline, size: 21),
-              style: ButtonStyle(
-                side: WidgetStatePropertyAll(
-                  BorderSide(
-                    width: 1.0,
-                    color: colorScheme.outline.withValues(alpha: 0.3),
-                  ),
-                ),
-                padding: const WidgetStatePropertyAll(.zero),
-                tapTargetSize: .shrinkWrap,
-                visualDensity: .compact,
-              ),
             ),
           Expanded(
             child: _buildFollowButton(colorScheme),

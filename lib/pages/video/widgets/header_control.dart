@@ -8,6 +8,7 @@ import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/marquee.dart';
 import 'package:PiliPlus/common/widgets/player_bar.dart';
 import 'package:PiliPlus/http/danmaku.dart';
@@ -1138,7 +1139,7 @@ class HeaderControlState extends State<HeaderControl>
               const Expanded(child: Text('保存字幕')),
               const Text('格式: ', style: TextStyle(fontSize: 14)),
               Builder(
-                builder: (context) => PopupMenuButton<SubtitleFormat>(
+                builder: (context) => GlassPopupMenuButton<SubtitleFormat>(
                   tooltip: '',
                   initialValue: format,
                   onSelected: (value) {

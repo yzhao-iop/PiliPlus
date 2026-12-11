@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -212,7 +213,7 @@ class _FavDetailPageState extends State<FavDetailPage>
       pageOrderBtn,
       Obx(
         () {
-          return PopupMenuButton<FavOrderType>(
+          return GlassPopupMenuButton<FavOrderType>(
             icon: const Icon(Icons.sort),
             initialValue: controller.order.value,
             tooltip: '排序方式',
@@ -231,7 +232,7 @@ class _FavDetailPageState extends State<FavDetailPage>
         },
       ),
       if (controller.account.isLogin)
-        PopupMenuButton(
+        GlassPopupMenuButton(
           icon: const Icon(Icons.more_vert),
           itemBuilder: (context) {
             final isOwner = controller.isOwner;

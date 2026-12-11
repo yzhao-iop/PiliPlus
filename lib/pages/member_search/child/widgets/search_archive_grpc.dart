@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
+import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
@@ -117,7 +118,7 @@ class SearchArchiveGrpc extends StatelessWidget {
             right: 12,
             width: 29,
             height: 29,
-            child: PopupMenuButton(
+            child: GlassPopupMenuButton(
               padding: EdgeInsets.zero,
               icon: Icon(
                 Icons.more_vert_outlined,

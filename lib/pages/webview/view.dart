@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart'
     show routeObserver;
 import 'package:PiliPlus/common/widgets/selection_text.dart';
@@ -98,7 +99,7 @@ class _WebviewPageState extends State<WebviewPage> with RouteAware {
 
   List<Widget> get _actions {
     return [
-      PopupMenuButton<WebviewMenuItem>(
+      GlassPopupMenuButton<WebviewMenuItem>(
         onSelected: _handleMenuItem,
         itemBuilder: (context) => <PopupMenuEntry<WebviewMenuItem>>[
           ...WebviewMenuItem.values

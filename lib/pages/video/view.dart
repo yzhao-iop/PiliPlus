@@ -5,6 +5,8 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
+import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
@@ -1154,7 +1156,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     return const SizedBox.shrink();
   });
 
-  Widget _moreBtn(Color color, {List<Shadow>? shadows}) => PopupMenuButton(
+  Widget _moreBtn(Color color, {List<Shadow>? shadows}) => GlassPopupMenuButton(
     icon: Icon(
       size: 22,
       Icons.more_vert,
@@ -1694,38 +1696,60 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     );
 
     if (videoDetailController.isPlayAll) {
+      final playlistRow = Row(
+        spacing: 10,
+        children: [
+          const Icon(Icons.playlist_play, size: 24),
+          Expanded(
+            child: Text(
+              videoDetailController.watchLaterTitle,
+              style: TextStyle(
+                color: colorScheme.onSecondaryContainer,
+                fontWeight: .bold,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ),
+          const Icon(Icons.keyboard_arrow_up_rounded, size: 26),
+        ],
+      );
       child = IntroLayout(
         body: child,
         playlist: Padding(
           padding: .only(left: 12, right: 12, bottom: 12 + padding.bottom),
-          child: Material(
-            type: .transparency,
-            child: InkWell(
-              onTap: () => videoDetailController.showMediaListPanel(context),
-              borderRadius: const .all(.circular(14)),
-              child: Container(
-                height: 54,
-                padding: const .symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: colorScheme.secondaryContainer.withValues(alpha: 0.95),
+          child: SizedBox(
+            height: 54,
+            child: GlassSurface(
+              borderRadius: 14,
+              settings: glassOverlaySettings(context),
+              fallback: Material(
+                type: .transparency,
+                child: InkWell(
+                  onTap: () =>
+                      videoDetailController.showMediaListPanel(context),
                   borderRadius: const .all(.circular(14)),
-                ),
-                child: Row(
-                  spacing: 10,
-                  children: [
-                    const Icon(Icons.playlist_play, size: 24),
-                    Expanded(
-                      child: Text(
-                        videoDetailController.watchLaterTitle,
-                        style: TextStyle(
-                          color: colorScheme.onSecondaryContainer,
-                          fontWeight: .bold,
-                          letterSpacing: 0.2,
-                        ),
+                  child: Container(
+                    padding: const .symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: colorScheme.secondaryContainer.withValues(
+                        alpha: 0.95,
                       ),
+                      borderRadius: const .all(.circular(14)),
                     ),
-                    const Icon(Icons.keyboard_arrow_up_rounded, size: 26),
-                  ],
+                    child: playlistRow,
+                  ),
+                ),
+              ),
+              child: Material(
+                type: .transparency,
+                child: InkWell(
+                  onTap: () =>
+                      videoDetailController.showMediaListPanel(context),
+                  borderRadius: const .all(.circular(14)),
+                  child: Padding(
+                    padding: const .symmetric(horizontal: 16),
+                    child: playlistRow,
+                  ),
                 ),
               ),
             ),

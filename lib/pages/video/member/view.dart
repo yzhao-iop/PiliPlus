@@ -346,17 +346,27 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
             child: _buildFollowButton(memberInfoModel, colorScheme),
           ),
           Expanded(
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                padding: EdgeInsets.zero,
-                tapTargetSize: .shrinkWrap,
-                visualDensity: const VisualDensity(vertical: -2),
-              ),
+            child: GlassPillButton(
               onPressed: () => Get.toNamed('/member?mid=${widget.mid}'),
-              child: const Text(
+              prominent: false,
+              semanticLabel: '查看主页',
+              child: Text(
                 '查看主页',
                 maxLines: 1,
-                style: TextStyle(fontSize: 14),
+                style: TextStyle(fontSize: 14, color: colorScheme.onSurface),
+              ),
+              fallback: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: .shrinkWrap,
+                  visualDensity: const VisualDensity(vertical: -2),
+                ),
+                onPressed: () => Get.toNamed('/member?mid=${widget.mid}'),
+                child: const Text(
+                  '查看主页',
+                  maxLines: 1,
+                  style: TextStyle(fontSize: 14),
+                ),
               ),
             ),
           ),
