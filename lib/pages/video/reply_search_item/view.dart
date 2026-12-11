@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_search_field.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -46,23 +47,25 @@ class _ReplySearchPageState extends State<ReplySearchPage> {
           ),
           const SizedBox(width: 10),
         ],
-        title: TextField(
-          autofocus: true,
-          focusNode: _controller.focusNode,
-          controller: _controller.editingController,
-          textInputAction: TextInputAction.search,
-          textAlignVertical: TextAlignVertical.center,
-          decoration: InputDecoration(
-            hintText: '搜索',
-            visualDensity: .standard,
-            border: InputBorder.none,
-            suffixIcon: IconButton(
-              tooltip: '清空',
-              icon: const Icon(Icons.clear, size: 22),
-              onPressed: _controller.onClear,
+        title: GlassSearchField(
+          child: TextField(
+            autofocus: true,
+            focusNode: _controller.focusNode,
+            controller: _controller.editingController,
+            textInputAction: TextInputAction.search,
+            textAlignVertical: TextAlignVertical.center,
+            decoration: InputDecoration(
+              hintText: '搜索',
+              visualDensity: .standard,
+              border: InputBorder.none,
+              suffixIcon: IconButton(
+                tooltip: '清空',
+                icon: const Icon(Icons.clear, size: 22),
+                onPressed: _controller.onClear,
+              ),
             ),
+            onSubmitted: (value) => _controller.submit(),
           ),
-          onSubmitted: (value) => _controller.submit(),
         ),
       ),
       body: ViewSafeArea(

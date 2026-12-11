@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/appbar/appbar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
+import 'package:PiliPlus/common/widgets/glass_search_field.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
@@ -65,26 +66,28 @@ abstract class CommonSearchPageState<S extends StatefulWidget, R, T>
         ...?extraActions,
         const SizedBox(width: 10),
       ],
-      title: TextField(
-        autofocus: true,
-        focusNode: controller.focusNode,
-        controller: controller.editController,
-        textInputAction: TextInputAction.search,
-        textAlignVertical: TextAlignVertical.center,
-        decoration: InputDecoration(
-          hintText: '搜索',
-          visualDensity: .standard,
-          border: InputBorder.none,
-          suffixIcon: IconButton(
-            tooltip: '清空',
-            icon: const Icon(Icons.clear, size: 22),
-            onPressed: () => controller
-              ..loadingState.value = LoadingState.loading()
-              ..onClear()
-              ..focusNode.requestFocus(),
+      title: GlassSearchField(
+        child: TextField(
+          autofocus: true,
+          focusNode: controller.focusNode,
+          controller: controller.editController,
+          textInputAction: TextInputAction.search,
+          textAlignVertical: TextAlignVertical.center,
+          decoration: InputDecoration(
+            hintText: '搜索',
+            visualDensity: .standard,
+            border: InputBorder.none,
+            suffixIcon: IconButton(
+              tooltip: '清空',
+              icon: const Icon(Icons.clear, size: 22),
+              onPressed: () => controller
+                ..loadingState.value = LoadingState.loading()
+                ..onClear()
+                ..focusNode.requestFocus(),
+            ),
           ),
+          onSubmitted: (value) => controller.onRefresh(),
         ),
-        onSubmitted: (value) => controller.onRefresh(),
       ),
     );
     if (multiSelect) {
