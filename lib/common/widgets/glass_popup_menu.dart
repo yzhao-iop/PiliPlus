@@ -70,15 +70,17 @@ class GlassPopupMenuButton<T> extends StatelessWidget {
         if (!enabled) {
           return Opacity(opacity: 0.5, child: trigger);
         }
+        final items = _buildItems(context);
         final menu = GlassMenu(
           trigger: trigger,
           semanticLabel: tooltip ?? '菜单',
           autoAdjustToScreen: true,
           menuPadding: const EdgeInsets.all(12),
+          menuWidth: _menuWidth(context, items),
           settings: glassOverlaySettings(context),
           quality: GlassQuality.standard,
           morphSpeed: MorphSpeed.fast,
-          items: _buildItems(context),
+          items: items,
         );
         if (tooltip == null) {
           return menu;
@@ -137,6 +139,55 @@ class GlassPopupMenuButton<T> extends StatelessWidget {
       }
     }
     return items;
+  }
+
+  /// Fits the glass platter to the widest label instead of the package's
+  /// fixed 250dp, which leaves a short Chinese menu looking like an empty
+  /// second column. Mirrors the package's own row measurement (24 list
+  /// padding + 32 item padding + icon slot + trailing slot), clamped to the
+  /// range where a context menu still reads as one.
+  double _menuWidth(BuildContext context, List<Widget> items) {
+    const listPadding = 24.0;
+    const itemPadding = 32.0;
+    final textScaler = MediaQuery.textScalerOf(context);
+    final textDirection = Directionality.of(context);
+    final baseStyle = DefaultTextStyle.of(context).style;
+    final boldText = MediaQuery.maybeBoldTextOf(context) ?? false;
+    var widest = 0.0;
+    for (final item in items) {
+      if (item is! GlassMenuItem) {
+        continue;
+      }
+      final rawStyle = item.titleStyle;
+      var style = rawStyle == null
+          ? baseStyle
+          : (rawStyle.inherit ? baseStyle.merge(rawStyle) : rawStyle);
+      if (boldText) {
+        style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
+      }
+      final painter = TextPainter(
+        text: TextSpan(text: item.title, style: style),
+        textDirection: textDirection,
+        textScaler: textScaler,
+        maxLines: 1,
+      )..layout();
+      final icon = item.icon;
+      final leading = icon == null
+          ? 0.0
+          : (icon is Icon && icon.size != null ? icon.size! : item.iconSize) +
+                12.0;
+      final trailing = item.trailing;
+      final trailingWidth = trailing == null
+          ? 0.0
+          : (trailing is Icon ? trailing.size ?? 24.0 : 24.0);
+      final width =
+          painter.width + listPadding + itemPadding + leading + trailingWidth;
+      painter.dispose();
+      if (width > widest) {
+        widest = width;
+      }
+    }
+    return widest.clamp(180.0, 320.0);
   }
 
   Widget _glassItem(PopupMenuItem<T> entry) {
