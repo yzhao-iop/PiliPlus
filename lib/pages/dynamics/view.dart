@@ -32,7 +32,9 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
   bool get wantKeepAlive => true;
 
   Widget _createDynamicBtn(ColorScheme colorScheme, {bool isRight = true}) {
-    final margin = isRight ? const .only(right: 16) : const .only(left: 16);
+    final EdgeInsets margin = isRight
+        ? const .only(right: 16)
+        : const .only(left: 16);
     void onPressed() => CreateDynPanel.onCreateDyn(context);
     return ValueListenableBuilder<int>(
       valueListenable: GlassEffect.revision,
