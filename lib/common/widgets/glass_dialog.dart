@@ -453,7 +453,10 @@ Widget _glassDialogPlatter({
       constraints: constraints,
       child: GlassContainer(
         useOwnLayer: true,
-        quality: GlassQuality.premium,
+        // Dialog routes animate in, and premium captures a texture every
+        // frame while also compiling its own shader program on first mount,
+        // which made every secondary window open with a visible stutter.
+        quality: GlassQuality.standard,
         settings: glassOverlaySettings(context),
         shape: const LiquidRoundedSuperellipse(borderRadius: _glassDialogRadius),
         clipBehavior: Clip.antiAlias,
