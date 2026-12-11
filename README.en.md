@@ -42,6 +42,7 @@ All APIs used were collected from the official website. This project does not pr
 
 Credit to the original project: [guozhigq/pilipala](https://github.com/guozhigq/pilipala).
 Credit to the upstream project: [orz12/PiliPalaX](https://github.com/orz12/PiliPalaX).
+Credit to the current upstream: [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus).
 This repository makes more extensive changes. Thank you to the original authors for sharing their work as open source.
 
 Thank you for using PiliPlus.
@@ -52,14 +53,7 @@ Thank you for using PiliPlus.
 - [flutter_meedu_videoplayer](https://github.com/zezo357/flutter_meedu_videoplayer)
 - [media-kit](https://github.com/media-kit/media-kit)
 - [dio](https://pub.dev/packages/dio)
+- [BilibiliSponsorBlock](https://github.com/yingluom/BilibiliSponsorBlock) (community SponsorBlock)
+- [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets) (liquid glass reference)
 - And others
 
-## Star History
-
-<a href="https://star-history.dera.page/#bggRGjQaUbCoE/PiliPlus&Date">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date" />
-   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=bggRGjQaUbCoE/PiliPlus&type=Date" />
- </picture>
-</a>
