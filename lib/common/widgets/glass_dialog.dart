@@ -2,7 +2,7 @@ import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
-const double _glassDialogRadius = 28;
+const double _glassDialogRadius = GlassRadii.platter;
 
 /// Drop-in replacements for [AlertDialog] and [SimpleDialog] that render the
 /// iOS 26/27 glass platter while [GlassEffect] is on.

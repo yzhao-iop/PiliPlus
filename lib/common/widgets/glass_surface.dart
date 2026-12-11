@@ -227,6 +227,27 @@ class GlassFrostedBackdrop extends StatelessWidget {
   }
 }
 
+/// The one corner-radius scale every glass surface uses.
+///
+/// Floating chrome comes in three kinds, and each kind keeps a single radius
+/// so a dialog, a sheet, a menu, a search capsule and a toast cannot drift
+/// apart screen by screen:
+///
+/// * [platter] — large floating surfaces: dialogs, bottom sheets and menus.
+/// * [card] — content bars and cards that sit on a page.
+/// * [chip] — small inline surfaces.
+///
+/// Capsules are not a constant: pass half the control's height through
+/// [capsule], so the ends stay perfect semicircles at any size.
+abstract final class GlassRadii {
+  static const double platter = 28;
+  static const double card = 16;
+  static const double chip = 8;
+
+  /// The capsule radius for a control of [height].
+  static double capsule(double height) => height / 2;
+}
+
 /// A liquid glass surface that falls back to [fallback] (or [child]) when
 /// the effect is disabled or the renderer failed to initialize.
 class GlassSurface extends StatelessWidget {
@@ -234,7 +255,7 @@ class GlassSurface extends StatelessWidget {
     super.key,
     required this.child,
     this.fallback,
-    this.borderRadius = 24,
+    this.borderRadius = GlassRadii.card,
     this.borderSide = BorderSide.none,
     this.padding,
     this.settings,

@@ -1720,21 +1720,21 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           child: SizedBox(
             height: 54,
             child: GlassSurface(
-              borderRadius: 14,
+              borderRadius: GlassRadii.card,
               settings: glassOverlaySettings(context),
               fallback: Material(
                 type: .transparency,
                 child: InkWell(
                   onTap: () =>
                       videoDetailController.showMediaListPanel(context),
-                  borderRadius: const .all(.circular(14)),
+                  borderRadius: const .all(.circular(GlassRadii.card)),
                   child: Container(
                     padding: const .symmetric(horizontal: 16),
                     decoration: BoxDecoration(
                       color: colorScheme.secondaryContainer.withValues(
                         alpha: 0.95,
                       ),
-                      borderRadius: const .all(.circular(14)),
+                      borderRadius: const .all(.circular(GlassRadii.card)),
                     ),
                     child: playlistRow,
                   ),

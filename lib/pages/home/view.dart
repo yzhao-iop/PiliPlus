@@ -144,7 +144,8 @@ class _HomePageState extends CommonPageState<HomePage>
   }
 
   Widget searchBar() {
-    const borderRadius = BorderRadius.all(Radius.circular(25));
+    // The bar is 44dp tall, so this is its capsule radius.
+    const borderRadius = BorderRadius.all(Radius.circular(22));
     void onTap() => Get.toNamed(
       '/search',
       parameters: _homeController.enableSearchWord
@@ -178,7 +179,7 @@ class _HomePageState extends CommonPageState<HomePage>
       child: SizedBox(
         height: 44,
         child: GlassSurface(
-          borderRadius: 25,
+          borderRadius: 22,
           settings: glassOverlaySettings(context),
           fallback: Material(
             borderRadius: borderRadius,

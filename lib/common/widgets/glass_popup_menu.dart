@@ -77,6 +77,7 @@ class GlassPopupMenuButton<T> extends StatelessWidget {
           autoAdjustToScreen: true,
           menuPadding: const EdgeInsets.all(12),
           menuWidth: _menuWidth(context, items),
+          menuBorderRadius: GlassRadii.platter,
           settings: glassOverlaySettings(context),
           quality: GlassQuality.standard,
           morphSpeed: MorphSpeed.fast,

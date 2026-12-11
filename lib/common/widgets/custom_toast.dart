@@ -74,14 +74,14 @@ class LoadingWidget extends StatelessWidget {
     );
     const padding = EdgeInsets.symmetric(horizontal: 30, vertical: 20);
     return GlassSurface(
-      borderRadius: 15,
+      borderRadius: GlassRadii.card,
       settings: glassOverlaySettings(context),
       padding: padding,
       fallback: Container(
         padding: padding,
         decoration: BoxDecoration(
           color: theme.dialogTheme.backgroundColor,
-          borderRadius: const .all(.circular(15)),
+          borderRadius: const .all(.circular(GlassRadii.card)),
         ),
         child: content,
       ),
@@ -113,12 +113,12 @@ class NotifyWarning extends StatelessWidget {
     );
     const padding = EdgeInsets.symmetric(horizontal: 20, vertical: 10);
     return GlassSurface(
-      borderRadius: 8,
+      borderRadius: GlassRadii.chip,
       settings: glassOverlaySettings(context),
       padding: padding,
       fallback: Container(
         decoration: BoxDecoration(
-          borderRadius: const .all(.circular(8)),
+          borderRadius: const .all(.circular(GlassRadii.chip)),
           color: theme.dialogTheme.backgroundColor,
         ),
         padding: padding,

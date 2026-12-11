@@ -2,7 +2,7 @@ import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
-const double _glassSheetTopRadius = 28;
+const double _glassSheetTopRadius = GlassRadii.platter;
 
 /// Drop-in replacement for [showModalBottomSheet] that draws the sheet on a
 /// liquid glass platter while [GlassEffect] is on.
