@@ -19,6 +19,7 @@ import 'package:PiliPlus/models_new/pgc/pgc_rank/pgc_rank_item_model.dart';
 import 'package:PiliPlus/models_new/popular/popular_precious/data.dart';
 import 'package:PiliPlus/models_new/popular/popular_series_list/list.dart';
 import 'package:PiliPlus/models_new/popular/popular_series_one/data.dart';
+import 'package:PiliPlus/models_new/sponsor_block/segment_item.dart';
 import 'package:PiliPlus/models_new/triple/pgc_triple.dart';
 import 'package:PiliPlus/models_new/triple/ugc_triple.dart';
 import 'package:PiliPlus/models_new/video/video_ai_conclusion/data.dart';
@@ -300,6 +301,16 @@ abstract final class VideoHttp {
             final videoInfo = result['video_info'];
             if (videoInfo != null) {
               data = PlayUrlModel.fromJson(videoInfo);
+              // ogv 接口把片头/片尾信息放在 video_extra.clip_info，且
+              // clip_type 为数字（1=片头, 2=片尾），与 v2 接口的
+              // video_info.clip_info_list 结构不同，这里统一转换。
+              final clipInfo = result['video_extra']?['clip_info'];
+              if (clipInfo is List && clipInfo.isNotEmpty) {
+                final duration = data.timeLength;
+                data.clipInfoList = clipInfo
+                    .map((e) => SegmentItemModel.fromPgcJson(e, duration))
+                    .toList();
+              }
               final progress = result['watch_progress'];
               if (progress != null) {
                 data.lastPlayTime =

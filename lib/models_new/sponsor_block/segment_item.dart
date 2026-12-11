@@ -49,22 +49,33 @@ class SegmentItemModel {
         uuid: json["UUID"] ?? '',
       );
 
+  /// PGC 片头/片尾信息。
+  ///
+  /// v2 playurl 接口返回字符串 `clipType`（`CLIP_TYPE_OP` / `CLIP_TYPE_ED`），
+  /// ogv playview 接口返回数字 `clip_type`（1 = 片头, 2 = 片尾）。
   factory SegmentItemModel.fromPgcJson(
     Map<String, dynamic> json,
     num? videoDuration,
-  ) => SegmentItemModel(
-    category: switch (json['clipType']) {
-      'CLIP_TYPE_OP' => SegmentType.intro.name,
-      'CLIP_TYPE_ED' => SegmentType.outro.name,
-      _ => SegmentType.sponsor.name,
-    },
-    segment: [
-      ((json['start'] as num) * 1000).round(),
-      ((json['end'] as num) * 1000).round(),
-    ],
-    uuid: '',
-    videoDuration: videoDuration,
-  );
+  ) {
+    final clipType = json['clipType'] ?? json['clip_type'];
+    final String category;
+    if (clipType == 'CLIP_TYPE_OP' || clipType == 1) {
+      category = SegmentType.intro.name;
+    } else if (clipType == 'CLIP_TYPE_ED' || clipType == 2) {
+      category = SegmentType.outro.name;
+    } else {
+      category = SegmentType.sponsor.name;
+    }
+    return SegmentItemModel(
+      category: category,
+      segment: [
+        ((json['start'] as num) * 1000).round(),
+        ((json['end'] as num) * 1000).round(),
+      ],
+      uuid: '',
+      videoDuration: videoDuration,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     'cid': ?cid,
