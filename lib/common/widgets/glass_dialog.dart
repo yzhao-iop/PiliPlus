@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:flutter/gestures.dart' show GestureBinding, PointerDownEvent;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -453,34 +454,159 @@ Widget _glassDialogPlatter({
       ),
     ),
   );
-  // The route already fades and scales the dialog; on top of that the glass
-  // shader itself materializes, so the platter condenses into place instead
-  // of appearing at full strength on the first frame. The route owns the
-  // scale, hence `scaleFrom: 1.0`.
-  final routeAnimation = ModalRoute.of(context)?.animation;
   return Semantics(
     scopesRoute: true,
     explicitChildNodes: true,
     namesRoute: true,
     label: label,
-    child: Dialog(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      shadowColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      insetPadding: insetPadding,
-      clipBehavior: clipBehavior,
-      shape: shape ?? const LiquidRoundedSuperellipse(borderRadius: _glassDialogRadius),
-      alignment: alignment,
-      constraints: constraints,
-      child: routeAnimation == null
-          ? platter
-          : GlassMaterializeTransition(
-              animation: routeAnimation,
-              scaleFrom: 1.0,
-              contentSigma: 6.0,
-              child: platter,
-            ),
+    // The route only cross-fades, so the platter is given its own entrance:
+    // it grows out of the point that was last touched and condenses into
+    // place, which is the same idea as the menu morph, only radial. A dialog
+    // opened without a touch (a shortcut, a controller) simply fades up where
+    // it lands.
+    child: _GlassDialogEntrance(
+      builder: (context, animation) => Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        insetPadding: insetPadding,
+        clipBehavior: clipBehavior,
+        shape: shape ?? const LiquidRoundedSuperellipse(borderRadius: _glassDialogRadius),
+        alignment: alignment,
+        constraints: constraints,
+        // The glass shader materializes on top of the scale, so the platter
+        // condenses into place instead of appearing at full strength on the
+        // first frame. The entrance owns the scale, hence `scaleFrom: 1.0`.
+        child: GlassMaterializeTransition(
+          animation: animation,
+          scaleFrom: 1.0,
+          contentSigma: 6.0,
+          child: platter,
+        ),
+      ),
     ),
   );
+}
+
+/// Grows a dialog out of the point that was last touched.
+///
+/// Material's dialog route is a 150 ms cross-fade, which reads as the platter
+/// simply popping into the middle of the screen. This owns a slightly longer
+/// entrance instead and travels from the touch point to the dialog's resting
+/// place while scaling up, so the window appears to come from the row that
+/// opened it.
+class _GlassDialogEntrance extends StatefulWidget {
+  const _GlassDialogEntrance({required this.builder});
+
+  final Widget Function(BuildContext context, Animation<double> animation)
+      builder;
+
+  @override
+  State<_GlassDialogEntrance> createState() => _GlassDialogEntranceState();
+}
+
+class _GlassDialogEntranceState extends State<_GlassDialogEntrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+  );
+
+  Animation<double>? _routeAnimation;
+
+  /// Fixed at mount: the finger that opened this dialog is the one the
+  /// platter grows out of, even if the content rebuilds mid-flight.
+  late final Offset? _origin = _DialogTouchOrigin.fresh();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context)?.animation;
+    if (route == _routeAnimation) return;
+    _routeAnimation?.removeStatusListener(_onRouteStatus);
+    _routeAnimation = route;
+    route?.addStatusListener(_onRouteStatus);
+  }
+
+  /// The route is the only thing that knows the dialog is closing, and it
+  /// reverses over 150 ms, so the exit is folded into that window rather than
+  /// running the entrance's length and being cut off by the dispose.
+  void _onRouteStatus(AnimationStatus status) {
+    if (status == AnimationStatus.reverse && _controller.value > 0) {
+      _controller.duration = const Duration(milliseconds: 150);
+      _controller.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _routeAnimation?.removeStatusListener(_onRouteStatus);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final origin = _origin;
+    final centre = MediaQuery.sizeOf(context).center(Offset.zero);
+    final travel = origin == null ? Offset.zero : origin - centre;
+    return AnimatedBuilder(
+      animation: _controller,
+      // Built once, not per frame: the dialog subtree must not rebuild 60
+      // times for one entrance.
+      child: widget.builder(context, _controller),
+      builder: (context, child) {
+        final t = Curves.easeOutCubic.transform(_controller.value);
+        // Scaling the full-screen `Dialog` box scales the centred platter
+        // about the screen centre, which is where it comes to rest.
+        return Transform.translate(
+          offset: travel * (1 - t),
+          child: Transform.scale(scale: 0.65 + 0.35 * t, child: child!),
+        );
+      },
+    );
+  }
+}
+
+/// Remembers where the finger last landed.
+///
+/// A dialog is opened from a tap, but by the time its route builds the tap is
+/// already gone and nothing in the widget tree still holds it. A global
+/// pointer route is the one place it survives; it is installed on the first
+/// glass dialog and costs a single branch per pointer event.
+class _DialogTouchOrigin {
+  static Offset? _position;
+  static DateTime? _at;
+  static bool _installed = false;
+
+  static void _install() {
+    if (_installed) return;
+    _installed = true;
+    GestureBinding.instance.pointerRouter.addGlobalRoute((event) {
+      if (event is PointerDownEvent) {
+        _position = event.position;
+        _at = DateTime.now();
+      }
+    });
+  }
+
+  /// The touch that opened this dialog, or null when it was opened some other
+  /// way (a shortcut, a controller) or the last touch is already stale.
+  static Offset? fresh() {
+    _install();
+    final at = _at;
+    final position = _position;
+    if (at == null || position == null) return null;
+    if (DateTime.now().difference(at) > const Duration(milliseconds: 900)) {
+      return null;
+    }
+    return position;
+  }
 }
