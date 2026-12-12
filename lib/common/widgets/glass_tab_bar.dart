@@ -142,7 +142,8 @@ class _GlassTabBarState extends State<GlassTabBar> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.labels.isEmpty) return SizedBox(height: widget.height);
+    // Nothing enabled: take no room at all rather than leaving a gap.
+    if (widget.labels.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
@@ -162,12 +163,14 @@ class _GlassTabBarState extends State<GlassTabBar> {
       builder: (context, constraints) {
         final available = constraints.maxWidth;
         final total = widths.fold<double>(0, (sum, width) => sum + width);
-        final start = total < available ? (available - total) / 2 : 0.0;
+        // The capsule hugs the tabs that are enabled; it only widens to the
+        // available space once the labels no longer fit and have to scroll.
+        final trackWidth = math.min(total, available);
         final lefts = <double>[];
-        var cursor = start;
-        for (final width in widths) {
+        var cursor = 0.0;
+        for (final tabWidth in widths) {
           lefts.add(cursor);
-          cursor += width;
+          cursor += tabWidth;
         }
 
         final animation = widget.controller.animation;
@@ -175,88 +178,92 @@ class _GlassTabBarState extends State<GlassTabBar> {
         // the thumb: the animation while a switch runs, the controller when
         // the bar has no animation controller to read.
         final Listenable listenable = animation ?? widget.controller;
-        return SingleChildScrollView(
-          controller: _scrollController,
-          scrollDirection: Axis.horizontal,
-          physics: const ClampingScrollPhysics(),
-          child: SizedBox(
-            width: math.max(total, available),
-            height: _thumbHeight,
-            child: Material(
-              type: MaterialType.transparency,
-              child: AnimatedBuilder(
-                animation: listenable,
-                builder: (context, _) {
-                  final value =
-                      (animation?.value ??
-                              widget.controller.index.toDouble())
-                          .clamp(0.0, (widths.length - 1).toDouble());
-                  final last = math.max(widths.length - 2, 0);
-                  final from = math.min(value.floor(), last);
-                  final t = value - from;
-                  final stretch = widths.length > 1
-                      ? _stretch * math.sin(math.pi * t)
-                      : 0.0;
-                  final to = math.min(from + 1, widths.length - 1);
-                  final thumbLeft =
-                      lefts[from] +
-                      (lefts[to] - lefts[from]) * t -
-                      stretch / 2;
-                  final thumbWidth =
-                      widths[from] +
-                      (widths[to] - widths[from]) * t +
-                      stretch;
+        return SizedBox(
+          width: trackWidth,
+          height: _thumbHeight,
+          child: SingleChildScrollView(
+            controller: _scrollController,
+            scrollDirection: Axis.horizontal,
+            physics: const ClampingScrollPhysics(),
+            child: SizedBox(
+              width: total,
+              height: _thumbHeight,
+              child: Material(
+                type: MaterialType.transparency,
+                child: AnimatedBuilder(
+                  animation: listenable,
+                  builder: (context, _) {
+                    final value =
+                        (animation?.value ??
+                                widget.controller.index.toDouble())
+                            .clamp(0.0, (widths.length - 1).toDouble());
+                    final last = math.max(widths.length - 2, 0);
+                    final from = math.min(value.floor(), last);
+                    final t = value - from;
+                    final stretch = widths.length > 1
+                        ? _stretch * math.sin(math.pi * t)
+                        : 0.0;
+                    final to = math.min(from + 1, widths.length - 1);
+                    final thumbLeft =
+                        lefts[from] +
+                        (lefts[to] - lefts[from]) * t -
+                        stretch / 2;
+                    final thumbWidth =
+                        widths[from] +
+                        (widths[to] - widths[from]) * t +
+                        stretch;
 
-                  return Stack(
-                    children: [
-                      Positioned(
-                        left: thumbLeft,
-                        top: 0,
-                        width: thumbWidth,
-                        height: _thumbHeight,
-                        child: DecoratedBox(
-                          decoration: _thumbDecoration(isDark),
+                    return Stack(
+                      children: [
+                        Positioned(
+                          left: thumbLeft,
+                          top: 0,
+                          width: thumbWidth,
+                          height: _thumbHeight,
+                          child: DecoratedBox(
+                            decoration: _thumbDecoration(isDark),
+                          ),
                         ),
-                      ),
-                      Positioned(
-                        left: start,
-                        top: 0,
-                        height: _thumbHeight,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (var i = 0; i < widget.labels.length; i++)
-                              SizedBox(
-                                width: widths[i],
-                                height: _thumbHeight,
-                                child: InkWell(
-                                  key: _keys[i],
-                                  borderRadius: BorderRadius.circular(
-                                    _thumbHeight / 2,
-                                  ),
-                                  onTap: () => _onTap(i),
-                                  child: Center(
-                                    child: Text(
-                                      widget.labels[i],
-                                      maxLines: 1,
-                                      softWrap: false,
-                                      style: labelStyle.copyWith(
-                                        color: Color.lerp(
-                                          scheme.onSurface,
-                                          scheme.onSurfaceVariant,
-                                          (value - i).abs().clamp(0.0, 1.0),
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          height: _thumbHeight,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (var i = 0; i < widget.labels.length; i++)
+                                SizedBox(
+                                  width: widths[i],
+                                  height: _thumbHeight,
+                                  child: InkWell(
+                                    key: _keys[i],
+                                    borderRadius: BorderRadius.circular(
+                                      _thumbHeight / 2,
+                                    ),
+                                    onTap: () => _onTap(i),
+                                    child: Center(
+                                      child: Text(
+                                        widget.labels[i],
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        style: labelStyle.copyWith(
+                                          color: Color.lerp(
+                                            scheme.onSurface,
+                                            scheme.onSurfaceVariant,
+                                            (value - i).abs().clamp(0.0, 1.0),
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  );
-                },
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ),

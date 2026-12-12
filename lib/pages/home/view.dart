@@ -48,7 +48,6 @@ class _HomePageState extends CommonPageState<HomePage>
         padding: const EdgeInsets.only(top: 4),
         child: SizedBox(
           height: 42,
-          width: double.infinity,
           child: GlassTabBar(
             controller: _homeController.tabController,
             labels: _homeController.tabs.map((e) => e.label).toList(),
