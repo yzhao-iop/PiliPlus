@@ -1,5 +1,6 @@
 import 'dart:async' show Timer;
 
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/models_new/live/live_superchat/item.dart';
@@ -10,7 +11,6 @@ import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/extension/selectable_region_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
-import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/screenshot.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -104,45 +104,27 @@ class _SuperChatCardState extends State<SuperChatCard> {
     if (flag) {
       _cancelTimer();
     }
-    showMenu(
+    showAppContextMenu(
       context: context,
-      position: PageUtils.menuPosition(offset),
+      targetRect: contextMenuAnchor(offset),
       items: [
-        PopupMenuItem(
-          height: 38,
-          onTap: () => Get.toNamed('/member?mid=${item.uid}'),
-          child: Text(
-            '访问: ${item.userInfo.uname}',
-            style: const TextStyle(fontSize: 13),
-          ),
+        AppContextMenuItem(
+          '访问: ${item.userInfo.uname}',
+          onPressed: () => Get.toNamed('/member?mid=${item.uid}'),
         ),
-        PopupMenuItem(
-          height: 38,
-          onTap: () => Utils.copyText(Utils.jsonEncoder.convert(item.toJson())),
-          child: const Text(
-            '复制 SC 信息',
-            style: TextStyle(fontSize: 13),
-          ),
+        AppContextMenuItem(
+          '复制 SC 信息',
+          onPressed: () =>
+              Utils.copyText(Utils.jsonEncoder.convert(item.toJson())),
         ),
-        PopupMenuItem(
-          height: 38,
-          onTap: () {
+        AppContextMenuItem(
+          '保存为图片',
+          onPressed: () {
             if (!mounted) return;
             _screenShot(context, item);
           },
-          child: const Text(
-            '保存为图片',
-            style: TextStyle(fontSize: 13),
-          ),
         ),
-        PopupMenuItem(
-          height: 38,
-          onTap: widget.onReport,
-          child: const Text(
-            '举报',
-            style: TextStyle(fontSize: 13),
-          ),
-        ),
+        AppContextMenuItem('举报', onPressed: widget.onReport),
       ],
     ).whenComplete(() {
       if (flag && mounted) {

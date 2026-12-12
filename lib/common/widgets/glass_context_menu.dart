@@ -1,0 +1,108 @@
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// One row of an app context menu.
+///
+/// A call site describes its menu once and [showAppContextMenu] renders it
+/// either as the package's glass platter or as a Material popup, so the two
+/// paths cannot drift apart.
+class AppContextMenuItem {
+  const AppContextMenuItem(
+    this.label, {
+    this.icon,
+    this.onPressed,
+    this.isDestructive = false,
+    this.enabled = true,
+  });
+
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onPressed;
+
+  /// Draws the row in red, for actions that remove or report something.
+  final bool isDestructive;
+  final bool enabled;
+}
+
+/// A zero-size anchor at a touch point, for menus that open where the finger
+/// landed rather than out of a widget.
+Rect contextMenuAnchor(Offset position) =>
+    Rect.fromCenter(center: position, width: 1, height: 1);
+
+/// Shows [items] anchored at [targetRect].
+///
+/// With the effect on this is the package's context menu: a glass platter that
+/// morphs out of [targetRect] and dismisses itself when a row is tapped. With
+/// it off the same items go to Material's [showMenu].
+///
+/// Every row is a [GlassContextMenuAction] of the default 42 height: the
+/// platter's own height is computed as `rows × 42`, so a row of another height
+/// or a bare divider would leave the morph and the hit area out of step.
+Future<void> showAppContextMenu({
+  required BuildContext context,
+  required Rect targetRect,
+  required List<AppContextMenuItem> items,
+}) async {
+  if (items.isEmpty) return;
+  if (!GlassEffect.isActive) {
+    await showMenu<void>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        targetRect.left,
+        targetRect.top,
+        targetRect.left,
+        0,
+      ),
+      items: [
+        for (final item in items)
+          PopupMenuItem<void>(
+            height: 42,
+            enabled: item.enabled,
+            onTap: item.onPressed,
+            child: Text(item.label, style: const TextStyle(fontSize: 14)),
+          ),
+      ],
+    );
+    return;
+  }
+  await showGlassContextMenu<void>(
+    context: context,
+    targetRect: targetRect,
+    menuWidth: _menuWidth(context, items),
+    settings: glassOverlaySettings(context),
+    quality: GlassQuality.standard,
+    actions: [
+      for (final item in items)
+        GlassContextMenuAction(
+          enabled: item.enabled,
+          isDestructive: item.isDestructive,
+          icon: item.icon == null ? null : Icon(item.icon, size: 20),
+          onPressed: item.onPressed,
+          child: Text(item.label),
+        ),
+    ],
+  );
+}
+
+/// The platter's width, so a short menu stays compact and a long label is not
+/// ellipsised. 56 is the platter's own horizontal insets (12 + 16 a side) and
+/// 36 the icon column plus its gap.
+double _menuWidth(BuildContext context, List<AppContextMenuItem> items) {
+  final painter = TextPainter(
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  );
+  var widest = 0.0;
+  for (final item in items) {
+    painter.text = TextSpan(
+      text: item.label,
+      style: const TextStyle(fontSize: 17),
+    );
+    painter.layout();
+    if (painter.width > widest) widest = painter.width;
+  }
+  painter.dispose();
+  final icon = items.any((item) => item.icon != null) ? 36.0 : 0.0;
+  return (widest + icon + 56).clamp(184.0, 320.0);
+}

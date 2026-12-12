@@ -20,6 +20,7 @@ import 'dart:io' show Platform;
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_builder.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/gallery_viewer.dart';
@@ -144,46 +145,38 @@ class ImageGridView extends StatelessWidget {
   void _showMenu(BuildContext context, int index, Offset offset) {
     HapticFeedback.mediumImpact();
     final item = picArr[index];
-    showMenu(
+    showAppContextMenu(
       context: context,
-      position: PageUtils.menuPosition(offset),
+      targetRect: contextMenuAnchor(offset),
       items: [
         if (PlatformUtils.isMobile)
-          PopupMenuItem(
-            height: 42,
-            onTap: () => ImageUtils.onShareImg(item.url),
-            child: const Text('分享', style: TextStyle(fontSize: 14)),
+          AppContextMenuItem(
+            '分享',
+            onPressed: () => ImageUtils.onShareImg(item.url),
           ),
-        PopupMenuItem(
-          height: 42,
-          onTap: () => ImageUtils.downloadImg([item.url]),
-          child: const Text('保存图片', style: TextStyle(fontSize: 14)),
+        AppContextMenuItem(
+          '保存图片',
+          onPressed: () => ImageUtils.downloadImg([item.url]),
         ),
         if (PlatformUtils.isDesktop)
-          PopupMenuItem(
-            height: 42,
-            onTap: () => PageUtils.launchURL(item.url),
-            child: const Text('网页打开', style: TextStyle(fontSize: 14)),
+          AppContextMenuItem(
+            '网页打开',
+            onPressed: () => PageUtils.launchURL(item.url),
           ),
         if (picArr.length > 1)
-          PopupMenuItem(
-            height: 42,
-            onTap: () =>
+          AppContextMenuItem(
+            '保存全部',
+            onPressed: () =>
                 ImageUtils.downloadImg(picArr.map((item) => item.url).toList()),
-            child: const Text('保存全部', style: TextStyle(fontSize: 14)),
           ),
         if (item.isLivePhoto)
-          PopupMenuItem(
-            height: 42,
-            onTap: () => ImageUtils.downloadLivePhoto(
+          AppContextMenuItem(
+            '保存${Platform.isIOS ? '实况' : '视频'}',
+            onPressed: () => ImageUtils.downloadLivePhoto(
               url: item.url,
               liveUrl: item.liveUrl!,
               width: item.width.toInt(),
               height: item.height.toInt(),
-            ),
-            child: Text(
-              '保存${Platform.isIOS ? '实况' : '视频'}',
-              style: const TextStyle(fontSize: 14),
             ),
           ),
       ],

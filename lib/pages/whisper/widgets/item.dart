@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
@@ -16,7 +17,6 @@ import 'package:PiliPlus/pages/whisper_secondary/view.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
-import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -128,52 +128,33 @@ class WhisperSessionItem extends StatelessWidget {
         ),
       ),
       onSecondaryTapUp: PlatformUtils.isDesktop
-          ? (details) => showMenu(
+          ? (details) => showAppContextMenu(
               context: context,
-              position: PageUtils.menuPosition(details.globalPosition),
-              items: <PopupMenuEntry<Never>>[
-                PopupMenuItem(
-                  height: 42,
-                  onTap: () => onSetTop(item.isPinned, item.id),
-                  child: Text(item.isPinned ? '移除置顶' : '置顶'),
+              targetRect: contextMenuAnchor(details.globalPosition),
+              items: [
+                AppContextMenuItem(
+                  item.isPinned ? '移除置顶' : '置顶',
+                  onPressed: () => onSetTop(item.isPinned, item.id),
                 ),
                 if (item.id.privateId.hasTalkerUid()) ...[
                   if (kDebugMode || item.hasUnread())
-                    PopupMenuItem(
-                      height: 42,
-                      onTap: () => _updateAck(context),
-                      child: const Text('标为已读'),
+                    AppContextMenuItem(
+                      '标为已读',
+                      onPressed: () => _updateAck(context),
                     ),
-                  // if (kDebugMode)
-                  //   PopupMenuItem(
-                  //     height: 42,
-                  //     onTap: () {
-                  //       item.unread = Unread(
-                  //         style: .UNREAD_STYLE_NUMBER,
-                  //         number: .ONE,
-                  //       );
-                  //       (context as Element).markNeedsBuild();
-                  //     },
-                  //     child: const Text('标为未读'),
-                  //   ),
-                  PopupMenuItem(
-                    height: 42,
-                    onTap: () =>
+                  AppContextMenuItem(
+                    '${item.isMuted ? '关闭' : '开启'}免打扰',
+                    onPressed: () =>
                         onSetMute(item.isMuted, item.id.privateId.talkerUid),
-                    child: Text('${item.isMuted ? '关闭' : '开启'}免打扰'),
                   ),
-                  const PopupMenuDivider(height: 10),
-                  PopupMenuItem(
-                    height: 42,
-                    onTap: () => showConfirmDialog(
+                  AppContextMenuItem(
+                    '删除',
+                    isDestructive: true,
+                    onPressed: () => showConfirmDialog(
                       context: context,
                       title: const Text('确定删除该对话？'),
                       onConfirm: () =>
                           onRemove(item.id.privateId.talkerUid.toInt()),
-                    ),
-                    child: Text(
-                      '删除',
-                      style: TextStyle(color: theme.colorScheme.error),
                     ),
                   ),
                 ],

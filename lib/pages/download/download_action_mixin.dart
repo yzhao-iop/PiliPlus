@@ -1,9 +1,9 @@
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/models_new/download/bili_download_entry_info.dart';
 import 'package:PiliPlus/models_new/download/download_info.dart';
 import 'package:PiliPlus/pages/common/multi_select/base.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
-import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -142,32 +142,17 @@ mixin BaseDownloadActionMixin<
 
   void _showUpdateMenu(BuildContext context) {
     final renderBox = context.findRenderObject() as RenderBox;
-    showMenu(
+    showAppContextMenu(
       context: context,
-      position: PageUtils.menuPosition(
-        renderBox.localToGlobal(renderBox.size.bottomLeft(.zero)),
-      ),
+      // The whole button, so the platter grows out of it rather than out of
+      // its bottom-left corner.
+      targetRect: renderBox.localToGlobal(Offset.zero) & renderBox.size,
       items: [
-        PopupMenuItem(
-          onTap: _onUpdateDm,
-          child: const Text('更新弹幕'),
-        ),
-        PopupMenuItem(
-          onTap: _onUpdateSeg,
-          child: const Text('更新片段'),
-        ),
-        PopupMenuItem(
-          onTap: _onUpdateSeasonInfo,
-          child: const Text('更新合集信息'),
-        ),
-        PopupMenuItem(
-          onTap: _onUpdateVolume,
-          child: const Text('更新音量均衡'),
-        ),
-        PopupMenuItem(
-          onTap: _onUpdatePlayInfo,
-          child: const Text('更新字幕、分段信息'),
-        ),
+        AppContextMenuItem('更新弹幕', onPressed: _onUpdateDm),
+        AppContextMenuItem('更新片段', onPressed: _onUpdateSeg),
+        AppContextMenuItem('更新合集信息', onPressed: _onUpdateSeasonInfo),
+        AppContextMenuItem('更新音量均衡', onPressed: _onUpdateVolume),
+        AppContextMenuItem('更新字幕、分段信息', onPressed: _onUpdatePlayInfo),
       ],
     );
   }

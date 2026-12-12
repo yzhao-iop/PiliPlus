@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/flutter/chat_list_view.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/text_field.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
@@ -23,7 +24,6 @@ import 'package:PiliPlus/pages/whisper_link_setting/view.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
-import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -194,27 +194,22 @@ class _WhisperDetailPageState
   }
 
   void _showMenu(Offset offset, int index, Msg item, bool isOwner) {
-    showMenu(
+    showAppContextMenu(
       context: context,
-      position: PageUtils.menuPosition(offset),
+      targetRect: contextMenuAnchor(offset),
       items: [
         if (isOwner)
-          PopupMenuItem(
-            height: 42,
-            onTap: () => _whisperDetailController.sendMsg(
+          AppContextMenuItem(
+            '撤回',
+            onPressed: () => _whisperDetailController.sendMsg(
               message: '${item.msgKey}',
               onClearText: editController.clear,
               msgType: .EN_MSG_TYPE_DRAW_BACK,
               index: index,
             ),
-            child: const Text('撤回', style: TextStyle(fontSize: 14)),
           )
         else
-          PopupMenuItem(
-            height: 42,
-            onTap: () => onReport(item),
-            child: const Text('举报', style: TextStyle(fontSize: 14)),
-          ),
+          AppContextMenuItem('举报', onPressed: () => onReport(item)),
       ],
     );
   }

@@ -23,6 +23,7 @@ import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/gesture/image_double_tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/gesture/image_horizontal_drag_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/gesture/image_tap_gesture_recognizer.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/image.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/loading_indicator.dart';
@@ -613,43 +614,38 @@ class _GalleryViewerState extends State<GalleryViewer>
   void _showDesktopMenu(TapUpDetails details) {
     final item = widget.sources[_currIndex.value];
     if (item.sourceType == .fileImage) return;
-    showMenu(
+    showAppContextMenu(
       context: context,
-      position: PageUtils.menuPosition(details.globalPosition),
+      targetRect: contextMenuAnchor(details.globalPosition),
       items: [
-        PopupMenuItem(
-          height: 42,
-          onTap: () => ImageUtils.downloadImg([item.url]),
-          child: const Text('保存图片', style: TextStyle(fontSize: 14)),
+        AppContextMenuItem(
+          '保存图片',
+          onPressed: () => ImageUtils.downloadImg([item.url]),
         ),
-        PopupMenuItem(
-          height: 42,
-          onTap: () => Utils.copyText(item.url),
-          child: const Text('复制链接', style: TextStyle(fontSize: 14)),
+        AppContextMenuItem(
+          '复制链接',
+          onPressed: () => Utils.copyText(item.url),
         ),
-        PopupMenuItem(
-          height: 42,
-          onTap: () => PageUtils.launchURL(item.url),
-          child: const Text('网页打开', style: TextStyle(fontSize: 14)),
+        AppContextMenuItem(
+          '网页打开',
+          onPressed: () => PageUtils.launchURL(item.url),
         ),
         if (widget.sources.length > 1)
-          PopupMenuItem(
-            height: 42,
-            onTap: () => ImageUtils.downloadImg(
+          AppContextMenuItem(
+            '保存全部图片',
+            onPressed: () => ImageUtils.downloadImg(
               widget.sources.map((item) => item.url).toList(),
             ),
-            child: const Text('保存全部图片', style: TextStyle(fontSize: 14)),
           ),
         if (item.sourceType == SourceType.livePhoto)
-          PopupMenuItem(
-            height: 42,
-            onTap: () => ImageUtils.downloadLivePhoto(
+          AppContextMenuItem(
+            '保存视频',
+            onPressed: () => ImageUtils.downloadLivePhoto(
               url: item.url,
               liveUrl: item.liveUrl!,
               width: item.width!,
               height: item.height!,
             ),
-            child: const Text('保存视频', style: TextStyle(fontSize: 14)),
           ),
       ],
     );

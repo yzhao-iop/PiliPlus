@@ -1,7 +1,7 @@
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/flutter/live_list_view.dart';
-import 'package:PiliPlus/common/widgets/flutter/popup_menu.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show platformClampingPhysics;
@@ -330,34 +330,30 @@ class LiveRoomChatPanel extends StatelessWidget {
     if (autoScroll) {
       liveRoomController.autoScroll = false;
     }
-    showMenu(
+    showAppContextMenu(
       context: context,
-      position: RelativeRect.fromLTRB(dx, dy, dx, 0),
-      items: <PopupMenuEntry<Never>>[
-        CustomPopupMenuItem(
-          height: 38,
-          child: Text(item.name, style: const TextStyle(fontSize: 13)),
+      targetRect: contextMenuAnchor(Offset(dx, dy)),
+      items: [
+        // The platter is a stack of same-height rows, so the sender is a
+        // disabled first row rather than a header plus a divider.
+        AppContextMenuItem(item.name, enabled: false),
+        AppContextMenuItem(
+          '复制弹幕信息',
+          onPressed: () =>
+              Utils.copyText(Utils.jsonEncoder.convert(item.toJson())),
         ),
-        const CustomPopupMenuDivider(height: 1),
-        PopupMenuItem(
-          height: 38,
-          onTap: () => Utils.copyText(Utils.jsonEncoder.convert(item.toJson())),
-          child: const Text('复制弹幕信息', style: TextStyle(fontSize: 13)),
-        ),
-        PopupMenuItem(
-          height: 38,
-          onTap: () => Get.toNamed('/member?mid=${item.extra.mid}'),
-          child: const Text('去TA的个人空间', style: TextStyle(fontSize: 13)),
+        AppContextMenuItem(
+          '去TA的个人空间',
+          onPressed: () => Get.toNamed('/member?mid=${item.extra.mid}'),
         ),
         if (liveRoomController.isMainLogin) ...[
-          PopupMenuItem(
-            height: 38,
-            onTap: () => liveRoomController.onAtUser(item),
-            child: const Text('@TA', style: TextStyle(fontSize: 13)),
+          AppContextMenuItem(
+            '@TA',
+            onPressed: () => liveRoomController.onAtUser(item),
           ),
-          PopupMenuItem(
-            height: 38,
-            onTap: () async {
+          AppContextMenuItem(
+            '屏蔽发送者',
+            onPressed: () async {
               final res = await LiveHttp.liveShieldUser(
                 uid: item.extra.mid,
                 roomid: liveRoomController.roomId,
@@ -369,17 +365,15 @@ class LiveRoomChatPanel extends StatelessWidget {
                 res.toast();
               }
             },
-            child: const Text('屏蔽发送者', style: TextStyle(fontSize: 13)),
           ),
-          PopupMenuItem(
-            height: 38,
-            onTap: () => HeaderControl.reportLiveDanmaku(
+          AppContextMenuItem(
+            '举报选中弹幕',
+            onPressed: () => HeaderControl.reportLiveDanmaku(
               context,
               roomId: liveRoomController.roomId,
               msg: item.text,
               extra: item.extra,
             ),
-            child: const Text('举报选中弹幕', style: TextStyle(fontSize: 13)),
           ),
         ],
       ],
