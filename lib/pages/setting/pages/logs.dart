@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
+import 'package:PiliPlus/pages/setting/widgets/settings_group.dart';
 import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -17,9 +18,8 @@ import 'package:PiliPlus/utils/utils.dart';
 import 'package:catcher_2/catcher_2.dart';
 import 'package:catcher_2/utils/log_printer.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart';
-
-const _snackBarDisplayDuration = Duration(seconds: 1);
 
 class LogsPage extends StatefulWidget {
   const LogsPage({super.key});
@@ -80,25 +80,13 @@ class _LogsPageState extends State<LogsPage> {
       '```\n${logsContent.join('\n\n')}```',
       needToast: false,
     );
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('复制成功'),
-          duration: _snackBarDisplayDuration,
-        ),
-      );
-    }
+    SmartDialog.showToast('复制成功');
   }
 
   Future<void> clearLogs() async {
     if (await LoggerUtils.clearLogs()) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('已清空'),
-            duration: _snackBarDisplayDuration,
-          ),
-        );
+        SmartDialog.showToast('已清空');
         logsContent.clear();
         setState(() {});
       }
@@ -133,12 +121,7 @@ class _LogsPageState extends State<LogsPage> {
                   onTap: () {
                     enableLog = !enableLog;
                     GStorage.setting.put(SettingBoxKey.enableLog, enableLog);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('已${enableLog ? '开启' : '关闭'}，重启生效'),
-                        duration: _snackBarDisplayDuration,
-                      ),
-                    );
+                    SmartDialog.showToast('已${enableLog ? '开启' : '关闭'}，重启生效');
                   },
                   child: Text('${enableLog ? '关闭' : '开启'}日志'),
                 ),
@@ -276,12 +259,7 @@ class _InfoCard extends StatelessWidget {
                 null,
               ).formatInfo();
               Utils.copyText('```\n$report```', needToast: false);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('已将相关信息复制至剪贴板'),
-                  duration: _snackBarDisplayDuration,
-                ),
-              );
+              SmartDialog.showToast('已将相关信息复制至剪贴板');
             },
             icon: const Icon(Icons.copy_outlined, size: 16),
           ),
@@ -353,12 +331,7 @@ class _ReportCard extends StatelessWidget {
             tooltip: '复制',
             onPressed: () {
               Utils.copyText('```\n$report```', needToast: false);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('已将 $dateTime 复制至剪贴板'),
-                  duration: _snackBarDisplayDuration,
-                ),
-              );
+              SmartDialog.showToast('已将 $dateTime 复制至剪贴板');
             },
             icon: const Icon(Icons.copy_outlined, size: 16),
           ),
@@ -447,14 +420,19 @@ class _ReportCard extends StatelessWidget {
 }
 
 Widget _card(List<Widget> contents) {
-  return Card(
-    child: Padding(
-      padding: const .all(12),
-      child: Column(
-        crossAxisAlignment: .stretch,
-        children: contents,
+  const padding = EdgeInsets.all(12);
+  return SettingsGroup(
+    padding: padding,
+    fallback: Card(
+      child: Padding(
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: .stretch,
+          children: contents,
+        ),
       ),
     ),
+    children: contents,
   );
 }
 

@@ -23,20 +23,20 @@
 | 位置 | 壳 | 问题 |
 | --- | --- | --- |
 | 94 处页面 | `SimpleScaffold` | 无 |
-| `setting/pages/logs.dart` | 裸 `Scaffold` | 设置路径上唯一的例外, 没有环境背景 |
+| `setting/pages/logs.dart` | 裸 `Scaffold`, 外包 `GlassPageBackground` | 背景已对, 卡片与反馈没有跟随 |
 | `dynamics/view.dart`, `fans_medal/view.dart`, `webview/view.dart` | 裸 `Scaffold` | 内容页, 不在设置路径上 |
 
 ### 2.2 设置二级页面
 
-| 页面 | 行结构 | 控件 | 与主页面的差异 |
+| 页面 | 行结构 | 控件 | 处理 |
 | --- | --- | --- | --- |
-| `bar_set.dart` | `ReorderableListView` | `CheckboxListTile` | 无卡片分组, 勾选是 Material |
-| `color_select.dart` | `ListView` + `Card` | `ListTile`, `Checkbox` | 卡片样式与主页面不同 |
-| `display_mode.dart` | `RadioGroup` + `ListView` | `RadioListTile` | 无分组, 单选是 Material |
-| `font_setting.dart` | `ListView` | `ListTile`, 2 个 `Slider` | 无分组, 滑块是 Material |
-| `fullscreen_sc.dart` | `Column` | `Switch` 在 AppBar, 2 个 `Slider` | 开关与滑块都是 Material |
-| `play_speed_set.dart` | `ListView` | `ListTile`, `GlassAlertDialog` | 无分组 |
-| `logs.dart` | 裸 `Scaffold` + `Card` | `SnackBar` | 壳, 卡片, 反馈都不一致 |
+| `bar_set.dart` | `ReorderableListView` | `CheckboxListTile` | 保持列表形态 (拖拽排序), 只换勾选 |
+| `color_select.dart` | `ListView` + 调色板 + 预览 | `ListTile`, `Checkbox` | 前三行分组, 调色板与预览保持 |
+| `display_mode.dart` | `RadioGroup` + `ListView` | `RadioListTile` | 整页分组, 换单选 |
+| `font_setting.dart` | 预览 + 字体列表 + 2 个 `Slider` | `ListTile`, `Slider` | 双栏编辑器, 不分组, 只换滑块 |
+| `fullscreen_sc.dart` | 实时预览 + 覆盖控件 | `Switch`, 2 个 `Slider` | 预览即背景, 不分组, 只换控件 |
+| `play_speed_set.dart` | `ListView` | `ListTile`, `GlassAlertDialog` | 顶部三行分组 |
+| `logs.dart` | 裸 `Scaffold` + `Card` | `SnackBar` | `Card` 换 `SettingsGroup`, 反馈换 toast |
 
 ### 2.3 控件计数
 
@@ -84,11 +84,14 @@
 
 ### 3.2 提交二: 二级页面结构
 
-把 `CommonSetting` 的分组模式提取为 `SettingsGroup` (实心 `GlassContainer.card` + `Column`), 二级页面接入:
+把 `CommonSetting` 的分组模式提取为 `SettingsGroup` (实心 `GlassContainer.card` + `Column`), 并配 `settingsGroupInset` / `settingsGroupPadding` 两个尺寸助手. 二级页面按各自结构接入:
 
-- `bar_set`, `color_select`, `display_mode`, `font_setting`, `play_speed_set`: 行包进 `SettingsGroup`
-- `fullscreen_sc`: 预览区保持独立卡片, 设置行分组
-- `logs.dart`: 裸 `Scaffold` 换 `SimpleScaffold`, `Card` 换 `SettingsGroup`, `SnackBar` 换 toast
+- `display_mode`: 整页单选列表包进 `SettingsGroup`
+- `play_speed_set`: 顶部三行 (默认倍速, 动态长按倍速, 默认长按倍速) 分组
+- `color_select`: 前三行 (主题模式, 调色板风格, 动态取色) 分组, 调色板与预览保持
+- `logs.dart`: `_card` 的 `Card` 换成 `SettingsGroup`, 玻璃关闭时回退原 `Card`; `SnackBar` 换 toast
+
+`bar_set` (拖拽排序), `font_setting` (双栏编辑器), `fullscreen_sc` (实时预览) 保持现有结构: 强行套卡片会和布局冲突, 控件替换放在提交三.
 
 这一步不引入任何新控件, 只统一结构, 风险最低而观感提升最大.
 

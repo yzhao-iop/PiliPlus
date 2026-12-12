@@ -16,6 +16,7 @@ import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
 import 'package:PiliPlus/pages/setting/widgets/popup_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
+import 'package:PiliPlus/pages/setting/widgets/settings_group.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -89,69 +90,93 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
           bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
         ),
         children: [
-          ListTile(
-            onTap: () async {
-              final result = await showDialog<ThemeType>(
-                context: context,
-                builder: (context) => SelectDialog<ThemeType>(
-                  title: '主题模式',
-                  value: ctr.themeType.value,
-                  values: ThemeType.values.map((e) => (e, e.label)).toList(),
-                ),
-              );
-              if (result != null) {
-                try {
-                  Get.find<MineController>().themeType.value = result;
-                } catch (_) {}
-                ctr.themeType.value = result;
-                GStorage.setting.put(SettingBoxKey.themeMode, result.index);
-                Get.changeThemeMode(ThemeUtils.themeMode = result.toThemeMode);
-              }
-            },
-            leading: const Icon(Icons.flashlight_on_outlined),
-            title: Text('主题模式', style: titleStyle),
-            subtitle: Obx(
-              () => Text(
-                '当前模式：${ctr.themeType.value.label}',
-                style: subTitleStyle,
-              ),
-            ),
-          ),
-          Obx(
-            () => PopupListTile<FlexSchemeVariant>(
-              enabled: !ctr.dynamicColor.value,
-              leading: const Icon(Icons.palette_outlined),
-              title: const Text('调色板风格'),
-              value: () =>
-                  (_dynamicSchemeVariant, _dynamicSchemeVariant.variantName),
-              itemBuilder: (_) => FlexSchemeVariant.values
-                  .map(
-                    (e) => PopupMenuItem(value: e, child: Text(e.variantName)),
-                  )
-                  .toList(),
-              onSelected: (value, setState) {
-                _dynamicSchemeVariant = value;
-                GStorage.setting
-                    .put(SettingBoxKey.schemeVariant, value.index)
-                    .whenComplete(Get.updateMyAppTheme);
-              },
-            ),
-          ),
-          if (!Platform.isIOS)
-            Obx(
-              () => ListTile(
-                title: const Text('动态取色'),
-                leading: ExcludeFocus(
-                  child: Checkbox(
-                    value: ctr.dynamicColor.value,
-                    onChanged: _onChanged,
-                    materialTapTargetSize: .shrinkWrap,
-                    visualDensity: const .new(horizontal: -4, vertical: -4),
+          Padding(
+            padding: settingsGroupInset(
+              context,
+            ).add(const EdgeInsets.only(top: 8)),
+            child: SettingsGroup(
+              children: [
+                ListTile(
+                  onTap: () async {
+                    final result = await showDialog<ThemeType>(
+                      context: context,
+                      builder: (context) => SelectDialog<ThemeType>(
+                        title: '主题模式',
+                        value: ctr.themeType.value,
+                        values: ThemeType.values
+                            .map((e) => (e, e.label))
+                            .toList(),
+                      ),
+                    );
+                    if (result != null) {
+                      try {
+                        Get.find<MineController>().themeType.value = result;
+                      } catch (_) {}
+                      ctr.themeType.value = result;
+                      GStorage.setting.put(
+                        SettingBoxKey.themeMode,
+                        result.index,
+                      );
+                      Get.changeThemeMode(
+                        ThemeUtils.themeMode = result.toThemeMode,
+                      );
+                    }
+                  },
+                  leading: const Icon(Icons.flashlight_on_outlined),
+                  title: Text('主题模式', style: titleStyle),
+                  subtitle: Obx(
+                    () => Text(
+                      '当前模式：${ctr.themeType.value.label}',
+                      style: subTitleStyle,
+                    ),
                   ),
                 ),
-                onTap: _onChanged,
-              ),
+                Obx(
+                  () => PopupListTile<FlexSchemeVariant>(
+                    enabled: !ctr.dynamicColor.value,
+                    leading: const Icon(Icons.palette_outlined),
+                    title: const Text('调色板风格'),
+                    value: () => (
+                      _dynamicSchemeVariant,
+                      _dynamicSchemeVariant.variantName,
+                    ),
+                    itemBuilder: (_) => FlexSchemeVariant.values
+                        .map(
+                          (e) => PopupMenuItem(
+                            value: e,
+                            child: Text(e.variantName),
+                          ),
+                        )
+                        .toList(),
+                    onSelected: (value, setState) {
+                      _dynamicSchemeVariant = value;
+                      GStorage.setting
+                          .put(SettingBoxKey.schemeVariant, value.index)
+                          .whenComplete(Get.updateMyAppTheme);
+                    },
+                  ),
+                ),
+                if (!Platform.isIOS)
+                  Obx(
+                    () => ListTile(
+                      title: const Text('动态取色'),
+                      leading: ExcludeFocus(
+                        child: Checkbox(
+                          value: ctr.dynamicColor.value,
+                          onChanged: _onChanged,
+                          materialTapTargetSize: .shrinkWrap,
+                          visualDensity: const .new(
+                            horizontal: -4,
+                            vertical: -4,
+                          ),
+                        ),
+                      ),
+                      onTap: _onChanged,
+                    ),
+                  ),
+              ],
             ),
+          ),
           Padding(
             padding: padding + const .all(12),
             child: Obx(_buildColorPanel),

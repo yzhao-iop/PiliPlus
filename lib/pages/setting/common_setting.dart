@@ -2,7 +2,7 @@ import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/models/common/setting_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:PiliPlus/pages/setting/widgets/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
 
 class CommonSetting extends StatefulWidget {
@@ -79,13 +79,8 @@ class _CommonSettingState extends State<CommonSetting> {
               bottom: padding.bottom + 100,
             ),
             children: [
-              GlassContainer.card(
-                surfaceStyle: GlassSurfaceStyle.solid,
-                padding: EdgeInsets.zero,
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [for (final setting in settings) setting.widget],
-                ),
+              SettingsGroup(
+                children: [for (final setting in settings) setting.widget],
               ),
             ],
           );
