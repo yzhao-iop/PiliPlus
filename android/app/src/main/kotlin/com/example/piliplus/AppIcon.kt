@@ -14,9 +14,11 @@ import android.content.pm.PackageManager
  * one adaptive icon per stop and switch between them.
  *
  * A component cannot be disabled while it is the one hosting the running task:
- * the system answers that by destroying the activity, which the user sees as
- * the app closing. [apply] therefore leaves that one entry alone and lets
- * [settle] hide it once the app is in the background.
+ * the system answers that by destroying the activity, and the launcher drops
+ * the home-screen entry that was pointing at it, which the user sees as the
+ * app disappearing from the desktop. [apply] therefore leaves that one entry
+ * alone, and [settle] hides it on the next start, where the alias the user
+ * just tapped is the one that has to survive instead.
  *
  * The enabled state of a component is persisted by the system across app
  * updates, so the choice survives an `adb install -r` without any storage of
@@ -47,7 +49,7 @@ object AppIcon {
         if (chosen != null) {
             val (variant, level) = chosen
             if (isEnabled(context, component(context, variant, level))) {
-                return mapOf("variant" to variant, "level" to lastLevel(context))
+                return mapOf("variant" to variant, "level" to level)
             }
         }
         val pm = context.packageManager
@@ -57,7 +59,7 @@ object AppIcon {
                 (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT &&
                     variant == DEFAULT_VARIANT && level == DEFAULT_LEVEL)
             if (enabled) {
-                return mapOf("variant" to variant, "level" to lastLevel(context))
+                return mapOf("variant" to variant, "level" to level)
             }
         }
         return mapOf("variant" to DEFAULT_VARIANT, "level" to lastLevel(context))
@@ -99,16 +101,29 @@ object AppIcon {
     }
 
     /**
-     * Hides every alias except the chosen one. Only safe once no activity of
-     * this task is resumed, so it runs from `onStop`.
+     * Adopts the alias that launched this task as the only visible entry.
+     *
+     * [apply] has to leave the alias hosting the running task enabled, so a
+     * switch leaves two entries until the app is started again. This runs from
+     * `onCreate`, where that leftover is no longer running and the alias the
+     * user just tapped is the one that must survive: it becomes the choice and
+     * every other entry is hidden, so the launcher is back to a single icon
+     * without the task ever being torn down.
      */
-    fun settle(context: Context) {
-        val (variant, level) = chosen(context) ?: return
+    fun settle(context: Context, running: String?) {
+        val (variant, level) = running?.let { entryOf(context, it) }
+            ?: chosen(context)
+            ?: (DEFAULT_VARIANT to DEFAULT_LEVEL)
         val pm = context.packageManager
         val keep = component(context, variant, level)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(PREF_VARIANT, variant)
+            .putInt(PREF_LEVEL, if (isGlass(variant)) level else lastLevel(context))
+            .apply()
         for ((other, otherLevel) in entries()) {
+            if (other == variant && otherLevel == level) continue
             val otherComponent = component(context, other, otherLevel)
-            if (otherComponent == keep) continue
             if (!isEnabled(context, otherComponent)) continue
             pm.setComponentEnabledSetting(
                 otherComponent,
@@ -116,6 +131,23 @@ object AppIcon {
                 PackageManager.DONT_KILL_APP,
             )
         }
+        if (!isEnabled(context, keep)) {
+            pm.setComponentEnabledSetting(
+                keep,
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP,
+            )
+        }
+    }
+
+    /** The entry whose alias class name is [className], if it is one of ours. */
+    private fun entryOf(context: Context, className: String): Pair<String, Int>? {
+        for ((variant, level) in entries()) {
+            if (component(context, variant, level).className == className) {
+                return variant to level
+            }
+        }
+        return null
     }
 
     /** The stored (variant, level) pair, or null before the first switch. */

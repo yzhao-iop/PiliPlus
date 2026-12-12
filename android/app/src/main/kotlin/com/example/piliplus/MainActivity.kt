@@ -46,6 +46,14 @@ class MainActivity : AudioServiceActivity() {
             window.attributes.layoutInDisplayCutoutMode =
                 LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
+        // The switch left the alias that launched the previous session enabled
+        // so it could keep hosting that task; by now this is a new task and
+        // the alias behind it is the one to keep. A recreation reuses the same
+        // intent, so it must not adopt anything: that would undo a switch the
+        // user just made.
+        if (savedInstanceState == null) {
+            AppIcon.settle(this, launchedComponent())
+        }
     }
 
     override fun onUserLeaveHint() {
@@ -53,19 +61,12 @@ class MainActivity : AudioServiceActivity() {
         AndroidHelper.ToDart.onUserLeaveHint?.run()
     }
 
-    override fun onStop() {
-        super.onStop()
-        // Hidden here rather than at switch time: by now this task is no
-        // longer on screen, so disabling the alias that hosts it cannot
-        // interrupt the user.
-        AppIcon.settle(this)
-    }
-
     /**
      * Class name of the component this task was launched from, which is the
      * activity-alias in the manifest rather than [MainActivity] itself.
      */
-    private fun launchedComponent(): String? = intent?.component?.className
+    private fun launchedComponent(): String? =
+        componentName?.className ?: intent?.component?.className
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration?) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
