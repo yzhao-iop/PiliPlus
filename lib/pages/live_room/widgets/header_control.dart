@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/draggable_sheet/dyn.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/marquee.dart';
 import 'package:PiliPlus/pages/live_room/controller.dart';
 import 'package:PiliPlus/pages/setting/models/play_settings.dart'
@@ -399,17 +400,12 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
                                   final isCurrUrl =
                                       isCurrCodec &&
                                       ui == controller.liveUrlIndex;
-                                  return ListTile(
+                                  return GlassMenuRow(
                                     dense: true,
-                                    title: Text(
-                                      '${url.host}...',
-                                      style: isCurrUrl
-                                          ? const TextStyle(fontSize: 14)
-                                          : TextStyle(
-                                              fontSize: 14,
-                                              color: onSurfaceVariant,
-                                            ),
-                                    ),
+                                    title: '${url.host}...',
+                                    titleColor: isCurrUrl
+                                        ? null
+                                        : onSurfaceVariant,
                                     selected: isCurrUrl,
                                     onTap: isCurrUrl
                                         ? null

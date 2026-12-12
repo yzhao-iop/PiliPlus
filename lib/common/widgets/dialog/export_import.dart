@@ -6,6 +6,8 @@ import 'dart:typed_data' show Uint8List;
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/utils/config_archive.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
@@ -156,56 +158,123 @@ void importFromInput<T>(
 
   showDialog(
     context: context,
-    builder: (context) => GlassAlertDialog(
-      title: Text('输入$title'),
-      constraints: Style.dialogFixedConstraints,
-      content: TextFormField(
-        key: key,
-        minLines: 4,
-        maxLines: 12,
-        autofocus: true,
-        decoration: const InputDecoration(
-          border: OutlineInputBorder(),
-          errorMaxLines: 3,
-        ),
-        validator: (value) {
-          if (forceErrorText != null) return forceErrorText;
-          try {
-            json = jsonDecode(value!) as T;
-            return null;
-          } catch (e) {
-            return '解析json失败：$e';
-          }
-        },
-      ),
-      actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(
-              color: ColorScheme.of(context).outline,
-            ),
+    builder: (context) => GlassAdaptive(
+      material: (context) => GlassAlertDialog(
+        title: Text('输入$title'),
+        constraints: Style.dialogFixedConstraints,
+        content: TextFormField(
+          key: key,
+          minLines: 4,
+          maxLines: 12,
+          autofocus: true,
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            errorMaxLines: 3,
           ),
-        ),
-        TextButton(
-          onPressed: () async {
-            if (key.currentState?.validate() == true) {
-              try {
-                await onImport(json);
-                Get.back();
-                SmartDialog.showToast('导入成功');
-                return;
-              } catch (e) {
-                forceErrorText = '导入失败：$e';
-              }
-              key.currentState?.validate();
-              forceErrorText = null;
+          validator: (value) {
+            if (forceErrorText != null) return forceErrorText;
+            try {
+              json = jsonDecode(value!) as T;
+              return null;
+            } catch (e) {
+              return '解析json失败：$e';
             }
           },
-          child: const Text('确定'),
         ),
-      ],
+        actions: [
+          TextButton(
+            onPressed: Get.back,
+            child: Text(
+              '取消',
+              style: TextStyle(
+                color: ColorScheme.of(context).outline,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () async {
+              if (key.currentState?.validate() == true) {
+                try {
+                  await onImport(json);
+                  Get.back();
+                  SmartDialog.showToast('导入成功');
+                  return;
+                } catch (e) {
+                  forceErrorText = '导入失败：$e';
+                }
+                key.currentState?.validate();
+                forceErrorText = null;
+              }
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+      glass: (context) {
+        String? glassError;
+        var glassValue = '';
+        return StatefulBuilder(
+          builder: (context, setState) {
+            void submit() async {
+              final T parsed;
+              try {
+                parsed = jsonDecode(glassValue) as T;
+              } catch (e) {
+                setState(() => glassError = '解析json失败：$e');
+                return;
+              }
+              try {
+                await onImport(parsed);
+              } catch (e) {
+                setState(() => glassError = '导入失败：$e');
+                return;
+              }
+              if (context.mounted) {
+                Navigator.of(context).pop();
+                SmartDialog.showToast('导入成功');
+              }
+            }
+
+            return GlassAlertDialog(
+              constraints: const BoxConstraints.tightFor(
+                width: GlassOverlayMetrics.popoverWidth,
+              ),
+              contentPadding: EdgeInsets.zero,
+              content: GlassDialogBody(
+                title: '输入$title',
+                onCancel: () => Navigator.of(context).pop(),
+                onConfirm: submit,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      GlassTextField(
+                        hintText: '粘贴 JSON',
+                        minLines: 4,
+                        maxLines: 12,
+                        autofocus: true,
+                        onChanged: (value) => glassValue = value,
+                      ),
+                      if (glassError case final error?) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          error,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
     ),
   );
 }
@@ -322,29 +391,26 @@ Future<void> showDataImportExportDialog(BuildContext context) {
   final pageContext = context;
   return showDialog(
     context: context,
-    builder: (context) {
-      const style = TextStyle(fontSize: 15);
-      return GlassSimpleDialog(
-        clipBehavior: .hardEdge,
-        title: const Text('导入/导出所有数据'),
-        children: [
-          DialogOption(
-            child: const Text('导出到压缩包', style: style),
-            onPressed: () {
-              Get.back();
-              _exportAllDataToArchive();
-            },
-          ),
-          DialogOption(
-            child: const Text('从压缩包导入', style: style),
-            onPressed: () {
-              Get.back();
-              _importAllDataFromArchive(pageContext);
-            },
-          ),
-        ],
-      );
-    },
+    builder: (context) => GlassSimpleDialog(
+      clipBehavior: .hardEdge,
+      title: const Text('导入/导出所有数据'),
+      children: [
+        DialogOption(
+          child: Text('导出到压缩包'),
+          onPressed: () {
+            Get.back();
+            _exportAllDataToArchive();
+          },
+        ),
+        DialogOption(
+          child: Text('从压缩包导入'),
+          onPressed: () {
+            Get.back();
+            _importAllDataFromArchive(pageContext);
+          },
+        ),
+      ],
+    ),
   );
 }
 
@@ -357,38 +423,40 @@ Future<void> showImportExportDialog<T>(
 }) => showDialog(
   context: context,
   builder: (context) {
-    const style = TextStyle(fontSize: 15);
     return GlassSimpleDialog(
       clipBehavior: .hardEdge,
       title: Text('导入/导出$title'),
       children: [
         DialogOption(
-          child: const Text('导出至剪贴板', style: style),
+          child: Text('导出至剪贴板'),
           onPressed: () {
             Get.back();
             exportToClipBoard(onExport: onExport);
           },
         ),
         DialogOption(
-          child: const Text('导出文件至本地', style: style),
+          child: Text('导出文件至本地'),
           onPressed: () {
             Get.back();
             exportToLocalFile(onExport: onExport, localFileName: localFileName);
           },
         ),
-        Divider(
-          height: 1,
-          color: ColorScheme.of(context).outline.withValues(alpha: 0.1),
+        GlassAdaptive(
+          material: (context) => Divider(
+            height: 1,
+            color: ColorScheme.of(context).outline.withValues(alpha: 0.1),
+          ),
+          glass: (context) => const SizedBox(height: 4),
         ),
         DialogOption(
-          child: const Text('输入', style: style),
+          child: Text('输入'),
           onPressed: () {
             Get.back();
             importFromInput<T>(context, title: title, onImport: onImport);
           },
         ),
         DialogOption(
-          child: const Text('从剪贴板导入', style: style),
+          child: Text('从剪贴板导入'),
           onPressed: () {
             Get.back();
             importFromClipBoard<T>(
@@ -400,7 +468,7 @@ Future<void> showImportExportDialog<T>(
           },
         ),
         DialogOption(
-          child: const Text('从本地文件导入', style: style),
+          child: Text('从本地文件导入'),
           onPressed: () {
             Get.back();
             importFromLocalFile<T>(onImport: onImport);

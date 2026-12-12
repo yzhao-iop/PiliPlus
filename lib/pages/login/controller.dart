@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:PiliPlus/common/dial_prefix.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/radio_widget.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -311,157 +313,197 @@ class LoginPageController extends GetxController
           return;
         }
 
-        TextEditingController textFieldController = TextEditingController();
+        final textFieldController = TextEditingController();
         String captchaKey = '';
+
+        Future<void> sendSmsCode() async {
+          final preCaptureRes = await LoginHttp.preCapture();
+          if (!preCaptureRes['status'] || preCaptureRes['data'] == null) {
+            SmartDialog.showToast(
+              "获取验证码失败，请尝试其它登录方式\n"
+              "(${preCaptureRes['code']}) ${preCaptureRes['msg']} ${preCaptureRes['data']}",
+            );
+            return;
+          }
+          String geeGt = preCaptureRes['data']['gee_gt'];
+          String geeChallenge = preCaptureRes['data']['gee_challenge'];
+          captchaData.token = preCaptureRes['data']['recaptcha_token'];
+          if (!isGeeArgumentValid(geeGt, geeChallenge)) {
+            SmartDialog.showToast(
+              "获取极验参数为空，请尝试其它登录方式\n"
+              "(${preCaptureRes['code']}) ${preCaptureRes['msg']} ${preCaptureRes['data']}",
+            );
+            return;
+          }
+
+          getCaptcha(
+            geeGt,
+            geeChallenge,
+            () async {
+              final safeCenterSendSmsCodeRes = await LoginHttp.safeCenterSmsCode(
+                tmpCode: currentUri.queryParameters['tmp_token']!,
+                geeChallenge: captchaData.geetest?.challenge,
+                geeSeccode: captchaData.seccode,
+                geeValidate: captchaData.validate,
+                recaptchaToken: captchaData.token,
+                refererUrl: url,
+              );
+              if (!safeCenterSendSmsCodeRes['status']) {
+                SmartDialog.showToast(
+                  "发送短信验证码失败，请尝试其它登录方式\n"
+                  "(${safeCenterSendSmsCodeRes['code']}) ${safeCenterSendSmsCodeRes['msg']}",
+                );
+                return;
+              }
+              SmartDialog.showToast("短信验证码已发送，请查收");
+              captchaKey = safeCenterSendSmsCodeRes['data']['captcha_key'];
+            },
+            canRefreshRegistration: true,
+          );
+        }
+
+        Future<void> verifySmsCode() async {
+          String? code = textFieldController.text;
+          if (code.isEmpty) {
+            SmartDialog.showToast("请输入短信验证码");
+            return;
+          }
+          final safeCenterSmsVerifyRes = await LoginHttp.safeCenterSmsVerify(
+            code: code,
+            tmpCode: currentUri.queryParameters['tmp_token']!,
+            requestId: currentUri.queryParameters['request_id']!,
+            source: currentUri.queryParameters['source']!,
+            captchaKey: captchaKey,
+            refererUrl: url,
+          );
+          if (!safeCenterSmsVerifyRes['status']) {
+            SmartDialog.showToast(
+              "验证短信验证码失败，请尝试其它登录方式\n"
+              "(${safeCenterSmsVerifyRes['code']}) ${safeCenterSmsVerifyRes['msg']}",
+            );
+            return;
+          }
+          SmartDialog.showToast("验证成功，正在登录");
+          final oauth2AccessTokenRes = await LoginHttp.oauth2AccessToken(
+            code: safeCenterSmsVerifyRes['data']['code'],
+          );
+          if (!oauth2AccessTokenRes['status']) {
+            SmartDialog.showToast(
+              "登录失败，请尝试其它登录方式\n"
+              "(${oauth2AccessTokenRes['code']}) ${oauth2AccessTokenRes['msg']}",
+            );
+            return;
+          }
+          final data = oauth2AccessTokenRes['data'];
+          if (data['token_info'] == null || data['cookie_info'] == null) {
+            SmartDialog.showToast(
+              '登录异常，接口未返回身份信息，可能是因为账号风控，请尝试其它登录方式。\n${oauth2AccessTokenRes["msg"]}，\n $data',
+            );
+            return;
+          }
+          Get.back();
+          SmartDialog.showToast('正在保存身份信息');
+          TextInput.finishAutofillContext();
+          await setAccount(data['token_info'], data['cookie_info']['cookies']);
+          Get.back();
+        }
+
         showDialog(
           context: Get.context!,
-          builder: (context) => GlassAlertDialog(
-            titlePadding: const .only(left: 16, top: 18, right: 16, bottom: 12),
-            contentPadding: const .symmetric(horizontal: 16),
-            actionsPadding: const .symmetric(horizontal: 16, vertical: 12),
-            title: const Text("本次登录需要验证您的手机号", textAlign: .center),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  accountInfo['hindTel'] ?? '未能获取手机号',
-                  style: const TextStyle(fontSize: 18),
-                ),
-                // 带有清空按钮的输入框
-                TextField(
-                  style: const TextStyle(fontSize: 15),
-                  controller: textFieldController,
-                  textAlign: TextAlign.center,
-                  decoration: InputDecoration(
-                    hintText: "请输入短信验证码",
-                    hintStyle: const TextStyle(fontSize: 15),
-                    suffixIcon: iconButton(
-                      icon: const Icon(Icons.clear),
-                      size: 32,
-                      onPressed: textFieldController.clear,
+          builder: (context) => GlassAdaptive(
+            material: (context) => GlassAlertDialog(
+              titlePadding: const .only(left: 16, top: 18, right: 16, bottom: 12),
+              contentPadding: const .symmetric(horizontal: 16),
+              actionsPadding: const .symmetric(horizontal: 16, vertical: 12),
+              title: const Text("本次登录需要验证您的手机号", textAlign: .center),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    accountInfo['hindTel'] ?? '未能获取手机号',
+                    style: const TextStyle(fontSize: 18),
+                  ),
+                  // 带有清空按钮的输入框
+                  TextField(
+                    style: const TextStyle(fontSize: 15),
+                    controller: textFieldController,
+                    textAlign: TextAlign.center,
+                    decoration: InputDecoration(
+                      hintText: "请输入短信验证码",
+                      hintStyle: const TextStyle(fontSize: 15),
+                      suffixIcon: iconButton(
+                        icon: const Icon(Icons.clear),
+                        size: 32,
+                        onPressed: textFieldController.clear,
+                      ),
+                      suffixIconConstraints: const BoxConstraints(
+                        maxHeight: 32,
+                        maxWidth: 32,
+                      ),
                     ),
-                    suffixIconConstraints: const BoxConstraints(
-                      maxHeight: 32,
-                      maxWidth: 32,
+                  ),
+                ],
+              ),
+              actions: <Widget>[
+                TextButton(
+                  child: const Text("发送验证码"),
+                  onPressed: sendSmsCode,
+                ),
+                TextButton(
+                  onPressed: Get.back,
+                  child: Text(
+                    "取消",
+                    style: TextStyle(
+                      color: ThemeUtils.theme.colorScheme.outline,
                     ),
                   ),
                 ),
+                TextButton(
+                  onPressed: verifySmsCode,
+                  child: const Text("确认"),
+                ),
               ],
             ),
-            actions: <Widget>[
-              TextButton(
-                child: const Text("发送验证码"),
-                onPressed: () async {
-                  final preCaptureRes = await LoginHttp.preCapture();
-                  if (!preCaptureRes['status'] ||
-                      preCaptureRes['data'] == null) {
-                    SmartDialog.showToast(
-                      "获取验证码失败，请尝试其它登录方式\n"
-                      "(${preCaptureRes['code']}) ${preCaptureRes['msg']} ${preCaptureRes['data']}",
-                    );
-                    return;
-                  }
-                  String geeGt = preCaptureRes['data']['gee_gt'];
-                  String geeChallenge = preCaptureRes['data']['gee_challenge'];
-                  captchaData.token = preCaptureRes['data']['recaptcha_token'];
-                  if (!isGeeArgumentValid(geeGt, geeChallenge)) {
-                    SmartDialog.showToast(
-                      "获取极验参数为空，请尝试其它登录方式\n"
-                      "(${preCaptureRes['code']}) ${preCaptureRes['msg']} ${preCaptureRes['data']}",
-                    );
-                    return;
-                  }
-
-                  getCaptcha(
-                    geeGt,
-                    geeChallenge,
-                    () async {
-                      final safeCenterSendSmsCodeRes =
-                          await LoginHttp.safeCenterSmsCode(
-                            tmpCode: currentUri.queryParameters['tmp_token']!,
-                            geeChallenge: captchaData.geetest?.challenge,
-                            geeSeccode: captchaData.seccode,
-                            geeValidate: captchaData.validate,
-                            recaptchaToken: captchaData.token,
-                            refererUrl: url,
-                          );
-                      if (!safeCenterSendSmsCodeRes['status']) {
-                        SmartDialog.showToast(
-                          "发送短信验证码失败，请尝试其它登录方式\n"
-                          "(${safeCenterSendSmsCodeRes['code']}) ${safeCenterSendSmsCodeRes['msg']}",
-                        );
-                        return;
-                      }
-                      SmartDialog.showToast("短信验证码已发送，请查收");
-                      captchaKey =
-                          safeCenterSendSmsCodeRes['data']['captcha_key'];
-                    },
-                    canRefreshRegistration: true,
-                  );
-                },
+            glass: (context) => GlassAlertDialog(
+              constraints: const BoxConstraints.tightFor(
+                width: GlassOverlayMetrics.popoverWidth,
               ),
-              TextButton(
-                onPressed: Get.back,
-                child: Text(
-                  "取消",
-                  style: TextStyle(color: ThemeUtils.theme.colorScheme.outline),
+              contentPadding: EdgeInsets.zero,
+              content: GlassDialogBody(
+                title: '本次登录需要验证您的手机号',
+                leadingAction: TextButton(
+                  onPressed: sendSmsCode,
+                  child: const Text('发送验证码'),
+                ),
+                onCancel: Get.back,
+                onConfirm: verifySmsCode,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        accountInfo['hindTel'] ?? '未能获取手机号',
+                        style: const TextStyle(fontSize: 18),
+                      ),
+                      const SizedBox(height: 12),
+                      GlassTextField(
+                        controller: textFieldController,
+                        hintText: '请输入短信验证码',
+                        textAlign: TextAlign.center,
+                        keyboardType: TextInputType.number,
+                        autofocus: true,
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.clear),
+                          iconSize: 18,
+                          onPressed: textFieldController.clear,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              TextButton(
-                onPressed: () async {
-                  String? code = textFieldController.text;
-                  if (code.isEmpty) {
-                    SmartDialog.showToast("请输入短信验证码");
-                    return;
-                  }
-                  final safeCenterSmsVerifyRes =
-                      await LoginHttp.safeCenterSmsVerify(
-                        code: code,
-                        tmpCode: currentUri.queryParameters['tmp_token']!,
-                        requestId: currentUri.queryParameters['request_id']!,
-                        source: currentUri.queryParameters['source']!,
-                        captchaKey: captchaKey,
-                        refererUrl: url,
-                      );
-                  if (!safeCenterSmsVerifyRes['status']) {
-                    SmartDialog.showToast(
-                      "验证短信验证码失败，请尝试其它登录方式\n"
-                      "(${safeCenterSmsVerifyRes['code']}) ${safeCenterSmsVerifyRes['msg']}",
-                    );
-                    return;
-                  }
-                  SmartDialog.showToast("验证成功，正在登录");
-                  final oauth2AccessTokenRes =
-                      await LoginHttp.oauth2AccessToken(
-                        code: safeCenterSmsVerifyRes['data']['code'],
-                      );
-                  if (!oauth2AccessTokenRes['status']) {
-                    SmartDialog.showToast(
-                      "登录失败，请尝试其它登录方式\n"
-                      "(${oauth2AccessTokenRes['code']}) ${oauth2AccessTokenRes['msg']}",
-                    );
-                    return;
-                  }
-                  final data = oauth2AccessTokenRes['data'];
-                  if (data['token_info'] == null ||
-                      data['cookie_info'] == null) {
-                    SmartDialog.showToast(
-                      '登录异常，接口未返回身份信息，可能是因为账号风控，请尝试其它登录方式。\n${oauth2AccessTokenRes["msg"]}，\n $data',
-                    );
-                    return;
-                  }
-                  Get.back();
-                  SmartDialog.showToast('正在保存身份信息');
-                  TextInput.finishAutofillContext();
-                  await setAccount(
-                    data['token_info'],
-                    data['cookie_info']['cookies'],
-                  );
-                  Get.back();
-                },
-                child: const Text("确认"),
-              ),
-            ],
+            ),
           ),
         ).whenComplete(textFieldController.dispose);
 

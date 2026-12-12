@@ -8,6 +8,8 @@ import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/marquee.dart';
 import 'package:PiliPlus/common/widgets/player_bar.dart';
@@ -783,90 +785,78 @@ class HeaderControlState extends State<HeaderControl>
       builder: (context) {
         final state = player.state;
         final colorScheme = ColorScheme.of(context);
-        return GlassAlertDialog(
-          title: const Text('播放信息'),
-          contentPadding: const EdgeInsets.only(top: 16),
-          content: Material(
-            type: MaterialType.transparency,
-            child: ListTileTheme(
-              contentPadding: const .symmetric(horizontal: 24),
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    ListTile(
-                      dense: true,
-                      title: const Text("Resolution"),
-                      subtitle: Text('${state.width}x${state.height}'),
-                      onTap: () => Utils.copyText(
-                        'Resolution\n${state.width}x${state.height}',
-                      ),
-                    ),
-                    ListTile(
-                      dense: true,
-                      title: const Text("VideoParams"),
-                      subtitle: Text(state.videoParams.toString()),
-                      onTap: () =>
-                          Utils.copyText('VideoParams\n${state.videoParams}'),
-                    ),
-                    ListTile(
-                      dense: true,
-                      title: const Text("AudioParams"),
-                      subtitle: Text(state.audioParams.toString()),
-                      onTap: () =>
-                          Utils.copyText('AudioParams\n${state.audioParams}'),
-                    ),
-                    ListTile(
-                      dense: true,
-                      title: const Text("Media"),
-                      subtitle: Text(state.playlist.toString()),
-                      onTap: () => Utils.copyText('Media\n${state.playlist}'),
-                    ),
-                    ListTile(
-                      dense: true,
-                      title: const Text("AudioTrack"),
-                      subtitle: Text(state.track.audio.toString()),
-                      onTap: () =>
-                          Utils.copyText('AudioTrack\n${state.track.audio}'),
-                    ),
-                    ListTile(
-                      dense: true,
-                      title: const Text("VideoTrack"),
-                      subtitle: Text(state.track.video.toString()),
-                      onTap: () =>
-                          Utils.copyText('VideoTrack\n${state.track.video}'),
-                    ),
-                    ListTile(
-                      dense: true,
-                      title: const Text("rate"),
-                      subtitle: Text(state.rate.toString()),
-                      onTap: () => Utils.copyText('rate\n${state.rate}'),
-                    ),
-                    ListTile(
-                      dense: true,
-                      title: const Text("Volume"),
-                      subtitle: Text(volume),
-                      onTap: () => Utils.copyText('Volume\n$volume'),
-                    ),
-                    ListTile(
-                      dense: true,
-                      title: const Text('hwdec'),
-                      subtitle: Text(hwdec),
-                      onTap: () => Utils.copyText('hwdec\n$hwdec'),
-                    ),
-                  ],
+        final entries = <(String, String)>[
+          ('Resolution', '${state.width}x${state.height}'),
+          ('VideoParams', state.videoParams.toString()),
+          ('AudioParams', state.audioParams.toString()),
+          ('Media', state.playlist.toString()),
+          ('AudioTrack', state.track.audio.toString()),
+          ('VideoTrack', state.track.video.toString()),
+          ('rate', state.rate.toString()),
+          ('Volume', volume),
+          ('hwdec', hwdec),
+        ];
+        return GlassAdaptive(
+          material: (context) => GlassAlertDialog(
+            title: const Text('播放信息'),
+            contentPadding: const EdgeInsets.only(top: 16),
+            content: Material(
+              type: MaterialType.transparency,
+              child: ListTileTheme(
+                contentPadding: const .symmetric(horizontal: 24),
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      for (final (label, value) in entries)
+                        ListTile(
+                          dense: true,
+                          title: Text(label),
+                          subtitle: Text(value),
+                          onTap: () => Utils.copyText('$label\n$value'),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: Get.back,
+                child: Text(
+                  '确定',
+                  style: TextStyle(color: colorScheme.outline),
+                ),
+              ),
+            ],
+          ),
+          glass: (context) => GlassAlertDialog(
+            constraints: const BoxConstraints.tightFor(
+              width: GlassOverlayMetrics.popoverWidth,
+            ),
+            contentPadding: EdgeInsets.zero,
+            content: GlassDialogBody(
+              title: '播放信息',
+              onConfirm: Get.back,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 420),
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      for (final (label, value) in entries)
+                        SettingOverlayRow(
+                          title: label,
+                          // Wraps instead of ellipsising: a codec string or a
+                          // track name is long enough that one line would cut
+                          // off the part the user opened this dialog to read.
+                          subtitleWidget: Text(value),
+                          onTap: () => Utils.copyText('$label\n$value'),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: Get.back,
-              child: Text(
-                '确定',
-                style: TextStyle(color: colorScheme.outline),
-              ),
-            ),
-          ],
         );
       },
     );

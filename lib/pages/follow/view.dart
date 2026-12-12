@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_extended_fab.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -19,7 +20,6 @@ import 'package:PiliPlus/utils/parse_int.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
-import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -230,32 +230,23 @@ class _FollowPageState extends State<FollowPage>
   void _onHandleTag(int index, MemberTagItemModel item) {
     showDialog(
       context: context,
-      builder: (context) => GlassSimpleDialog(
+      builder: (_) => GlassSimpleDialog(
         clipBehavior: Clip.hardEdge,
         contentPadding: const EdgeInsets.symmetric(vertical: 12),
         children: [
           DialogOption(
-            onPressed: () {
+            onPressed: () async {
               Get.back();
-              String tagName = item.name!;
-              showConfirmDialog(
+              final tagName = await showGlassInputDialog(
                 context: context,
-                title: const Text('编辑分组名称'),
-                content: TextFormField(
-                  autofocus: true,
-                  initialValue: tagName,
-                  onChanged: (value) => tagName = value,
-                  inputFormatters: [LengthLimitingTextInputFormatter(16)],
-                  decoration: const InputDecoration(
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                onConfirm: () {
-                  if (tagName.isNotEmpty) {
-                    _followController.onUpdateTag(item, tagName);
-                  }
-                },
+                title: '编辑分组名称',
+                initialValue: item.name,
+                maxLength: 16,
+                autofocus: true,
               );
+              if (tagName != null && tagName.isNotEmpty) {
+                _followController.onUpdateTag(item, tagName);
+              }
             },
             child: const Text('修改名称', style: TextStyle(fontSize: 14)),
           ),

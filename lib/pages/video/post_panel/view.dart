@@ -5,6 +5,8 @@ import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_fab.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -132,26 +134,57 @@ class PostPanel extends CommonSlidePage {
                 if (PlatformUtils.isDesktop || MediaQuery.isTabletOf(context)) {
                   res = await showDialog<String>(
                     context: context,
-                    builder: (context) => GlassAlertDialog(
-                      content: textField,
-                      title: Text(
-                        '${isFirst ? '开始' : '结束'}: ',
-                        style: const TextStyle(fontSize: 16),
+                    builder: (context) => GlassAdaptive(
+                      material: (context) => GlassAlertDialog(
+                        content: textField,
+                        title: Text(
+                          '${isFirst ? '开始' : '结束'}: ',
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                        contentPadding: const .fromLTRB(24, 6, 24, 16),
+                        actions: [
+                          TextButton(
+                            onPressed: Get.back,
+                            child: Text(
+                              '取消',
+                              style: TextStyle(
+                                color: theme.colorScheme.outline,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => Get.back(result: initV),
+                            child: const Text('确定'),
+                          ),
+                        ],
                       ),
-                      contentPadding: const .fromLTRB(24, 6, 24, 16),
-                      actions: [
-                        TextButton(
-                          onPressed: Get.back,
-                          child: Text(
-                            '取消',
-                            style: TextStyle(color: theme.colorScheme.outline),
+                      glass: (context) => GlassAlertDialog(
+                        constraints: const BoxConstraints.tightFor(
+                          width: GlassOverlayMetrics.popoverWidth,
+                        ),
+                        contentPadding: EdgeInsets.zero,
+                        content: GlassDialogBody(
+                          title: '${isFirst ? '开始' : '结束'}: ',
+                          onCancel: Get.back,
+                          onConfirm: () => Get.back(result: initV),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                            ),
+                            child: GlassTextField(
+                              initialValue: value,
+                              autofocus: true,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                  RegExp(r'[\d:.]+'),
+                                ),
+                              ],
+                              onChanged: (value) => initV = value,
+                              onSubmitted: (value) => Get.back(result: initV),
+                            ),
                           ),
                         ),
-                        TextButton(
-                          onPressed: () => Get.back(result: initV),
-                          child: const Text('确定'),
-                        ),
-                      ],
+                      ),
                     ),
                   );
                 } else {

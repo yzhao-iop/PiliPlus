@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
@@ -191,32 +192,43 @@ class _MyReplyState extends State<MyReply> with DynMixin {
 
   void _showExportDialog() {
     const style = TextStyle(fontSize: 14);
+    void exportClipBoard() {
+      Get.back();
+      exportToClipBoard(onExport: _onExport);
+    }
+
+    void exportLocalFile() {
+      Get.back();
+      exportToLocalFile(onExport: _onExport, localFileName: () => 'reply');
+    }
+
     showDialog(
       context: context,
-      builder: (context) => GlassSimpleDialog(
-        clipBehavior: .hardEdge,
-        contentPadding: const .symmetric(vertical: 12),
-        children: [
-          ListTile(
-            dense: true,
-            title: const Text('导出至剪贴板', style: style),
-            onTap: () {
-              Get.back();
-              exportToClipBoard(onExport: _onExport);
-            },
-          ),
-          ListTile(
-            dense: true,
-            title: const Text('导出文件至本地', style: style),
-            onTap: () {
-              Get.back();
-              exportToLocalFile(
-                onExport: _onExport,
-                localFileName: () => 'reply',
-              );
-            },
-          ),
-        ],
+      builder: (context) => GlassAdaptive(
+        material: (context) => GlassSimpleDialog(
+          clipBehavior: .hardEdge,
+          contentPadding: const .symmetric(vertical: 12),
+          children: [
+            ListTile(
+              dense: true,
+              title: const Text('导出至剪贴板', style: style),
+              onTap: exportClipBoard,
+            ),
+            ListTile(
+              dense: true,
+              title: const Text('导出文件至本地', style: style),
+              onTap: exportLocalFile,
+            ),
+          ],
+        ),
+        glass: (context) => GlassSimpleDialog(
+          clipBehavior: .hardEdge,
+          contentPadding: const .symmetric(vertical: 8),
+          children: [
+            SettingOverlayRow(title: '导出至剪贴板', onTap: exportClipBoard),
+            SettingOverlayRow(title: '导出文件至本地', onTap: exportLocalFile),
+          ],
+        ),
       ),
     );
   }
@@ -231,35 +243,50 @@ class _MyReplyState extends State<MyReply> with DynMixin {
 
   void _showImportDialog() {
     const style = TextStyle(fontSize: 14);
+    final pageContext = context;
+    void importClipBoard() {
+      Get.back();
+      importFromClipBoard<List<dynamic>>(
+        pageContext,
+        title: '评论',
+        onExport: _onExport,
+        onImport: _onImport,
+        showConfirmDialog: false,
+      );
+    }
+
+    void importLocalFile() {
+      Get.back();
+      importFromLocalFile<List<dynamic>>(onImport: _onImport);
+    }
+
     showDialog(
       context: context,
-      builder: (context) => GlassSimpleDialog(
-        clipBehavior: .hardEdge,
-        contentPadding: const .symmetric(vertical: 12),
-        children: [
-          ListTile(
-            dense: true,
-            title: const Text('从剪贴板导入', style: style),
-            onTap: () {
-              Get.back();
-              importFromClipBoard<List<dynamic>>(
-                context,
-                title: '评论',
-                onExport: _onExport,
-                onImport: _onImport,
-                showConfirmDialog: false,
-              );
-            },
-          ),
-          ListTile(
-            dense: true,
-            title: const Text('从本地文件导入', style: style),
-            onTap: () {
-              Get.back();
-              importFromLocalFile<List<dynamic>>(onImport: _onImport);
-            },
-          ),
-        ],
+      builder: (context) => GlassAdaptive(
+        material: (context) => GlassSimpleDialog(
+          clipBehavior: .hardEdge,
+          contentPadding: const .symmetric(vertical: 12),
+          children: [
+            ListTile(
+              dense: true,
+              title: const Text('从剪贴板导入', style: style),
+              onTap: importClipBoard,
+            ),
+            ListTile(
+              dense: true,
+              title: const Text('从本地文件导入', style: style),
+              onTap: importLocalFile,
+            ),
+          ],
+        ),
+        glass: (context) => GlassSimpleDialog(
+          clipBehavior: .hardEdge,
+          contentPadding: const .symmetric(vertical: 8),
+          children: [
+            SettingOverlayRow(title: '从剪贴板导入', onTap: importClipBoard),
+            SettingOverlayRow(title: '从本地文件导入', onTap: importLocalFile),
+          ],
+        ),
       ),
     );
   }

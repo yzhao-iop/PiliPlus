@@ -1,5 +1,8 @@
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/radio_widget.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
@@ -64,130 +67,229 @@ Future<void> autoWrapReportDialog(
     );
   }
 
+  Future<void> runReport() async {
+    SmartDialog.showLoading();
+    try {
+      final res = await onReport(
+        reasonType!,
+        isWithContent ? reasonDesc : null,
+        banUid,
+      );
+      SmartDialog.dismiss();
+      if (res.isSuccess) {
+        Get.back();
+        SmartDialog.showToast('举报成功');
+      } else {
+        res.toast();
+      }
+    } catch (e, s) {
+      SmartDialog.dismiss();
+      SmartDialog.showToast('提交失败：$e');
+      Utils.reportError(e, s);
+    }
+  }
+
+  Future<void> submit() async {
+    if (reasonType == null ||
+        (isContentRequired && key.currentState?.validate() != true)) {
+      return;
+    }
+    await runReport();
+  }
+
+  void submitGlass() {
+    if (reasonType == null) return;
+    if (isContentRequired && (reasonDesc?.isEmpty ?? true)) {
+      SmartDialog.showToast('理由不能为空');
+      return;
+    }
+    runReport();
+  }
+
   return showDialog(
     context: context,
-    builder: (context) => GlassAlertDialog(
-      title: title,
-      titlePadding: const .only(left: 22, top: 16, right: 22),
-      contentPadding: const .symmetric(vertical: 5),
-      actionsPadding: const .only(left: 16, right: 16, bottom: 10),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Flexible(
-            child: SingleChildScrollView(
-              child: AnimatedSize(
-                duration: const Duration(milliseconds: 200),
-                child: Builder(
-                  builder: (context) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Padding(
-                        padding: .only(left: 22, right: 22, bottom: 5),
-                        child: Text('请选择举报的理由：'),
-                      ),
-                      RadioGroup(
-                        onChanged: (value) {
-                          updateReasonType(value);
-                          (context as Element).markNeedsBuild();
-                        },
-                        groupValue: reasonType,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: options.entries.map((entry) {
-                            return WrapRadioOptionsGroup<int>(
-                              groupTitle: entry.key,
-                              options: entry.value,
-                            );
-                          }).toList(),
+    builder: (context) => GlassAdaptive(
+      material: (context) => GlassAlertDialog(
+        title: title,
+        titlePadding: const .only(left: 22, top: 16, right: 22),
+        contentPadding: const .symmetric(vertical: 5),
+        actionsPadding: const .only(left: 16, right: 16, bottom: 10),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                child: AnimatedSize(
+                  duration: const Duration(milliseconds: 200),
+                  child: Builder(
+                    builder: (context) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: .only(left: 22, right: 22, bottom: 5),
+                          child: Text('请选择举报的理由：'),
                         ),
-                      ),
-                      if (isWithContent)
-                        Padding(
-                          padding: const .only(left: 22, top: 5, right: 22),
-                          child: TextFormField(
-                            key: key,
-                            minLines: 2,
-                            maxLines: 4,
-                            initialValue: reasonDesc,
-                            autofocus: isContentRequired,
-                            decoration: const InputDecoration(
-                              labelText: '为帮助审核人员更快处理，请补充问题类型和出现位置等详细信息',
-                              border: OutlineInputBorder(),
-                              contentPadding: .all(10),
-                              labelStyle: TextStyle(fontSize: 14),
-                              floatingLabelStyle: TextStyle(fontSize: 14),
-                            ),
-                            onChanged: (value) => reasonDesc = value,
-                            validator: (value) =>
-                                isContentRequired && value.isNullOrEmpty
-                                ? '理由不能为空'
-                                : null,
+                        RadioGroup(
+                          onChanged: (value) {
+                            updateReasonType(value);
+                            (context as Element).markNeedsBuild();
+                          },
+                          groupValue: reasonType,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: options.entries.map((entry) {
+                              return WrapRadioOptionsGroup<int>(
+                                groupTitle: entry.key,
+                                options: entry.value,
+                              );
+                            }).toList(),
                           ),
                         ),
-                    ],
+                        if (isWithContent)
+                          Padding(
+                            padding: const .only(left: 22, top: 5, right: 22),
+                            child: TextFormField(
+                              key: key,
+                              minLines: 2,
+                              maxLines: 4,
+                              initialValue: reasonDesc,
+                              autofocus: isContentRequired,
+                              decoration: const InputDecoration(
+                                labelText: '为帮助审核人员更快处理，请补充问题类型和出现位置等详细信息',
+                                border: OutlineInputBorder(),
+                                contentPadding: .all(10),
+                                labelStyle: TextStyle(fontSize: 14),
+                                floatingLabelStyle: TextStyle(fontSize: 14),
+                              ),
+                              onChanged: (value) => reasonDesc = value,
+                              validator: (value) =>
+                                  isContentRequired && value.isNullOrEmpty
+                                  ? '理由不能为空'
+                                  : null,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          if (mid != null)
-            Padding(
-              padding: const EdgeInsets.only(left: 14, top: 6),
-              child: CheckBoxText(
-                text: '拉黑该用户',
-                onChanged: (value) => banUid = value,
+            if (mid != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 14, top: 6),
+                child: CheckBoxText(
+                  text: '拉黑该用户',
+                  onChanged: (value) => banUid = value,
+                ),
               ),
+          ],
+        ),
+        actions: [
+          if (mid != null)
+            TextButton(
+              onPressed: () {
+                Get.back();
+                Pref.setBlackMid(mid());
+                onRemove?.call();
+              },
+              child: const Text('本地屏蔽'),
             ),
+          TextButton(
+            onPressed: Get.back,
+            child: Text(
+              '取消',
+              style: TextStyle(color: ColorScheme.of(context).outline),
+            ),
+          ),
+          TextButton(
+            onPressed: submit,
+            child: const Text('确定'),
+          ),
         ],
       ),
-      actions: [
-        if (mid != null)
-          TextButton(
-            onPressed: () {
-              Get.back();
-              Pref.setBlackMid(mid());
-              onRemove?.call();
-            },
-            child: const Text('本地屏蔽'),
-          ),
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
+      glass: (context) => GlassAlertDialog(
+        constraints: const BoxConstraints.tightFor(
+          width: GlassOverlayMetrics.popoverWidth,
+        ),
+        contentPadding: EdgeInsets.zero,
+        content: GlassDialogBody(
+          titleWidget: title,
+          leadingAction: mid == null
+              ? null
+              : TextButton(
+                  onPressed: () {
+                    Get.back();
+                    Pref.setBlackMid(mid());
+                    onRemove?.call();
+                  },
+                  child: const Text('本地屏蔽'),
+                ),
+          onCancel: Get.back,
+          onConfirm: submitGlass,
+          confirmText: '确定',
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 380),
+            child: SingleChildScrollView(
+              child: Builder(
+                builder: (context) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final entry in options.entries) ...[
+                      if (entry.key.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            left: 16,
+                            top: 8,
+                            bottom: 2,
+                          ),
+                          child: Text(
+                            entry.key,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: ColorScheme.of(context).outline,
+                            ),
+                          ),
+                        ),
+                      for (final option in entry.value.entries)
+                        SettingOverlayRow(
+                          title: option.value,
+                          selected: reasonType == option.key,
+                          onTap: () {
+                            updateReasonType(option.key);
+                            (context as Element).markNeedsBuild();
+                          },
+                        ),
+                    ],
+                    if (isWithContent)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                        child: GlassTextField(
+                          initialValue: reasonDesc,
+                          hintText: '为帮助审核人员更快处理，请补充问题类型和出现位置等详细信息',
+                          minLines: 2,
+                          maxLines: 4,
+                          autofocus: isContentRequired,
+                          onChanged: (value) => reasonDesc = value,
+                        ),
+                      ),
+                    if (mid != null)
+                      SettingOverlayRow(
+                        title: '拉黑该用户',
+                        trailing: GlassCheckMark(value: banUid, size: 20),
+                        onTap: () {
+                          banUid = !banUid;
+                          (context as Element).markNeedsBuild();
+                        },
+                      ),
+                    const SizedBox(height: 4),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
-        TextButton(
-          onPressed: () async {
-            if (reasonType == null ||
-                (isContentRequired && key.currentState?.validate() != true)) {
-              return;
-            }
-            SmartDialog.showLoading();
-            try {
-              final res = await onReport(
-                reasonType!,
-                isWithContent ? reasonDesc : null,
-                banUid,
-              );
-              SmartDialog.dismiss();
-              if (res.isSuccess) {
-                Get.back();
-                SmartDialog.showToast('举报成功');
-              } else {
-                res.toast();
-              }
-            } catch (e, s) {
-              SmartDialog.dismiss();
-              SmartDialog.showToast('提交失败：$e');
-              Utils.reportError(e, s);
-            }
-          },
-          child: const Text('确定'),
-        ),
-      ],
+      ),
     ),
   );
 }

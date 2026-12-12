@@ -1,4 +1,6 @@
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/live/live_fans_medal/item.dart';
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
@@ -69,15 +71,33 @@ mixin LiveMedalMixin<T extends StatefulWidget>
             context: context,
             builder: (context) => Theme(
               data: ThemeUtils.darkTheme,
-              child: GlassAlertDialog(
-                contentPadding: const .symmetric(vertical: 10),
-                constraints: const BoxConstraints(
-                  minWidth: 380,
-                  maxWidth: 380,
-                  maxHeight: 420,
+              child: GlassAdaptive(
+                material: (context) => GlassAlertDialog(
+                  contentPadding: const .symmetric(vertical: 10),
+                  constraints: const BoxConstraints(
+                    minWidth: 380,
+                    maxWidth: 380,
+                    maxHeight: 420,
+                  ),
+                  title: const Text('我的粉丝勋章'),
+                  content: showMedalList(context, response),
                 ),
-                title: const Text('我的粉丝勋章'),
-                content: showMedalList(context, response),
+                glass: (context) => GlassAlertDialog(
+                  contentPadding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 380,
+                    maxWidth: 380,
+                    maxHeight: 460,
+                  ),
+                  content: GlassDialogBody(
+                    title: '我的粉丝勋章',
+                    onCancel: Get.back,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 380),
+                      child: showMedalList(context, response, glass: true),
+                    ),
+                  ),
+                ),
               ),
             ),
           );
@@ -87,7 +107,11 @@ mixin LiveMedalMixin<T extends StatefulWidget>
     }
   }
 
-  Widget? showMedalList(BuildContext dialogCtx, List<FansMedalItem> response) {
+  Widget? showMedalList(
+    BuildContext dialogCtx,
+    List<FansMedalItem> response, {
+    bool glass = false,
+  }) {
     var length = response.length;
     final list = CustomScrollView(
       shrinkWrap: true,
@@ -104,6 +128,47 @@ mixin LiveMedalMixin<T extends StatefulWidget>
             }
 
             final item = response[index];
+            Future<void> onTap() async {
+              final isWearing = item.medal.wearingStatus == 1;
+              final updated = isWearing
+                  ? await medalController.onTakeOff(item, refresh: false)
+                  : await medalController.onWear(item, refresh: false);
+              if (!mounted) return;
+              if (updated) {
+                if (context.mounted) {
+                  (context as Element).markNeedsBuild();
+                }
+                final res = await liveController.getUserMedal();
+                if (!isWearing && res && mounted) {
+                  final medal = liveController.medal.rawValue;
+                  if (medal != null && medal.id != item.uinfoMedal.id) {
+                    SmartDialog.showToast('该直播间不支持展示其他粉丝牌');
+                  }
+                }
+              }
+            }
+
+            final medalIcon = ConstrainedBox(
+              constraints: const .new(minWidth: 60),
+              child: Align(
+                alignment: .centerLeft,
+                child: MedalWidget.fromMedalInfo(
+                  medal: item.uinfoMedal,
+                  padding: MedalWidget.mediumPadding,
+                ),
+              ),
+            );
+            if (glass) {
+              return SettingOverlayRow(
+                title: item.anchorInfo.nickName,
+                icon: medalIcon,
+                trailing: GlassRadioMark(
+                  value: item.medal.wearingStatus == 1,
+                  size: 20,
+                ),
+                onTap: onTap,
+              );
+            }
             return ListTile(
               dense: true,
               leading: Radio(
@@ -115,38 +180,11 @@ mixin LiveMedalMixin<T extends StatefulWidget>
                 visualDensity: .compact,
                 materialTapTargetSize: .shrinkWrap,
               ),
-              onTap: () async {
-                final isWearing = item.medal.wearingStatus == 1;
-                final updated = isWearing
-                    ? await medalController.onTakeOff(item, refresh: false)
-                    : await medalController.onWear(item, refresh: false);
-                if (!mounted) return;
-                if (updated) {
-                  if (context.mounted) {
-                    (context as Element).markNeedsBuild();
-                  }
-                  final res = await liveController.getUserMedal();
-                  if (!isWearing && res && mounted) {
-                    final medal = liveController.medal.rawValue;
-                    if (medal != null && medal.id != item.uinfoMedal.id) {
-                      SmartDialog.showToast('该直播间不支持展示其他粉丝牌');
-                    }
-                  }
-                }
-              },
+              onTap: onTap,
               title: Row(
                 spacing: 10,
                 children: [
-                  ConstrainedBox(
-                    constraints: const .new(minWidth: 60),
-                    child: Align(
-                      alignment: .centerLeft,
-                      child: MedalWidget.fromMedalInfo(
-                        medal: item.uinfoMedal,
-                        padding: MedalWidget.mediumPadding,
-                      ),
-                    ),
-                  ),
+                  medalIcon,
                   Text(
                     item.anchorInfo.nickName,
                     style: const TextStyle(fontSize: 14),

@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/video_progress_indicator.dart';
 import 'package:PiliPlus/common/widgets/select_mask.dart';
@@ -55,22 +56,37 @@ class DetailItem extends StatelessWidget {
 
   void showSegmentsDetail(BuildContext context) => showDialog(
     context: context,
-    builder: (context) => GlassSimpleDialog(
-      clipBehavior: .hardEdge,
-      contentPadding: const .symmetric(vertical: 10),
-      children: entry.segments!
-          .map(
-            (item) => ListTile(
-              dense: true,
-              title: Text(SegmentType.values.byName(item.category).title),
-              contentPadding: const .only(left: 16, right: 8),
-              subtitle: Text(
-                '${DurationUtils.formatDuration(item.segment.first / 1000)} 至 ${DurationUtils.formatDuration(item.segment[1] / 1000)}',
-                style: const TextStyle(fontSize: 13),
+    builder: (context) => GlassAdaptive(
+      material: (context) => GlassSimpleDialog(
+        clipBehavior: .hardEdge,
+        contentPadding: const .symmetric(vertical: 10),
+        children: entry.segments!
+            .map(
+              (item) => ListTile(
+                dense: true,
+                title: Text(SegmentType.values.byName(item.category).title),
+                contentPadding: const .only(left: 16, right: 8),
+                subtitle: Text(
+                  '${DurationUtils.formatDuration(item.segment.first / 1000)} 至 ${DurationUtils.formatDuration(item.segment[1] / 1000)}',
+                  style: const TextStyle(fontSize: 13),
+                ),
               ),
-            ),
-          )
-          .toList(),
+            )
+            .toList(),
+      ),
+      glass: (context) => GlassSimpleDialog(
+        clipBehavior: .hardEdge,
+        contentPadding: const .symmetric(vertical: 8),
+        children: entry.segments!
+            .map(
+              (item) => SettingOverlayRow(
+                title: SegmentType.values.byName(item.category).title,
+                subtitle:
+                    '${DurationUtils.formatDuration(item.segment.first / 1000)} 至 ${DurationUtils.formatDuration(item.segment[1] / 1000)}',
+              ),
+            )
+            .toList(),
+      ),
     ),
   );
 

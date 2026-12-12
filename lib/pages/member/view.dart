@@ -8,6 +8,7 @@ import 'package:PiliPlus/common/widgets/dynamic_sliver_app_bar/dynamic_sliver_ap
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
@@ -291,13 +292,10 @@ class _MemberPageState extends State<MemberPage> {
                         ],
                       );
                     }
-                    return ListTile(
+                    return GlassMenuRow(
+                      title: e.name!,
                       dense: true,
-                      title: Text(
-                        e.name!,
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                      subtitle: Padding(
+                      subtitleWidget: Padding(
                         padding: const .only(top: 2.0),
                         child: Text.rich(
                           style: TextStyle(fontSize: 12, color: scheme.outline),

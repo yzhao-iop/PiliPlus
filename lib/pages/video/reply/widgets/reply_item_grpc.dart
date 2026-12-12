@@ -11,6 +11,7 @@ import 'package:PiliPlus/common/widgets/emote_tooltip.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
@@ -1276,13 +1277,14 @@ class ReplyItemGrpc extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final errorColor = colorScheme.error;
-    final style = theme.textTheme.titleSmall!;
 
     return _morePanelLayout(
       context: context,
       items: [
         if (kDebugMode && GStorage.reply != null) ...[
-          ListTile(
+          GlassMenuRow(
+            title: 'save to local',
+            titleColor: colorScheme.primary,
             onTap: () {
               Get.back();
               GStorage.reply!.put(
@@ -1294,23 +1296,19 @@ class ReplyItemGrpc extends StatelessWidget {
                     .writeToBuffer(),
               );
             },
-            title: Text(
-              'save to local',
-              style: style.copyWith(color: colorScheme.primary),
-            ),
           ),
-          ListTile(
+          GlassMenuRow(
+            title: 'remove from local',
+            titleColor: colorScheme.primary,
             onTap: () {
               Get.back();
               onDelete?.call();
               GStorage.reply!.delete(item.id.toString());
             },
-            title: Text(
-              'remove from local',
-              style: style.copyWith(color: colorScheme.primary),
-            ),
           ),
-          ListTile(
+          GlassMenuRow(
+            title: 'save to local (x1000)',
+            titleColor: colorScheme.primary,
             onTap: () {
               Get.back();
               final oid = item.oid.toInt();
@@ -1324,14 +1322,14 @@ class ReplyItemGrpc extends StatelessWidget {
                 for (var i = oid; i < oid + 1000; i++) i.toString(): data,
               });
             },
-            title: Text(
-              'save to local (x1000)',
-              style: style.copyWith(color: colorScheme.primary),
-            ),
           ),
         ],
         if (ownerMid == upMid || ownerMid == item.member.mid)
-          ListTile(
+          GlassMenuRow(
+            title: '删除',
+            icon: Icons.delete_outlined,
+            iconColor: errorColor,
+            titleColor: errorColor,
             onTap: () async {
               Get.back();
               bool? isDelete = await showDialog<bool>(
@@ -1388,12 +1386,13 @@ class ReplyItemGrpc extends StatelessWidget {
                 SmartDialog.showToast('删除失败, $res');
               }
             },
-            minLeadingWidth: 0,
-            leading: Icon(Icons.delete_outlined, color: errorColor, size: 19),
-            title: Text('删除', style: style.copyWith(color: errorColor)),
           ),
         if (ownerMid.isZero)
-          ListTile(
+          GlassMenuRow(
+            title: '屏蔽',
+            icon: Icons.error_outline,
+            iconColor: errorColor,
+            titleColor: errorColor,
             onTap: () {
               Get.back();
               Pref.setBlackMid(item.mid.toInt());
@@ -1401,15 +1400,13 @@ class ReplyItemGrpc extends StatelessWidget {
               SmartDialog.showToast('屏蔽成功');
               return;
             },
-            minLeadingWidth: 0,
-            leading: Icon(Icons.error_outline, color: errorColor, size: 19),
-            title: Text(
-              '屏蔽',
-              style: TextStyle(fontSize: 14, color: errorColor),
-            ),
           )
         else
-          ListTile(
+          GlassMenuRow(
+            title: '举报',
+            icon: Icons.error_outline,
+            iconColor: errorColor,
+            titleColor: errorColor,
             onTap: () {
               Get.back();
 
@@ -1440,69 +1437,57 @@ class ReplyItemGrpc extends StatelessWidget {
                 },
               );
             },
-            minLeadingWidth: 0,
-            leading: Icon(Icons.error_outline, color: errorColor, size: 19),
-            title: Text('举报', style: style.copyWith(color: errorColor)),
           ),
         if (replyLevel == 1 && !isSubReply && ownerMid == upMid)
-          ListTile(
+          GlassMenuRow(
+            title: '${replyItem.replyControl.isUpTop ? '取消' : ''}置顶',
+            icon: Icons.vertical_align_top,
             onTap: () {
               Get.back();
               onToggleTop?.call(item);
             },
-            minLeadingWidth: 0,
-            leading: const Icon(Icons.vertical_align_top, size: 19),
-            title: Text(
-              '${replyItem.replyControl.isUpTop ? '取消' : ''}置顶',
-              style: style,
-            ),
           ),
-        ListTile(
+        GlassMenuRow(
+          title: '复制全部',
+          icon: Icons.copy_all_outlined,
           onTap: () {
             Get.back();
             Utils.copyText(message);
           },
-          minLeadingWidth: 0,
-          leading: const Icon(Icons.copy_all_outlined, size: 19),
-          title: Text('复制全部', style: style),
         ),
-        ListTile(
+        GlassMenuRow(
+          title: '自由复制',
+          icon: Icons.copy_outlined,
           onTap: () {
             Get.back();
             showReplyCopyDialog(context, message, item.content.emotes);
           },
-          minLeadingWidth: 0,
-          leading: const Icon(Icons.copy_outlined, size: 19),
-          title: Text('自由复制', style: style),
         ),
-        ListTile(
+        GlassMenuRow(
+          title: '保存评论',
+          icon: Icons.save_alt,
           onTap: () {
             Get.back();
             SavePanel.toSavePanel(upMid: upMid, item: item);
           },
-          minLeadingWidth: 0,
-          leading: const Icon(Icons.save_alt, size: 19),
-          title: Text('保存评论', style: style),
         ),
         if (getReplyChain != null && item.id != item.root)
-          ListTile(
+          GlassMenuRow(
+            title: '保存评论链',
+            icon: Icons.save_alt,
             onTap: () {
               Get.back();
               SavePanel.toSavePanel(upMid: upMid, item: getReplyChain!());
             },
-            minLeadingWidth: 0,
-            leading: const Icon(Icons.save_alt, size: 19),
-            title: Text('保存评论链', style: style),
           ),
         if (kDebugMode || item.mid == ownerMid)
-          ListTile(
+          GlassMenuRow(
+            title: '检查评论',
+            icon: CustomIcons.shield_reply,
             onTap: () {
               Get.back();
               onCheckReply?.call(item);
             },
-            minLeadingWidth: 0,
-            leading: const Icon(CustomIcons.shield_reply, size: 19),
-            title: Text('检查评论', style: style),
           ),
       ],
     );

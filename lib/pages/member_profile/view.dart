@@ -3,6 +3,7 @@ import 'dart:io' show File;
 
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -26,7 +27,6 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:dio/dio.dart';
 import 'package:easy_debounce/easy_throttle.dart';
-import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:image_cropper/image_cropper.dart';
@@ -242,14 +242,37 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   Widget _sexDialog(int current) {
-    return GlassSimpleDialog(
-      clipBehavior: Clip.hardEdge,
-      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-      children: [
-        _sexDialogItem(1, current, '男'),
-        _sexDialogItem(0, current, '保密'),
-        _sexDialogItem(2, current, '女'),
-      ],
+    return GlassAdaptive(
+      material: (context) => GlassSimpleDialog(
+        clipBehavior: Clip.hardEdge,
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        children: [
+          _sexDialogItem(1, current, '男'),
+          _sexDialogItem(0, current, '保密'),
+          _sexDialogItem(2, current, '女'),
+        ],
+      ),
+      glass: (context) => GlassSimpleDialog(
+        clipBehavior: Clip.hardEdge,
+        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+        children: [
+          _sexOverlayRow(1, current, '男'),
+          _sexOverlayRow(0, current, '保密'),
+          _sexOverlayRow(2, current, '女'),
+        ],
+      ),
+    );
+  }
+
+  Widget _sexOverlayRow(int sex, int current, String text) {
+    return SettingOverlayRow(
+      title: text,
+      enabled: current != sex,
+      selected: current == sex,
+      onTap: () {
+        Get.back();
+        _update(type: ProfileType.sex, datum: sex);
+      },
     );
   }
 
@@ -276,63 +299,32 @@ class _EditProfilePageState extends State<EditProfilePage> {
     );
   }
 
-  void _editDialog({
+  Future<void> _editDialog({
     required ProfileType type,
     required String title,
     required String text,
-  }) {
-    _textController.text = text;
+  }) async {
     final lines = type == ProfileType.uname ? 1 : 4;
-    showDialog(
+    final value = await showGlassInputDialog(
       context: context,
-      builder: (BuildContext context) {
-        final theme = Theme.of(context);
-        return GlassAlertDialog(
-          title: Text('修改$title'),
-          content: TextField(
-            controller: _textController,
-            minLines: lines,
-            maxLines: lines,
-            autofocus: true,
-            style: const TextStyle(fontSize: 14),
-            textInputAction: type == ProfileType.sign
-                ? TextInputAction.newline
-                : null,
-            inputFormatters: [
-              LengthLimitingTextInputFormatter(
-                type == ProfileType.uname ? 16 : 70,
-              ),
-            ],
-            decoration: InputDecoration(
-              hintText: text,
-              hintStyle: TextStyle(
-                fontSize: 14,
-                color: theme.colorScheme.outline,
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: Get.back,
-              child: Text(
-                '取消',
-                style: TextStyle(color: theme.colorScheme.outline),
-              ),
-            ),
-            TextButton(
-              onPressed: () {
-                if (_textController.text == text) {
-                  SmartDialog.showToast('与原$title相同');
-                } else {
-                  _update(type: type);
-                }
-              },
-              child: const Text('确定'),
-            ),
-          ],
-        );
+      title: '修改$title',
+      initialValue: text,
+      hintText: text,
+      minLines: lines,
+      maxLines: lines,
+      maxLength: type == ProfileType.uname ? 16 : 70,
+      autofocus: true,
+      onConfirm: (value) {
+        if (value == text) {
+          SmartDialog.showToast('与原$title相同');
+          return false;
+        }
+        return true;
       },
-    ).whenComplete(_textController.clear);
+    );
+    if (value == null) return;
+    _textController.text = value;
+    await _update(type: type);
   }
 
   Future<void> _update({

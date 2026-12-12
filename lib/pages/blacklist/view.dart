@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/glass_fab.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -127,28 +128,24 @@ class _BlackListPageState extends State<BlackListPage>
     setState(() {});
   }
 
-  void _showAddMidDialog() {
-    var text = '';
-    showConfirmDialog(
+  Future<void> _showAddMidDialog() async {
+    final mid = await showGlassInputDialog(
       context: context,
-      title: const Text('屏蔽用户'),
-      content: TextField(
-        autofocus: true,
-        textInputAction: .done,
-        keyboardType: .number,
-        onChanged: (value) => text = value,
-        onSubmitted: (value) {
-          Get.back();
-          _onAddMid(value);
-        },
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: const InputDecoration(
-          labelText: 'UID',
-          border: OutlineInputBorder(),
-        ),
-      ),
-      onConfirm: () => _onAddMid(text),
+      title: '屏蔽用户',
+      labelText: 'UID',
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      onConfirm: (value) {
+        if (value.isEmpty) {
+          SmartDialog.showToast('请输入 UID');
+          return false;
+        }
+        return true;
+      },
     );
+    if (mid != null) {
+      _onAddMid(mid);
+    }
   }
 
   void _showImportExportDialog() {

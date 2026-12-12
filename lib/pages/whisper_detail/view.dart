@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/flutter/chat_list_view.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/text_field.dart';
 import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -230,31 +231,55 @@ class _WhisperDetailPageState
     Feedback.forLongPress(context);
     showDialog(
       context: context,
-      builder: (context) => GlassAlertDialog(
-        clipBehavior: Clip.hardEdge,
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        content: isOwner
-            ? ListTile(
-                onTap: () {
-                  Get.back();
+      builder: (context) => GlassAdaptive(
+        material: (context) => GlassAlertDialog(
+          clipBehavior: Clip.hardEdge,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          content: isOwner
+              ? ListTile(
+                  onTap: () {
+                    Get.back();
+                    _whisperDetailController.sendMsg(
+                      message: '${item.msgKey}',
+                      onClearText: editController.clear,
+                      msgType: .EN_MSG_TYPE_DRAW_BACK,
+                      index: index,
+                    );
+                  },
+                  dense: true,
+                  title: const Text('撤回', style: TextStyle(fontSize: 14)),
+                )
+              : ListTile(
+                  onTap: () {
+                    Get.back();
+                    onReport(item);
+                  },
+                  dense: true,
+                  title: const Text('举报', style: TextStyle(fontSize: 14)),
+                ),
+        ),
+        glass: (context) => GlassSimpleDialog(
+          clipBehavior: Clip.hardEdge,
+          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+          children: [
+            SettingOverlayRow(
+              title: isOwner ? '撤回' : '举报',
+              onTap: () {
+                Get.back();
+                if (isOwner) {
                   _whisperDetailController.sendMsg(
                     message: '${item.msgKey}',
                     onClearText: editController.clear,
                     msgType: .EN_MSG_TYPE_DRAW_BACK,
                     index: index,
                   );
-                },
-                dense: true,
-                title: const Text('撤回', style: TextStyle(fontSize: 14)),
-              )
-            : ListTile(
-                onTap: () {
-                  Get.back();
+                } else {
                   onReport(item);
-                },
-                dense: true,
-                title: const Text('举报', style: TextStyle(fontSize: 14)),
-              ),
+                }
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

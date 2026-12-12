@@ -46,7 +46,9 @@ class ImSettingsItem extends StatelessWidget {
       if (glass) {
         return SettingOverlayRow(
           title: title,
-          subtitle: subtitle,
+          // Wrapped rather than ellipsised: the IM server's descriptions run
+          // past one line of the popover and the Material row wraps them too.
+          subtitleWidget: subtitle == null ? null : Text(subtitle),
           trailing: trailing,
           selected: selected,
           onTap: onTap,

@@ -4,12 +4,12 @@ import 'dart:io';
 import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
-import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/utils/accounts.dart';
@@ -65,26 +65,28 @@ class _AboutPageState extends State<AboutPage> {
     });
   }
 
-  void _showDialog() => showDialog(
-    context: context,
-    builder: (context) => GlassAlertDialog(
-      constraints: Style.dialogFixedConstraints,
-      content: TextField(
-        autofocus: true,
-        onSubmitted: (value) {
-          Get.back();
-          if (value.isNotEmpty) {
-            PiliScheme.routePushFromUrl(value);
-          }
-        },
-      ),
-    ),
-  );
+  Future<void> _showDialog() async {
+    final value = await showGlassInputDialog(
+      context: context,
+      title: '打开链接',
+      hintText: 'https://',
+      keyboardType: TextInputType.url,
+      onConfirm: (value) {
+        if (value.isEmpty) {
+          SmartDialog.showToast('请输入链接');
+          return false;
+        }
+        return true;
+      },
+    );
+    if (value != null) {
+      PiliScheme.routePushFromUrl(value);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const style = TextStyle(fontSize: 15);
     final outline = theme.colorScheme.outline;
     final subTitleStyle = TextStyle(fontSize: 13, color: outline);
     final showAppBar = widget.showAppBar;
@@ -273,6 +275,7 @@ Commit Hash: ${BuildConfig.commitHash}''',
                   title: const Text('是否重置所有设置？'),
                   children: [
                     DialogOption(
+                      child: Text('重置可导出的设置'),
                       onPressed: () async {
                         Get.back();
                         await Future.wait([
@@ -281,15 +284,14 @@ Commit Hash: ${BuildConfig.commitHash}''',
                         ]);
                         SmartDialog.showToast('重置成功');
                       },
-                      child: const Text('重置可导出的设置', style: style),
                     ),
                     DialogOption(
+                      child: Text('重置所有数据（含登录信息）'),
                       onPressed: () async {
                         Get.back();
                         await GStorage.clear();
                         SmartDialog.showToast('重置成功');
                       },
-                      child: const Text('重置所有数据（含登录信息）', style: style),
                     ),
                   ],
                 );

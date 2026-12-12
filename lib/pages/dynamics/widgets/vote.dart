@@ -4,6 +4,9 @@ import 'package:PiliPlus/common/widgets/avatars.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_option_row.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/http/dynamics.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -161,53 +164,126 @@ class _VotePanelState extends State<VotePanel> {
                     context: context,
                     builder: (context) {
                       final colorScheme = ColorScheme.of(context);
-                      return GlassSimpleDialog(
-                        clipBehavior: .hardEdge,
-                        title: const Text('关注的人的投票'),
-                        contentPadding: const .only(bottom: 12),
-                        titlePadding: const .fromLTRB(20, 20, 20, 10),
-                        children: list
-                            .map(
-                              (e) => ListTile(
-                                dense: true,
-                                onTap: () =>
-                                    Get.toNamed('/member?mid=${e.mid}'),
-                                leading: NetworkImgLayer(
-                                  src: e.face,
-                                  width: 40,
-                                  height: 40,
-                                  type: .avatar,
+                      return GlassAdaptive(
+                        material: (context) => GlassSimpleDialog(
+                          clipBehavior: .hardEdge,
+                          title: const Text('关注的人的投票'),
+                          contentPadding: const .only(bottom: 12),
+                          titlePadding: const .fromLTRB(20, 20, 20, 10),
+                          children: list
+                              .map(
+                                (e) => ListTile(
+                                  dense: true,
+                                  onTap: () =>
+                                      Get.toNamed('/member?mid=${e.mid}'),
+                                  leading: NetworkImgLayer(
+                                    src: e.face,
+                                    width: 40,
+                                    height: 40,
+                                    type: .avatar,
+                                  ),
+                                  title: Text.rich(
+                                    style: const TextStyle(fontSize: 13),
+                                    TextSpan(
+                                      children: [
+                                        TextSpan(text: e.name),
+                                        TextSpan(
+                                          text: ' 投给了',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: colorScheme.outline,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    style: const TextStyle(fontSize: 13),
+                                    e.votes
+                                        .map(
+                                          (vote) => _voteInfo.options
+                                              .firstWhereOrNull(
+                                                (e) => e.optIdx == vote,
+                                              )
+                                              ?.optDesc,
+                                        )
+                                        .join('、'),
+                                  ),
                                 ),
-                                title: Text.rich(
-                                  style: const TextStyle(fontSize: 13),
-                                  TextSpan(
+                              )
+                              .toList(),
+                        ),
+                        glass: (context) => GlassSimpleDialog(
+                          clipBehavior: .hardEdge,
+                          title: const Text('关注的人的投票'),
+                          contentPadding: const .only(bottom: 12),
+                          titlePadding: const .fromLTRB(20, 20, 20, 10),
+                          constraints: const BoxConstraints.tightFor(
+                            width: GlassOverlayMetrics.popoverWidth,
+                          ),
+                          children: list
+                              .map(
+                                (e) => GlassOptionRow(
+                                  onPressed: () =>
+                                      Get.toNamed('/member?mid=${e.mid}'),
+                                  child: Row(
                                     children: [
-                                      TextSpan(text: e.name),
-                                      TextSpan(
-                                        text: ' 投给了',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: colorScheme.outline,
+                                      NetworkImgLayer(
+                                        src: e.face,
+                                        width: 40,
+                                        height: 40,
+                                        type: .avatar,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          mainAxisSize: .min,
+                                          crossAxisAlignment: .start,
+                                          children: [
+                                            Text.rich(
+                                              style: const TextStyle(
+                                                fontSize: 13,
+                                              ),
+                                              TextSpan(
+                                                children: [
+                                                  TextSpan(text: e.name),
+                                                  TextSpan(
+                                                    text: ' 投给了',
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      color: colorScheme
+                                                          .outline,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            Text(
+                                              style: const TextStyle(
+                                                fontSize: 13,
+                                              ),
+                                              e.votes
+                                                  .map(
+                                                    (vote) => _voteInfo
+                                                        .options
+                                                        .firstWhereOrNull(
+                                                          (e) =>
+                                                              e.optIdx ==
+                                                              vote,
+                                                        )
+                                                        ?.optDesc,
+                                                  )
+                                                  .join('、'),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                                subtitle: Text(
-                                  style: const TextStyle(fontSize: 13),
-                                  e.votes
-                                      .map(
-                                        (vote) => _voteInfo.options
-                                            .firstWhereOrNull(
-                                              (e) => e.optIdx == vote,
-                                            )
-                                            ?.optDesc,
-                                      )
-                                      .join('、'),
-                                ),
-                              ),
-                            )
-                            .toList(),
+                              )
+                              .toList(),
+                        ),
                       );
                     },
                   );

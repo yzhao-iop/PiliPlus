@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -36,7 +37,6 @@ class SponsorBlockPage extends StatefulWidget {
 
 class _SponsorBlockPageState extends State<SponsorBlockPage> {
   final _url = 'https://github.com/yingluom/BilibiliSponsorBlock';
-  final _textController = TextEditingController();
   double _blockLimit = Pref.blockLimit;
   final _blockSettings = Pref.blockSettings;
   final List<Color> _blockColor = Pref.blockColor;
@@ -58,12 +58,6 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     _checkServerStatus();
     _getUserInfo();
     _refreshLocalDb();
-  }
-
-  @override
-  void dispose() {
-    _textController.dispose();
-    super.dispose();
   }
 
   Future<void> _refreshLocalDb() async {
@@ -165,43 +159,29 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     builder: (context) {
       return ListTile(
         dense: true,
-        onTap: () {
-          _textController.text = _blockLimit.toString();
-          showDialog(
+        onTap: () async {
+          final result = await showGlassInputDialog(
             context: context,
-            builder: (_) => GlassAlertDialog(
-              title: Text('最短片段时长', style: titleStyle),
-              content: TextFormField(
-                keyboardType: const .numberWithOptions(decimal: true),
-                controller: _textController,
-                autofocus: true,
-                decoration: const InputDecoration(suffixText: 's'),
-                inputFormatters: FilteringText.decimal,
-              ),
-              actions: [
-                TextButton(
-                  onPressed: Get.back,
-                  child: Text(
-                    '取消',
-                    style: TextStyle(color: theme.colorScheme.outline),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () {
-                    try {
-                      _blockLimit = double.parse(_textController.text);
-                      Get.back();
-                      setting.put(SettingBoxKey.blockLimit, _blockLimit);
-                      (context as Element).markNeedsBuild();
-                    } catch (e) {
-                      SmartDialog.showToast(e.toString());
-                    }
-                  },
-                  child: const Text('确定'),
-                ),
-              ],
-            ),
+            title: '最短片段时长',
+            description: '忽略短于此时长的片段',
+            initialValue: _blockLimit.toString(),
+            suffixText: 's',
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: FilteringText.decimal,
+            onConfirm: (value) {
+              if (double.tryParse(value) == null) {
+                SmartDialog.showToast('请输入数字');
+                return false;
+              }
+              return true;
+            },
           );
+          if (result == null || !context.mounted) {
+            return;
+          }
+          _blockLimit = double.parse(result);
+          setting.put(SettingBoxKey.blockLimit, _blockLimit);
+          (context as Element).markNeedsBuild();
         },
         title: Text('最短片段时长', style: titleStyle),
         subtitle: Text(
@@ -233,65 +213,38 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
         dense: true,
         title: Text('用户ID', style: titleStyle),
         subtitle: Text(_userId, style: subTitleStyle),
-        onTap: () {
-          final key = GlobalKey<FormFieldState<String>>();
-          _textController.text = _userId;
-          showDialog(
+        onTap: () async {
+          final result = await showGlassInputDialog(
             context: context,
-            builder: (_) {
-              return GlassAlertDialog(
-                title: Text('用户ID', style: titleStyle),
-                content: TextFormField(
-                  key: key,
-                  minLines: 1,
-                  maxLines: 4,
-                  autofocus: true,
-                  controller: _textController,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[a-fA-F\d-]+')),
-                  ],
-                  decoration: const InputDecoration(errorMaxLines: 2),
-                  validator: (value) {
-                    if (!Pref.blockUserIDRegExp.hasMatch(value ?? '')) {
-                      return '用户ID必须为UUID格式的安装令牌';
-                    }
-                    return null;
-                  },
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () {
-                      Get.back();
-                      _userId = const UuidV4().generate().toLowerCase();
-                      setting.put(SettingBoxKey.blockUserID, _userId);
-                      (context as Element).markNeedsBuild();
-                    },
-                    child: const Text('随机'),
-                  ),
-                  TextButton(
-                    onPressed: Get.back,
-                    child: Text(
-                      '取消',
-                      style: TextStyle(
-                        color: theme.colorScheme.outline,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      if (key.currentState?.validate() == true) {
-                        Get.back();
-                        _userId = _textController.text.toLowerCase();
-                        setting.put(SettingBoxKey.blockUserID, _userId);
-                        (context as Element).markNeedsBuild();
-                      }
-                    },
-                    child: const Text('确定'),
-                  ),
-                ],
-              );
+            title: '用户ID',
+            initialValue: _userId,
+            minLines: 1,
+            maxLines: 4,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[a-fA-F\d-]+')),
+            ],
+            leadingActionText: '随机',
+            onLeadingAction: () {
+              _userId = const UuidV4().generate().toLowerCase();
+              setting.put(SettingBoxKey.blockUserID, _userId);
+              if (context.mounted) {
+                (context as Element).markNeedsBuild();
+              }
+            },
+            onConfirm: (value) {
+              if (!Pref.blockUserIDRegExp.hasMatch(value)) {
+                SmartDialog.showToast('用户ID必须为UUID格式的安装令牌');
+                return false;
+              }
+              return true;
             },
           );
+          if (result == null || !context.mounted) {
+            return;
+          }
+          _userId = result.toLowerCase();
+          setting.put(SettingBoxKey.blockUserID, _userId);
+          (context as Element).markNeedsBuild();
         },
       );
     },

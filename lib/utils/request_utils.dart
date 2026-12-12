@@ -1,10 +1,11 @@
 import 'dart:convert' show jsonEncode;
 import 'dart:math';
 
-import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:PiliPlus/grpc/bilibili/im/type.pbenum.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
@@ -39,7 +40,6 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
-import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -106,21 +106,13 @@ abstract final class RequestUtils {
     BuildContext context,
     ValueChanged<({int tagid, String tagName})> onSuccess,
   ) async {
-    String tagName = '';
-    final onCreate = await showConfirmDialog(
+    final tagName = await showGlassInputDialog(
       context: context,
-      title: const Text('新建分组'),
-      content: TextFormField(
-        autofocus: true,
-        initialValue: tagName,
-        onChanged: (value) => tagName = value,
-        inputFormatters: [
-          LengthLimitingTextInputFormatter(16),
-        ],
-        decoration: const InputDecoration(border: OutlineInputBorder()),
-      ),
+      title: '新建分组',
+      maxLength: 16,
+      autofocus: true,
     );
-    if (onCreate) {
+    if (tagName != null) {
       final res = await MemberHttp.createFollowTag(tagName);
       if (res case Success(:final response)) {
         onSuccess((tagid: response, tagName: tagName));
@@ -445,89 +437,124 @@ abstract final class RequestUtils {
         final list = response.list;
         if (list == null || list.isEmpty) return;
         int? checkedId;
+
+        void confirm() {
+          if (checkedId != null) {
+            final isFav = ctr is BaseFavController;
+            final removeList = isFav
+                ? ctr.allChecked.toList().reversed.toSet()
+                : ctr.allChecked.toSet();
+            SmartDialog.showLoading();
+            FavHttp.copyOrMoveFav(
+              isCopy: isCopy,
+              isFav: isFav,
+              srcMediaId: mediaId,
+              tarMediaId: checkedId,
+              resources: removeList
+                  .map(
+                    (e) => switch (e) {
+                      LaterItemModel _ => e.aid,
+                      FavDetailItemModel _ => '${e.id}:${e.type}',
+                      _ => throw UnsupportedError(e.toString()),
+                    },
+                  )
+                  .join(','),
+              mid: isCopy ? mid : null,
+            ).then((res) {
+              if (res.isSuccess) {
+                ctr.handleSelect(checked: false);
+                if (!isCopy) {
+                  ctr.loadingState
+                    ..value.data!.removeWhere(removeList.contains)
+                    ..refresh();
+                  if (isFav) {
+                    (ctr as BaseFavController).updateCount?.call(
+                      removeList.length,
+                    );
+                  }
+                }
+                SmartDialog.dismiss();
+                SmartDialog.showToast('${isCopy ? '复制' : '移动'}成功');
+                Get.back();
+              } else {
+                SmartDialog.dismiss();
+                res.toast();
+              }
+            });
+          }
+        }
+
         showDialog(
           context: context,
           builder: (context) {
-            return GlassAlertDialog(
-              title: Text('${isCopy ? '复制' : '移动'}到'),
-              contentPadding: const EdgeInsets.only(top: 5),
-              content: SingleChildScrollView(
-                child: RadioGroup(
-                  onChanged: (value) {
-                    checkedId = value;
-                    (context as Element).markNeedsBuild();
-                  },
-                  groupValue: checkedId,
-                  child: Column(
-                    children: list.map((item) {
-                      return RadioListTile<int>(
-                        dense: true,
-                        title: Text(item.title),
-                        value: item.id,
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: Get.back,
-                  child: Text(
-                    '取消',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.outline,
+            return GlassAdaptive(
+              material: (context) => GlassAlertDialog(
+                title: Text('${isCopy ? '复制' : '移动'}到'),
+                contentPadding: const EdgeInsets.only(top: 5),
+                content: SingleChildScrollView(
+                  child: RadioGroup(
+                    onChanged: (value) {
+                      checkedId = value;
+                      (context as Element).markNeedsBuild();
+                    },
+                    groupValue: checkedId,
+                    child: Column(
+                      children: list.map((item) {
+                        return RadioListTile<int>(
+                          dense: true,
+                          title: Text(item.title),
+                          value: item.id,
+                        );
+                      }).toList(),
                     ),
                   ),
                 ),
-                TextButton(
-                  onPressed: () {
-                    if (checkedId != null) {
-                      final isFav = ctr is BaseFavController;
-                      final removeList = isFav
-                          ? ctr.allChecked.toList().reversed.toSet()
-                          : ctr.allChecked.toSet();
-                      SmartDialog.showLoading();
-                      FavHttp.copyOrMoveFav(
-                        isCopy: isCopy,
-                        isFav: isFav,
-                        srcMediaId: mediaId,
-                        tarMediaId: checkedId,
-                        resources: removeList
-                            .map(
-                              (e) => switch (e) {
-                                LaterItemModel _ => e.aid,
-                                FavDetailItemModel _ => '${e.id}:${e.type}',
-                                _ => throw UnsupportedError(e.toString()),
-                              },
-                            )
-                            .join(','),
-                        mid: isCopy ? mid : null,
-                      ).then((res) {
-                        if (res.isSuccess) {
-                          ctr.handleSelect(checked: false);
-                          if (!isCopy) {
-                            ctr.loadingState
-                              ..value.data!.removeWhere(removeList.contains)
-                              ..refresh();
-                            if (isFav) {
-                              (ctr as BaseFavController).updateCount?.call(
-                                removeList.length,
-                              );
-                            }
-                          }
-                          SmartDialog.dismiss();
-                          SmartDialog.showToast('${isCopy ? '复制' : '移动'}成功');
-                          Get.back();
-                        } else {
-                          SmartDialog.dismiss();
-                          res.toast();
-                        }
-                      });
-                    }
-                  },
-                  child: const Text('确认'),
+                actions: [
+                  TextButton(
+                    onPressed: Get.back,
+                    child: Text(
+                      '取消',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: confirm,
+                    child: const Text('确认'),
+                  ),
+                ],
+              ),
+              glass: (context) => GlassAlertDialog(
+                constraints: const BoxConstraints.tightFor(
+                  width: GlassOverlayMetrics.popoverWidth,
                 ),
-              ],
+                contentPadding: EdgeInsets.zero,
+                content: GlassDialogBody(
+                  title: '${isCopy ? '复制' : '移动'}到',
+                  onCancel: Get.back,
+                  onConfirm: confirm,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 380),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final item in list)
+                            SettingOverlayRow(
+                              title: item.title,
+                              selected: checkedId == item.id,
+                              onTap: () {
+                                checkedId = item.id;
+                                (context as Element).markNeedsBuild();
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             );
           },
         );

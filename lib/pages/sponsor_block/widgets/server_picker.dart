@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/utils/sponsor_block_server.dart';
@@ -174,37 +176,24 @@ class _ServerPickerDialogState extends State<_ServerPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
+    return GlassAdaptive(
+      material: _materialDialog,
+      glass: _glassDialog,
+    );
+  }
+
+  Widget _materialDialog(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     return GlassAlertDialog(
       title: Text('服务器地址', style: widget.titleStyle),
       contentPadding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 420),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.allowDisable) _disabledRow(context),
-              for (final preset in _presets)
-                _serverRow(
-                  context,
-                  name: preset.name,
-                  url: SponsorBlockServer.normalize(preset.url),
-                ),
-              const Divider(height: 20),
-              _customField(context),
-            ],
-          ),
-        ),
-      ),
+      content: _body(context, glass: false),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text(
             '取消',
-            style: TextStyle(color: colorScheme.outline),
+            style: TextStyle(color: theme.colorScheme.outline),
           ),
         ),
         TextButton(onPressed: _confirm, child: const Text('确定')),
@@ -212,21 +201,82 @@ class _ServerPickerDialogState extends State<_ServerPickerDialog> {
     );
   }
 
+  Widget _glassDialog(BuildContext context) {
+    return GlassAlertDialog(
+      constraints: const BoxConstraints.tightFor(
+        width: GlassOverlayMetrics.popoverWidth,
+      ),
+      contentPadding: EdgeInsets.zero,
+      content: GlassDialogBody(
+        title: '服务器地址',
+        onCancel: () => Navigator.pop(context),
+        onConfirm: _confirm,
+        child: _body(context, glass: true),
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context, {required bool glass}) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 420),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.allowDisable) _disabledRow(context, glass: glass),
+            for (final preset in _presets)
+              _serverRow(
+                context,
+                glass: glass,
+                name: preset.name,
+                url: SponsorBlockServer.normalize(preset.url),
+              ),
+            if (glass)
+              const SizedBox(height: 4)
+            else
+              const Divider(height: 20),
+            _customField(context, glass: glass),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _serverRow(
     BuildContext context, {
+    required bool glass,
     required String name,
     required String url,
   }) {
     final theme = Theme.of(context);
     final selected = !_customSelected && _selected == url;
+    void onTap() => setState(() {
+      _customSelected = false;
+      _selected = url;
+      _customController.clear();
+    });
+    if (glass) {
+      return SettingOverlayRow(
+        title: name,
+        // A self-hosted address is longer than the row; let it wrap so the
+        // user can still tell two servers apart.
+        subtitleWidget: Text(url),
+        icon: selected
+            ? Icon(
+                Icons.check,
+                size: GlassOverlayMetrics.checkSize,
+                color: theme.colorScheme.primary,
+              )
+            : const SizedBox(width: GlassOverlayMetrics.checkSize),
+        trailing: _probeChip(context, url),
+        onTap: onTap,
+      );
+    }
     return ListTile(
       contentPadding: EdgeInsets.zero,
       dense: true,
-      onTap: () => setState(() {
-        _customSelected = false;
-        _selected = url;
-        _customController.clear();
-      }),
+      onTap: onTap,
       leading: Icon(
         selected ? Icons.check_circle : Icons.circle_outlined,
         size: 20,
@@ -245,17 +295,32 @@ class _ServerPickerDialogState extends State<_ServerPickerDialog> {
     );
   }
 
-  Widget _disabledRow(BuildContext context) {
+  Widget _disabledRow(BuildContext context, {required bool glass}) {
     final theme = Theme.of(context);
     final selected = !_customSelected && _selected.isEmpty;
+    void onTap() => setState(() {
+      _customSelected = false;
+      _selected = '';
+      _customController.clear();
+    });
+    if (glass) {
+      return SettingOverlayRow(
+        title: '不启用',
+        subtitle: '只使用主服务器',
+        icon: selected
+            ? Icon(
+                Icons.check,
+                size: GlassOverlayMetrics.checkSize,
+                color: theme.colorScheme.primary,
+              )
+            : const SizedBox(width: GlassOverlayMetrics.checkSize),
+        onTap: onTap,
+      );
+    }
     return ListTile(
       contentPadding: EdgeInsets.zero,
       dense: true,
-      onTap: () => setState(() {
-        _customSelected = false;
-        _selected = '';
-        _customController.clear();
-      }),
+      onTap: onTap,
       leading: Icon(
         selected ? Icons.check_circle : Icons.circle_outlined,
         size: 20,
@@ -271,9 +336,62 @@ class _ServerPickerDialogState extends State<_ServerPickerDialog> {
     );
   }
 
-  Widget _customField(BuildContext context) {
+  Widget _customField(BuildContext context, {required bool glass}) {
     final theme = Theme.of(context);
     final typed = SponsorBlockServer.normalize(_customController.text);
+    void onChanged(String text) {
+      final value = SponsorBlockServer.normalize(text);
+      setState(() {
+        _customSelected = true;
+        if (value.isNotEmpty) {
+          _selected = value;
+        }
+      });
+    }
+
+    void onSubmitted(String text) {
+      final value = SponsorBlockServer.normalize(text);
+      if (value.isNotEmpty) {
+        _startProbe(value);
+      }
+    }
+
+    if (glass) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  _customSelected ? Icons.check : Icons.circle_outlined,
+                  size: GlassOverlayMetrics.checkSize,
+                  color: _customSelected
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.outline,
+                ),
+                const SizedBox(width: GlassOverlayMetrics.iconGap),
+                const Text(
+                  '自定义',
+                  style: TextStyle(fontSize: GlassOverlayMetrics.titleSize),
+                ),
+                const Spacer(),
+                if (typed.isNotEmpty) _probeChip(context, typed),
+              ],
+            ),
+            const SizedBox(height: 8),
+            GlassTextField(
+              controller: _customController,
+              hintText: 'https://example.com/community',
+              keyboardType: TextInputType.url,
+              onChanged: onChanged,
+              onSubmitted: onSubmitted,
+            ),
+          ],
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -302,21 +420,8 @@ class _ServerPickerDialogState extends State<_ServerPickerDialog> {
             hintText: 'https://example.com/community',
             border: OutlineInputBorder(),
           ),
-          onChanged: (text) {
-            final value = SponsorBlockServer.normalize(text);
-            setState(() {
-              _customSelected = true;
-              if (value.isNotEmpty) {
-                _selected = value;
-              }
-            });
-          },
-          onSubmitted: (text) {
-            final value = SponsorBlockServer.normalize(text);
-            if (value.isNotEmpty) {
-              _startProbe(value);
-            }
-          },
+          onChanged: onChanged,
+          onSubmitted: onSubmitted,
         ),
       ],
     );

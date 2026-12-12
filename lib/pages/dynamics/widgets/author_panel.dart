@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/common/widgets/translucent_row.dart';
 import 'package:PiliPlus/http/constants.dart';
@@ -297,46 +298,37 @@ class AuthorPanel extends StatelessWidget {
                 ),
               ),
               if (bvid != null)
-                ListTile(
+                GlassMenuRow(
+                  title: '稍后再看',
+                  icon: Icons.watch_later_outlined,
                   onTap: () {
                     Get.back();
                     UserHttp.toViewLater(bvid: bvid);
                   },
-                  minLeadingWidth: 0,
-                  leading: const Icon(Icons.watch_later_outlined, size: 19),
-                  title: Text(
-                    '稍后再看',
-                    style: theme.textTheme.titleSmall,
-                  ),
                 ),
-              ListTile(
+              GlassMenuRow(
+                title: '保存动态',
+                icon: Icons.save_alt,
                 onTap: () {
                   Get.back();
                   SavePanel.toSavePanel(item: item);
                 },
-                minLeadingWidth: 0,
-                leading: const Icon(Icons.save_alt, size: 19),
-                title: Text('保存动态', style: theme.textTheme.titleSmall!),
               ),
-              ListTile(
-                title: Text(
-                  '分享动态',
-                  style: theme.textTheme.titleSmall,
-                ),
-                leading: const Icon(Icons.share_outlined, size: 19),
+              GlassMenuRow(
+                title: '分享动态',
+                icon: Icons.share_outlined,
                 onTap: () {
                   Get.back();
                   ShareUtils.shareText(
                     '${HttpString.opusBaseUrl}/${item.idStr}',
                   );
                 },
-                minLeadingWidth: 0,
               ),
               if (BiliUtils.isDynOrArticle(commentType) &&
                   item.modules.moduleDynamic?.major?.blocked == null)
-                ListTile(
-                  title: Text('分享至消息', style: theme.textTheme.titleSmall),
-                  leading: const Icon(Icons.forward_to_inbox, size: 19),
+                GlassMenuRow(
+                  title: '分享至消息',
+                  icon: Icons.forward_to_inbox,
                   onTap: () {
                     Get.back();
                     try {
@@ -371,14 +363,10 @@ class AuthorPanel extends StatelessWidget {
                       SmartDialog.showToast(e.toString());
                     }
                   },
-                  minLeadingWidth: 0,
                 ),
-              ListTile(
-                title: Text(
-                  '临时屏蔽：${moduleAuthor.name}',
-                  style: theme.textTheme.titleSmall,
-                ),
-                leading: const Icon(Icons.visibility_off_outlined, size: 19),
+              GlassMenuRow(
+                title: '临时屏蔽：${moduleAuthor.name}',
+                icon: Icons.visibility_off_outlined,
                 onTap: () {
                   Get.back();
                   onBlock?.call();
@@ -391,10 +379,11 @@ class AuthorPanel extends StatelessWidget {
                     );
                   } catch (_) {}
                 },
-                minLeadingWidth: 0,
               ),
               if (kDebugMode || moduleAuthor.mid == Accounts.main.mid) ...[
-                ListTile(
+                GlassMenuRow(
+                  title: '检查动态',
+                  icon: CustomIcons.shield_published,
                   onTap: () {
                     Get.back();
                     RequestUtils.checkCreatedDyn(
@@ -402,25 +391,20 @@ class AuthorPanel extends StatelessWidget {
                       isManual: true,
                     );
                   },
-                  minLeadingWidth: 0,
-                  leading: const Icon(CustomIcons.shield_published, size: 19),
-                  title: Text('检查动态', style: theme.textTheme.titleSmall!),
                 ),
                 if (onSetTop != null)
-                  ListTile(
+                  GlassMenuRow(
+                    title: '${moduleAuthor.isTop == true ? '取消' : ''}置顶',
+                    icon: Icons.vertical_align_top,
                     onTap: () {
                       Get.back();
                       onSetTop!(moduleAuthor.isTop ?? false, item.idStr);
                     },
-                    minLeadingWidth: 0,
-                    leading: const Icon(Icons.vertical_align_top, size: 19),
-                    title: Text(
-                      '${moduleAuthor.isTop == true ? '取消' : ''}置顶',
-                      style: theme.textTheme.titleSmall!,
-                    ),
                   ),
                 if (onSetReplySubject != null)
-                  ListTile(
+                  GlassMenuRow(
+                    title: '互动设置',
+                    icon: Icons.mark_unread_chat_alt_outlined,
                     onTap: () async {
                       Get.back();
                       final res = await ReplyHttp.replyInteraction(
@@ -438,37 +422,68 @@ class AuthorPanel extends StatelessWidget {
                               final reply = response.upReply;
                               final enableReply = reply.status == 1;
 
-                              return GlassSimpleDialog(
-                                clipBehavior: .hardEdge,
-                                contentPadding: const .symmetric(vertical: 12),
-                                children: [
-                                  ListTile(
-                                    dense: true,
-                                    enabled: selection.canModify,
-                                    title: Text(
-                                      '${enableSelection ? '停止' : '开启'}评论精选',
-                                      style: const TextStyle(fontSize: 14),
-                                    ),
-                                    onTap: () {
-                                      Get.back();
-                                      onSetReplySubject!(
-                                        enableSelection ? 2 : 1,
-                                      );
-                                    },
+                              return GlassAdaptive(
+                                material: (context) => GlassSimpleDialog(
+                                  clipBehavior: .hardEdge,
+                                  contentPadding: const .symmetric(
+                                    vertical: 12,
                                   ),
-                                  ListTile(
-                                    dense: true,
-                                    enabled: reply.canModify,
-                                    title: Text(
-                                      '${enableReply ? '关闭' : '恢复'}评论',
-                                      style: const TextStyle(fontSize: 14),
+                                  children: [
+                                    ListTile(
+                                      dense: true,
+                                      enabled: selection.canModify,
+                                      title: Text(
+                                        '${enableSelection ? '停止' : '开启'}评论精选',
+                                        style: const TextStyle(fontSize: 14),
+                                      ),
+                                      onTap: () {
+                                        Get.back();
+                                        onSetReplySubject!(
+                                          enableSelection ? 2 : 1,
+                                        );
+                                      },
                                     ),
-                                    onTap: () {
-                                      Get.back();
-                                      onSetReplySubject!(enableReply ? 3 : 4);
-                                    },
+                                    ListTile(
+                                      dense: true,
+                                      enabled: reply.canModify,
+                                      title: Text(
+                                        '${enableReply ? '关闭' : '恢复'}评论',
+                                        style: const TextStyle(fontSize: 14),
+                                      ),
+                                      onTap: () {
+                                        Get.back();
+                                        onSetReplySubject!(enableReply ? 3 : 4);
+                                      },
+                                    ),
+                                  ],
+                                ),
+                                glass: (context) => GlassSimpleDialog(
+                                  clipBehavior: .hardEdge,
+                                  contentPadding: const .symmetric(
+                                    vertical: 8,
                                   ),
-                                ],
+                                  children: [
+                                    SettingOverlayRow(
+                                      title:
+                                          '${enableSelection ? '停止' : '开启'}评论精选',
+                                      enabled: selection.canModify,
+                                      onTap: () {
+                                        Get.back();
+                                        onSetReplySubject!(
+                                          enableSelection ? 2 : 1,
+                                        );
+                                      },
+                                    ),
+                                    SettingOverlayRow(
+                                      title: '${enableReply ? '关闭' : '恢复'}评论',
+                                      enabled: reply.canModify,
+                                      onTap: () {
+                                        Get.back();
+                                        onSetReplySubject!(enableReply ? 3 : 4);
+                                      },
+                                    ),
+                                  ],
+                                ),
                               );
                             },
                           );
@@ -477,18 +492,11 @@ class AuthorPanel extends StatelessWidget {
                         res.toast();
                       }
                     },
-                    minLeadingWidth: 0,
-                    leading: const Icon(
-                      Icons.mark_unread_chat_alt_outlined,
-                      size: 19,
-                    ),
-                    title: Text(
-                      '互动设置',
-                      style: theme.textTheme.titleSmall!,
-                    ),
                   ),
                 if (onSetPubSetting != null)
-                  ListTile(
+                  GlassMenuRow(
+                    title: '可见范围',
+                    icon: Icons.visibility,
                     onTap: () {
                       Get.back();
 
@@ -507,123 +515,94 @@ class AuthorPanel extends StatelessWidget {
 
                       showDialog(
                         context: context,
-                        builder: (context) => GlassSimpleDialog(
-                          clipBehavior: Clip.hardEdge,
-                          contentPadding: const .symmetric(vertical: 12),
-                          children: [
-                            ListTile(
-                              dense: true,
-                              enabled: isPrivate,
-                              title: const Text(
-                                '所有用户可见',
-                                style: TextStyle(fontSize: 14),
+                        builder: (context) => GlassAdaptive(
+                          material: (context) => GlassSimpleDialog(
+                            clipBehavior: Clip.hardEdge,
+                            contentPadding: const .symmetric(vertical: 12),
+                            children: [
+                              ListTile(
+                                dense: true,
+                                enabled: isPrivate,
+                                title: const Text(
+                                  '所有用户可见',
+                                  style: TextStyle(fontSize: 14),
+                                ),
+                                onTap: onTap,
                               ),
-                              onTap: onTap,
-                            ),
-                            ListTile(
-                              dense: true,
-                              enabled: !isPrivate,
-                              title: const Text(
-                                '仅自己可见',
-                                style: TextStyle(fontSize: 14),
+                              ListTile(
+                                dense: true,
+                                enabled: !isPrivate,
+                                title: const Text(
+                                  '仅自己可见',
+                                  style: TextStyle(fontSize: 14),
+                                ),
+                                onTap: onTap,
                               ),
-                              onTap: onTap,
-                            ),
-                          ],
+                            ],
+                          ),
+                          glass: (context) => GlassSimpleDialog(
+                            clipBehavior: Clip.hardEdge,
+                            contentPadding: const .symmetric(vertical: 8),
+                            children: [
+                              SettingOverlayRow(
+                                title: '所有用户可见',
+                                enabled: isPrivate,
+                                onTap: onTap,
+                              ),
+                              SettingOverlayRow(
+                                title: '仅自己可见',
+                                enabled: !isPrivate,
+                                onTap: onTap,
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     },
-                    minLeadingWidth: 0,
-                    leading: const Icon(Icons.visibility, size: 19),
-                    title: Text('可见范围', style: theme.textTheme.titleSmall!),
                   ),
                 if (onEdit != null)
-                  ListTile(
+                  GlassMenuRow(
+                    title: '编辑动态',
+                    icon: Icons.edit_note,
                     onTap: () {
                       Get.back();
                       onEdit!();
                     },
-                    minLeadingWidth: 0,
-                    leading: const Icon(Icons.edit_note, size: 19),
-                    title: Text('编辑动态', style: theme.textTheme.titleSmall!),
                   ),
                 if (onRemove != null)
-                  ListTile(
+                  GlassMenuRow(
+                    title: '删除',
+                    icon: Icons.delete_outline,
+                    iconColor: theme.colorScheme.error,
+                    titleColor: theme.colorScheme.error,
                     onTap: () {
                       Get.back();
-                      showDialog(
+                      showConfirmDialog(
                         context: context,
-                        builder: (context) => GlassAlertDialog(
-                          title: const Text('确定删除该动态?'),
-                          actions: [
-                            TextButton(
-                              onPressed: Get.back,
-                              child: Text(
-                                '取消',
-                                style: TextStyle(
-                                  color: theme.colorScheme.outline,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () {
-                                Get.back();
-                                onRemove!(item.idStr);
-                              },
-                              child: const Text('确定'),
-                            ),
-                          ],
-                        ),
+                        title: const Text('确定删除该动态?'),
+                        onConfirm: () => onRemove!(item.idStr),
                       );
                     },
-                    minLeadingWidth: 0,
-                    leading: Icon(
-                      Icons.delete_outline,
-                      color: theme.colorScheme.error,
-                      size: 19,
-                    ),
-                    title: Text(
-                      '删除',
-                      style: theme.textTheme.titleSmall!.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                    ),
                   ),
               ],
               if (!Accounts.main.isLogin)
-                ListTile(
-                  title: Text(
-                    '屏蔽',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: theme.colorScheme.error,
-                    ),
-                  ),
-                  leading: Icon(
-                    Icons.error_outline_outlined,
-                    size: 19,
-                    color: theme.colorScheme.error,
-                  ),
+                GlassMenuRow(
+                  title: '屏蔽',
+                  icon: Icons.error_outline_outlined,
+                  iconColor: theme.colorScheme.error,
+                  titleColor: theme.colorScheme.error,
                   onTap: () {
                     Get.back();
                     Pref.setBlackMid(moduleAuthor.mid!);
                     SmartDialog.showToast('屏蔽成功');
                   },
-                  minLeadingWidth: 0,
                 )
               else
-                ListTile(
-                  title: Text(
-                    '举报',
-                    style: theme.textTheme.titleSmall!.copyWith(
-                      color: theme.colorScheme.error,
-                    ),
-                  ),
-                  leading: Icon(
-                    Icons.error_outline_outlined,
-                    size: 19,
-                    color: theme.colorScheme.error,
-                  ),
+                GlassMenuRow(
+                  title: '举报',
+                  icon: Icons.error_outline_outlined,
+                  iconColor: theme.colorScheme.error,
+                  titleColor: theme.colorScheme.error,
                   onTap: () {
                     Get.back();
                     autoWrapReportDialog(
@@ -647,7 +626,6 @@ class AuthorPanel extends StatelessWidget {
                       },
                     );
                   },
-                  minLeadingWidth: 0,
                 ),
               const Divider(thickness: 0.1, height: 1),
               ListTile(

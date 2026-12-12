@@ -1,7 +1,7 @@
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
-import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_fab.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -153,73 +153,51 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
     );
   }
 
-  void _showAddDialog(
+  Future<void> _showAddDialog(
     DmBlockType type, {
     String initFilter = '',
     int? itemIndex,
     int? itemId,
-  }) {
+  }) async {
     assert((itemIndex == null) == (itemId == null));
-    String filter = initFilter;
     final hintText = switch (type) {
       DmBlockType.keyword => '输入过滤的关键词，其它类别请切换标签页后添加',
       DmBlockType.regex => '输入//之间的正则表达式，无需包含头尾的"/"',
       DmBlockType.uid => '输入用户UID',
     };
     final isUid = type == DmBlockType.uid;
-    showDialog(
+    final filter = await showGlassInputDialog(
       context: context,
-      builder: (context) => GlassAlertDialog(
-        title: Text('${itemId != null ? "编辑" : "添加新的"}${type.label}规则'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(hintText),
-            TextFormField(
-              autofocus: true,
-              initialValue: filter,
-              onChanged: (value) => filter = value,
-              keyboardType: isUid ? TextInputType.number : null,
-              inputFormatters: isUid
-                  ? [FilteringTextInputFormatter.digitsOnly]
-                  : null,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: Get.back,
-            child: Text(
-              '取消',
-              style: TextStyle(color: Theme.of(context).colorScheme.outline),
-            ),
-          ),
-          TextButton(
-            child: const Text('确定'),
-            onPressed: () async {
-              if (filter != initFilter) {
-                Get.back();
-                if (itemId != null) {
-                  await _controller.danmakuFilterDel(
-                    type.index,
-                    itemIndex!,
-                    itemId,
-                  );
-                }
-                await _controller.danmakuFilterAdd(
-                  filter: filter,
-                  type: type.index,
-                );
-              } else {
-                SmartDialog.showToast(
-                  '输入内容${filter.isEmpty ? "不能为空" : "与上次相同"}',
-                );
-              }
-            },
-          ),
-        ],
-      ),
+      title: '${itemId != null ? "编辑" : "添加新的"}${type.label}规则',
+      description: hintText,
+      initialValue: initFilter,
+      keyboardType: isUid ? TextInputType.number : null,
+      inputFormatters: isUid
+          ? [FilteringTextInputFormatter.digitsOnly]
+          : null,
+      onConfirm: (value) {
+        if (value == initFilter) {
+          SmartDialog.showToast(
+            '输入内容${value.isEmpty ? "不能为空" : "与上次相同"}',
+          );
+          return false;
+        }
+        return true;
+      },
+    );
+    if (filter == null) {
+      return;
+    }
+    if (itemId != null) {
+      await _controller.danmakuFilterDel(
+        type.index,
+        itemIndex!,
+        itemId,
+      );
+    }
+    await _controller.danmakuFilterAdd(
+      filter: filter,
+      type: type.index,
     );
   }
 }

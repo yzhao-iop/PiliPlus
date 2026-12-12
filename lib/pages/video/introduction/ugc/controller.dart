@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show ReloadMixin;
 import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/constants.dart';
@@ -339,116 +340,121 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
     final playedTimePos = videoDetailCtr.playedTimePos(addIndex);
     final videoUrl =
         '${HttpString.baseUrl}/video/$bvid/${addIndex ? '?p=${partIndex + 1}' : ''}';
+    final entries = <(String, VoidCallback)>[
+      (
+        '复制链接',
+        () {
+          Get.back();
+          Utils.copyText(videoUrl);
+        },
+      ),
+      (
+        '其它app打开',
+        () {
+          Get.back();
+          PiliAndroidHelper.openUrl(videoUrl);
+        },
+      ),
+      if (PlatformUtils.isMobile)
+        (
+          '分享视频',
+          () {
+            Get.back();
+            ShareUtils.shareText(
+              '${videoDetail.title} '
+              'UP主: ${videoDetail.owner!.name!}'
+              ' - $videoUrl',
+            );
+          },
+        ),
+      if (isLogin)
+        (
+          '分享至动态',
+          () {
+            Get.back();
+            showGlassModalBottomSheet(
+              context: context,
+              isScrollControlled: true,
+              useSafeArea: true,
+              builder: (context) => RepostPanel(
+                rid: videoDetail.aid,
+                dynType: 8,
+                pic: videoDetail.pic,
+                title: videoDetail.title,
+                uname: videoDetail.owner?.name,
+                replyInfo: (
+                  oid: videoDetailCtr.aid,
+                  replyType: videoDetailCtr.videoType.replyType,
+                ),
+                mentionItem: videoDetail.owner?.mentionItem,
+              ),
+            );
+          },
+        ),
+      if (isLogin)
+        (
+          '分享至消息',
+          () {
+            Get.back();
+            try {
+              PageUtils.pmShare(
+                context,
+                content: {
+                  "id": videoDetail.aid!.toString(),
+                  "title": videoDetail.title!,
+                  "headline": videoDetail.title!,
+                  "source": 5,
+                  "thumb": videoDetail.pic!,
+                  "author": videoDetail.owner!.name!,
+                  "author_id": videoDetail.owner!.mid!.toString(),
+                },
+              );
+            } catch (e) {
+              SmartDialog.showToast(e.toString());
+            }
+          },
+        ),
+    ];
+    Widget preciseShare() => iconButton(
+      tooltip: '精确分享',
+      icon: const Icon(Icons.timer_outlined),
+      onPressed: () {
+        Get.back();
+        Utils.copyText('$videoUrl$playedTimePos');
+      },
+    );
     showDialog(
       context: context,
-      builder: (_) => GlassSimpleDialog(
-        clipBehavior: Clip.hardEdge,
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        children: [
-          ListTile(
-            dense: true,
-            title: const Text(
-              '复制链接',
-              style: TextStyle(fontSize: 14),
-            ),
-            onTap: () {
-              Get.back();
-              Utils.copyText(videoUrl);
-            },
-            trailing: playedTimePos.isNotEmpty
-                ? iconButton(
-                    tooltip: '精确分享',
-                    icon: const Icon(Icons.timer_outlined),
-                    onPressed: () {
-                      Get.back();
-                      Utils.copyText('$videoUrl$playedTimePos');
-                    },
-                  )
-                : null,
-          ),
-          ListTile(
-            dense: true,
-            title: const Text(
-              '其它app打开',
-              style: TextStyle(fontSize: 14),
-            ),
-            onTap: () {
-              Get.back();
-              PiliAndroidHelper.openUrl(videoUrl);
-            },
-          ),
-          if (PlatformUtils.isMobile)
-            ListTile(
-              dense: true,
-              title: const Text(
-                '分享视频',
-                style: TextStyle(fontSize: 14),
+      builder: (_) => GlassAdaptive(
+        material: (_) => GlassSimpleDialog(
+          clipBehavior: Clip.hardEdge,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          children: [
+            for (final (index, entry) in entries.indexed)
+              ListTile(
+                dense: true,
+                title: Text(entry.$1, style: const TextStyle(fontSize: 14)),
+                onTap: entry.$2,
+                trailing: index == 0 && playedTimePos.isNotEmpty
+                    ? preciseShare()
+                    : null,
               ),
-              onTap: () {
-                Get.back();
-                ShareUtils.shareText(
-                  '${videoDetail.title} '
-                  'UP主: ${videoDetail.owner!.name!}'
-                  ' - $videoUrl',
-                );
-              },
-            ),
-          if (isLogin)
-            ListTile(
-              dense: true,
-              title: const Text(
-                '分享至动态',
-                style: TextStyle(fontSize: 14),
+          ],
+        ),
+        glass: (_) => GlassSimpleDialog(
+          clipBehavior: Clip.hardEdge,
+          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+          children: [
+            for (final (index, entry) in entries.indexed)
+              SettingOverlayRow(
+                title: entry.$1,
+                onTap: entry.$2,
+                trailing: index == 0 && playedTimePos.isNotEmpty
+                    ? preciseShare()
+                    : null,
               ),
-              onTap: () {
-                Get.back();
-                showGlassModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  useSafeArea: true,
-                  builder: (context) => RepostPanel(
-                    rid: videoDetail.aid,
-                    dynType: 8,
-                    pic: videoDetail.pic,
-                    title: videoDetail.title,
-                    uname: videoDetail.owner?.name,
-                    replyInfo: (
-                      oid: videoDetailCtr.aid,
-                      replyType: videoDetailCtr.videoType.replyType,
-                    ),
-                    mentionItem: videoDetail.owner?.mentionItem,
-                  ),
-                );
-              },
-            ),
-          if (isLogin)
-            ListTile(
-              dense: true,
-              title: const Text(
-                '分享至消息',
-                style: TextStyle(fontSize: 14),
-              ),
-              onTap: () {
-                Get.back();
-                try {
-                  PageUtils.pmShare(
-                    context,
-                    content: {
-                      "id": videoDetail.aid!.toString(),
-                      "title": videoDetail.title!,
-                      "headline": videoDetail.title!,
-                      "source": 5,
-                      "thumb": videoDetail.pic!,
-                      "author": videoDetail.owner!.name!,
-                      "author_id": videoDetail.owner!.mid!.toString(),
-                    },
-                  );
-                } catch (e) {
-                  SmartDialog.showToast(e.toString());
-                }
-              },
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

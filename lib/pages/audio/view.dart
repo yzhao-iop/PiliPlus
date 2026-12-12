@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/glass_controls.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero.dart';
@@ -621,33 +622,28 @@ class _AudioPageState extends State<AudioPage> {
                   ),
                 ),
               ),
-              ListTile(
-                dense: true,
-                leading: const Icon(Icons.warning_amber_rounded, size: 20),
-                title: const Text('举报', style: TextStyle(fontSize: 14)),
+              GlassMenuRow(
+                title: '举报',
+                icon: Icons.warning_amber_rounded,
                 onTap: () {
                   Get.back();
                   PageUtils.reportVideo(_controller.oid.toInt());
                 },
               ),
               if (_controller.player case final player?) ...[
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.info_outline, size: 20),
-                  title: const Text('播放信息', style: TextStyle(fontSize: 14)),
+                GlassMenuRow(
+                  title: '播放信息',
+                  icon: Icons.info_outline,
                   onTap: () {
                     Get.back();
                     HeaderControlState.showPlayerInfo(context, player: player);
                   },
                 ),
                 if (PlatformUtils.isMobile)
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.volume_up, size: 20),
-                    title: Text(
-                      '播放器音量: ${player.getProperty('volume').subLength(3)}%',
-                      style: const TextStyle(fontSize: 14),
-                    ),
+                  GlassMenuRow(
+                    title:
+                        '播放器音量: ${player.getProperty('volume').subLength(3)}%',
+                    icon: Icons.volume_up,
                     onTap: () {
                       Get.back();
                       showPlayerVolumeDialog(
