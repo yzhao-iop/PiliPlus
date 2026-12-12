@@ -158,17 +158,21 @@ class SettingOverlayRow extends StatefulWidget {
   const SettingOverlayRow({
     super.key,
     required this.title,
-    required this.onTap,
+    this.onTap,
     this.icon,
     this.subtitle,
     this.subtitleWidget,
     this.trailing,
     this.selected = false,
     this.enabled = true,
+    this.titleColor,
   });
 
   final String title;
   final String? subtitle;
+
+  /// Overrides the label colour, e.g. the error colour on a destructive row.
+  final Color? titleColor;
 
   /// A rich subtitle, used when the text needs its own colour or builder.
   final Widget? subtitleWidget;
@@ -177,7 +181,10 @@ class SettingOverlayRow extends StatefulWidget {
   final Widget? trailing;
   final bool selected;
   final bool enabled;
-  final VoidCallback onTap;
+
+  /// The tap handler; a row without one is a read-only line and keeps full
+  /// opacity without press feedback.
+  final VoidCallback? onTap;
 
   @override
   State<SettingOverlayRow> createState() => _SettingOverlayRowState();
@@ -198,14 +205,15 @@ class _SettingOverlayRowState extends State<SettingOverlayRow> {
     final isDark = theme.brightness == Brightness.dark;
     // Same washes the package's menu items use.
     final pressWash = isDark ? const Color(0x26FFFFFF) : const Color(0x14000000);
+    final active = widget.enabled && widget.onTap != null;
     return Opacity(
       opacity: widget.enabled ? 1.0 : .4,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: widget.enabled ? (_) => _setPressed(true) : null,
-        onTapUp: widget.enabled ? (_) => _setPressed(false) : null,
-        onTapCancel: widget.enabled ? () => _setPressed(false) : null,
-        onTap: widget.enabled ? widget.onTap : null,
+        onTapDown: active ? (_) => _setPressed(true) : null,
+        onTapUp: active ? (_) => _setPressed(false) : null,
+        onTapCancel: active ? () => _setPressed(false) : null,
+        onTap: active ? widget.onTap : null,
         child: AnimatedScale(
           scale: _pressed ? GlassOverlayMetrics.pressScale : 1.0,
           duration: GlassOverlayMetrics.pressDuration,
@@ -244,8 +252,9 @@ class _SettingOverlayRowState extends State<SettingOverlayRow> {
                         widget.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: GlassOverlayMetrics.titleSize,
+                          color: widget.titleColor,
                         ),
                       ),
                       if (widget.subtitleWidget case final subtitle?)
@@ -276,6 +285,86 @@ class _SettingOverlayRowState extends State<SettingOverlayRow> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A menu row that follows the glass metrics while the effect is on.
+///
+/// Bottom sheets are built once, so their rows cannot use a `GlassAdaptive`
+/// branch chosen at call time; this row picks [SettingOverlayRow] or the
+/// app's dense [ListTile] on every build instead. It keeps one sheet's rows
+/// looking like every dialog's rows without touching the sheet's builder.
+class GlassMenuRow extends StatelessWidget {
+  const GlassMenuRow({
+    super.key,
+    required this.title,
+    this.onTap,
+    this.icon,
+    this.subtitle,
+    this.subtitleWidget,
+    this.trailing,
+    this.enabled = true,
+    this.dense = true,
+    this.selected = false,
+    this.titleColor,
+    this.iconColor,
+  });
+
+  final String title;
+  final VoidCallback? onTap;
+  final IconData? icon;
+  final String? subtitle;
+  final Widget? subtitleWidget;
+  final Widget? trailing;
+  final bool enabled;
+  final bool dense;
+
+  /// Marks the row as the current value; the glass branch draws the check
+  /// itself, the Material branch forwards to [ListTile.selected].
+  final bool selected;
+  final Color? titleColor;
+  final Color? iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: GlassEffect.revision,
+      builder: (context, _, _) {
+        if (!GlassEffect.isActive) {
+          final theme = Theme.of(context);
+          return ListTile(
+            dense: dense,
+            enabled: enabled,
+            selected: selected,
+            onTap: onTap,
+            minLeadingWidth: 0,
+            leading: icon == null
+                ? null
+                : Icon(icon, size: 19, color: iconColor),
+            title: Text(
+              title,
+              style: (theme.textTheme.titleSmall ?? const TextStyle())
+                  .copyWith(color: titleColor),
+            ),
+            subtitle:
+                subtitleWidget ??
+                (subtitle == null ? null : Text(subtitle!)),
+            trailing: trailing,
+          );
+        }
+        return SettingOverlayRow(
+          title: title,
+          titleColor: titleColor,
+          enabled: enabled,
+          selected: selected,
+          icon: icon == null ? null : Icon(icon, color: iconColor),
+          subtitle: subtitle,
+          subtitleWidget: subtitleWidget,
+          trailing: trailing,
+          onTap: onTap,
+        );
+      },
     );
   }
 }

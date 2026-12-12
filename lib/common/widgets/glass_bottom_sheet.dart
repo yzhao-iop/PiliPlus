@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,12 @@ const double _glassSheetTopRadius = GlassRadii.platter;
 /// every call site gets the same treatment without touching its content. The
 /// inner transparent [Material] keeps list-row and button ink splashes above
 /// the glass, where they stay visible.
+///
+/// The builder is also wrapped in a [ListTileTheme] that gives its rows the
+/// [GlassOverlayMetrics] geometry (44dp, 24dp radius, 16dp inset, 12dp icon
+/// gap), so a sheet written with plain [ListTile]s reads as the same control
+/// as the [SettingOverlayRow]s used by glass dialogs. Text styles are left to
+/// the rows, and the whole theme only exists on the glass branch.
 Future<T?> showGlassModalBottomSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -94,7 +101,20 @@ Future<T?> showGlassModalBottomSheet<T>({
         clipBehavior: Clip.antiAlias,
         child: Material(
           type: MaterialType.transparency,
-          child: builder(context),
+          child: ListTileTheme.merge(
+            data: const ListTileThemeData(
+              minTileHeight: GlassOverlayMetrics.rowHeight,
+              minLeadingWidth: 0,
+              contentPadding: GlassOverlayMetrics.rowPadding,
+              horizontalTitleGap: GlassOverlayMetrics.iconGap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(
+                  Radius.circular(GlassOverlayMetrics.rowRadius),
+                ),
+              ),
+            ),
+            child: builder(context),
+          ),
         ),
       );
       // The route slides the sheet up; materializing the glass on the same
