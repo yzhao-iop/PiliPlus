@@ -24,6 +24,7 @@ List<SettingsModel> get privacySettings => [
     title: 'buvid设置',
     leading: Icon(CustomIcons.identifier_circle),
     onTap: _showBuvidDialog,
+    popoverBuilder: _buvidPopoverBuilder,
   ),
   NormalModel(
     onTap: (context, setState) {
@@ -68,6 +69,7 @@ List<SettingsModel> get privacySettings => [
     leading: const Icon(Icons.flag_outlined),
     title: '了解账号模式',
     subtitle: '查看各个账号模式作用的API列表',
+    popoverBuilder: _accountModePopoverBuilder,
   ),
 ];
 
@@ -88,6 +90,110 @@ Widget _getAccountDetail(BuildContext context) {
     crossAxisAlignment: .start,
     children: children,
   );
+}
+
+Widget _accountModePopoverBuilder(
+  BuildContext context,
+  VoidCallback close,
+  VoidCallback setState,
+) {
+  return GlassDialogBody(
+    title: '账号模式详情',
+    onConfirm: close,
+    confirmText: '确认',
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 420),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: SelectionArea(child: _getAccountDetail(context)),
+      ),
+    ),
+  );
+}
+
+Widget _buvidPopoverBuilder(
+  BuildContext context,
+  VoidCallback close,
+  VoidCallback setState,
+) => _BuvidPopoverBody(close: close);
+
+class _BuvidPopoverBody extends StatefulWidget {
+  const _BuvidPopoverBody({required this.close});
+
+  final VoidCallback close;
+
+  @override
+  State<_BuvidPopoverBody> createState() => _BuvidPopoverBodyState();
+}
+
+class _BuvidPopoverBodyState extends State<_BuvidPopoverBody> {
+  static final _filter = [
+    FilteringTextInputFormatter.allow(
+      RegExp(r"[a-z\d\-_]+", caseSensitive: false),
+    ),
+  ];
+
+  late final List<(Account, TextEditingController)> _controllers = [
+    (
+      AnonymousAccount(),
+      TextEditingController(text: AnonymousAccount().buvid),
+    ),
+    ...Accounts.account.values.map(
+      (i) => (i, TextEditingController(text: i.buvid)),
+    ),
+  ];
+
+  @override
+  void dispose() {
+    for (var (_, ctr) in _controllers) {
+      ctr.dispose();
+    }
+    super.dispose();
+  }
+
+  void _apply() {
+    for (var (account, ctr) in _controllers) {
+      if (ctr.text case final text when text.isNotEmpty) {
+        account.buvid = text;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassDialogBody(
+      title: 'buvid',
+      onCancel: widget.close,
+      onConfirm: () {
+        widget.close();
+        _apply();
+      },
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 420),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            spacing: 12,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var (account, ctr) in _controllers)
+                GlassTextField(
+                  controller: ctr,
+                  labelText: 'mid: ${account.mid}',
+                  inputFormatters: _filter,
+                  suffixIcon: IconButton(
+                    onPressed: () => ctr.text = LoginUtils.generateBuvid(),
+                    iconSize: 20,
+                    tooltip: '随机',
+                    icon: const Icon(Icons.casino_outlined),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 void _showBuvidDialog(BuildContext context, VoidCallback setState) {

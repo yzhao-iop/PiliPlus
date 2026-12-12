@@ -107,6 +107,8 @@ List<SettingsModel> get styleSettings => [
     getSubtitle: () => '当前缩放比例：${Pref.uiScale.toStringAsFixed(2)}',
     leading: const Icon(Icons.zoom_in_outlined),
     onTap: _showUiScaleDialog,
+    popoverBuilder: (context, close, setState) =>
+        _UiScalePopoverBody(close: close, setState: setState),
   ),
   const SwitchModel(
     title: '首页切换页面动画',
@@ -403,6 +405,8 @@ List<SettingsModel> get styleSettings => [
     title: '深色下图片颜色叠加',
     subtitle: '显示颜色=图片原色x所选颜色，大图查看不受影响',
     leading: const Icon(Icons.format_color_fill_outlined),
+    popoverBuilder: (context, close, setState) =>
+        _ReduceColorPopoverBody(close: close, setState: setState),
     getTrailing: (theme) => Container(
       width: 20,
       height: 20,
@@ -503,10 +507,12 @@ List<SettingsModel> get styleSettings => [
       SmartDialog.showToast('重启生效');
     },
   ),
-  const NormalModel(
+  NormalModel(
     title: '滑动动画弹簧参数',
-    leading: Icon(Icons.chrome_reader_mode_outlined),
+    leading: const Icon(Icons.chrome_reader_mode_outlined),
     onTap: _showSpringDialog,
+    popoverBuilder: (context, close, setState) =>
+        _SpringPopoverBody(close: close),
   ),
   NormalModel(
     onTap: (context, setState) => Get.toNamed(
@@ -587,6 +593,110 @@ void _showQualityDialog({
       onChanged(result.toInt());
     }
   });
+}
+
+/// The 界面缩放 form, expanded out of its row.
+///
+/// Same slider and field as the dialog it replaces, with the same reset and
+/// commit, so the only difference is that it grows out of the row instead of
+/// fading in over the page.
+class _UiScalePopoverBody extends StatefulWidget {
+  const _UiScalePopoverBody({required this.close, required this.setState});
+
+  final VoidCallback close;
+  final VoidCallback setState;
+
+  @override
+  State<_UiScalePopoverBody> createState() => _UiScalePopoverBodyState();
+}
+
+class _UiScalePopoverBodyState extends State<_UiScalePopoverBody> {
+  static const double _min = 0.5;
+  static const double _max = 2.0;
+
+  late double _uiScale = Pref.uiScale;
+  late final TextEditingController _controller = TextEditingController(
+    text: _uiScale.toStringAsFixed(2),
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _setScale(double value) {
+    _uiScale = value.toPrecision(2);
+    _controller.text = _uiScale.toStringAsFixed(2);
+  }
+
+  void _reset() {
+    widget.close();
+    GStorage.setting.delete(SettingBoxKey.uiScale).whenComplete(() {
+      widget.setState();
+      Get.appUpdate();
+      ScaledWidgetsFlutterBinding.instance.scaleFactor = 1.0;
+    });
+  }
+
+  void _confirm() {
+    widget.close();
+    GStorage.setting.put(SettingBoxKey.uiScale, _uiScale).whenComplete(() {
+      widget.setState();
+      Get.appUpdate();
+      ScaledWidgetsFlutterBinding.instance.scaleFactor = _uiScale;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassDialogBody(
+      title: '界面缩放',
+      leadingAction: TextButton(
+        onPressed: _reset,
+        child: const Text('重置'),
+      ),
+      onCancel: widget.close,
+      onConfirm: _confirm,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          spacing: 20,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GlassSliderControl(
+              padding: EdgeInsets.zero,
+              value: _uiScale,
+              min: _min,
+              max: _max,
+              secondaryTrackValue: 1.0,
+              divisions: ((_max - _min) * 20).toInt(),
+              label: _controller.text,
+              onChanged: (value) => setState(() => _setScale(value)),
+            ),
+            GlassTextField(
+              controller: _controller,
+              labelText: '缩放比例',
+              hintText: '0.50 - 2.00',
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [
+                LengthLimitingTextInputFormatter(4),
+                FilteringTextInputFormatter.allow(RegExp(r'[\d.]+')),
+              ],
+              onChanged: (value) {
+                final parsed = double.tryParse(value);
+                if (parsed != null && parsed >= _min && parsed <= _max) {
+                  setState(() => _uiScale = parsed);
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 void _showUiScaleDialog(
@@ -765,6 +875,147 @@ void _showUiScaleDialog(
       ),
     ),
   );
+}
+
+/// The spring-parameter form, expanded out of its row.
+///
+/// Keeps the dialog's two modes and the same conversion between them, so a
+/// value typed in one mode still commits as physical parameters.
+class _SpringPopoverBody extends StatefulWidget {
+  const _SpringPopoverBody({required this.close});
+
+  final VoidCallback close;
+
+  @override
+  State<_SpringPopoverBody> createState() => _SpringPopoverBodyState();
+}
+
+class _SpringPopoverBodyState extends State<_SpringPopoverBody> {
+  late final List<String> _values = Pref.springDescription
+      .map((i) => i.toString())
+      .toList(growable: false);
+  bool _physicalMode = true;
+
+  void _physical2Duration() {
+    final mass = double.parse(_values[0]);
+    final stiffness = double.parse(_values[1]);
+    final damping = double.parse(_values[2]);
+
+    final duration = math.sqrt(4 * math.pi * math.pi * mass / stiffness);
+    final dampingRatio = damping / (2.0 * math.sqrt(mass * stiffness));
+    final bounce = dampingRatio < 1.0
+        ? 1.0 - dampingRatio
+        : 1.0 / dampingRatio - 1;
+
+    _values[0] = duration.toString();
+    _values[1] = bounce.toString();
+  }
+
+  /// from [SpringDescription.withDurationAndBounce] but with higher precision
+  void _duration2Physical() {
+    final duration = double.parse(_values[0]);
+    final bounce = double.parse(_values[1]).clamp(-1.0, 1.0);
+
+    final stiffness = 4 * math.pi * math.pi / math.pow(duration, 2);
+    final dampingRatio = bounce > 0 ? 1.0 - bounce : 1.0 / (bounce + 1);
+    final damping = 2 * math.sqrt(stiffness) * dampingRatio;
+
+    _values[0] = '1';
+    _values[1] = stiffness.toString();
+    _values[2] = damping.toString();
+  }
+
+  void _toggleMode() {
+    try {
+      if (_physicalMode) {
+        _physical2Duration();
+      } else {
+        _duration2Physical();
+      }
+      setState(() => _physicalMode = !_physicalMode);
+    } catch (e) {
+      SmartDialog.showToast(e.toString());
+    }
+  }
+
+  void _reset() {
+    widget.close();
+    GStorage.setting.delete(SettingBoxKey.springDescription);
+    SmartDialog.showToast('重置成功，重启生效');
+  }
+
+  void _confirm() {
+    try {
+      if (!_physicalMode) {
+        _duration2Physical();
+      }
+      final res = _values.map(double.parse).toList();
+      widget.close();
+      GStorage.setting.put(SettingBoxKey.springDescription, res);
+      kSpringDescription = SpringDescription(
+        mass: res[0],
+        stiffness: res[1],
+        damping: res[2],
+      );
+      SmartDialog.showToast('设置成功');
+    } catch (e) {
+      SmartDialog.showToast(e.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassDialogBody(
+      titleWidget: Row(
+        children: [
+          const Expanded(child: Text('弹簧参数')),
+          TextButton(
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: _toggleMode,
+            child: Text(_physicalMode ? '滑动时间' : '物理参数'),
+          ),
+        ],
+      ),
+      leadingAction: TextButton(
+        onPressed: _reset,
+        child: const Text('重置'),
+      ),
+      onCancel: widget.close,
+      onConfirm: _confirm,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          key: ValueKey(_physicalMode),
+          mainAxisSize: MainAxisSize.min,
+          spacing: 12,
+          children: List.generate(
+            _physicalMode ? 3 : 2,
+            (index) => GlassTextField(
+              autofocus: index == 0,
+              initialValue: _values[index],
+              keyboardType: TextInputType.numberWithOptions(
+                signed: !_physicalMode && index == 1,
+                decimal: true,
+              ),
+              onChanged: (value) => _values[index] = value,
+              inputFormatters: [
+                !_physicalMode && index == 1
+                    ? FilteringTextInputFormatter.allow(RegExp(r'[-\d\.]+'))
+                    : FilteringTextInputFormatter.allow(RegExp(r'[\d\.]+')),
+              ],
+              labelText: (_physicalMode
+                  ? const ['mass', 'stiffness', 'damping']
+                  : const ['duration', 'bounce'])[index],
+              suffixText: !_physicalMode && index == 0 ? 's' : null,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 void _showSpringDialog(BuildContext context, _) {
@@ -1064,6 +1315,72 @@ Future<void> _showMsgUnReadDialog(
   }
 }
 
+/// The colour picker, expanded out of its row.
+///
+/// The picker itself is unchanged: it still applies each colour immediately
+/// and still asks before a colour that dark, so the popover only changes where
+/// the surface comes from.
+class _ReduceColorPopoverBody extends StatelessWidget {
+  const _ReduceColorPopoverBody({required this.close, required this.setState});
+
+  final VoidCallback close;
+  final VoidCallback setState;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassDialogBody(
+      title: 'Color Picker',
+      onConfirm: close,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: SlideColorPicker(
+          color: Pref.reduceLuxColor ?? Colors.white,
+          onChanged: (color) => _applyReduceLuxColor(context, color, setState),
+        ),
+      ),
+    );
+  }
+}
+
+void _applyReduceLuxColor(
+  BuildContext context,
+  Color? color,
+  VoidCallback setState,
+) {
+  if (color == null || color == Pref.reduceLuxColor) {
+    return;
+  }
+  if (color == Colors.white) {
+    NetworkImgLayer.reduceLuxColor = null;
+    GStorage.setting.delete(SettingBoxKey.reduceLuxColor);
+    SmartDialog.showToast('设置成功');
+    setState();
+    return;
+  }
+  void onConfirm() {
+    NetworkImgLayer.reduceLuxColor = color;
+    GStorage.setting.put(
+      SettingBoxKey.reduceLuxColor,
+      color.toARGB32(),
+    );
+    SmartDialog.showToast('设置成功');
+    setState();
+  }
+
+  if (color.computeLuminance() < 0.2) {
+    showConfirmDialog(
+      context: context,
+      title: Text(
+        '确认使用#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).toUpperCase().padLeft(6)}？',
+      ),
+      content: const Text('所选颜色过于昏暗，可能会影响图片观看'),
+      onConfirm: onConfirm,
+    );
+  } else {
+    onConfirm();
+  }
+}
+
 void _showReduceColorDialog(
   BuildContext context,
   VoidCallback setState,
@@ -1073,37 +1390,7 @@ void _showReduceColorDialog(
     context: context,
     builder: (context) {
       void onColorChanged(Color? color) {
-        if (color != null && color != reduceLuxColor) {
-          if (color == Colors.white) {
-            NetworkImgLayer.reduceLuxColor = null;
-            GStorage.setting.delete(SettingBoxKey.reduceLuxColor);
-            SmartDialog.showToast('设置成功');
-            setState();
-          } else {
-            void onConfirm() {
-              NetworkImgLayer.reduceLuxColor = color;
-              GStorage.setting.put(
-                SettingBoxKey.reduceLuxColor,
-                color.toARGB32(),
-              );
-              SmartDialog.showToast('设置成功');
-              setState();
-            }
-
-            if (color.computeLuminance() < 0.2) {
-              showConfirmDialog(
-                context: context,
-                title: Text(
-                  '确认使用#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).toUpperCase().padLeft(6)}？',
-                ),
-                content: const Text('所选颜色过于昏暗，可能会影响图片观看'),
-                onConfirm: onConfirm,
-              );
-            } else {
-              onConfirm();
-            }
-          }
-        }
+        _applyReduceLuxColor(context, color, setState);
       }
 
       return GlassAdaptive(

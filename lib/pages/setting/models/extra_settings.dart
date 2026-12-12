@@ -16,6 +16,7 @@ import 'package:PiliPlus/common/widgets/stateful_builder.dart';
 import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
+import 'package:PiliPlus/models_new/fav/fav_folder/list.dart' show FavFolderInfo;
 import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
@@ -58,6 +59,8 @@ List<SettingsModel> get extraSettings => [
       getSubtitle: () => downloadPath,
       leading: const Icon(Icons.storage),
       onTap: _showDownPathDialog,
+      popoverBuilder: (context, close, setState) =>
+          _downPathPopoverBody(close, setState),
     ),
   ] else if (Platform.isAndroid) ...[
     SwitchModel(
@@ -245,6 +248,7 @@ List<SettingsModel> get extraSettings => [
     leading: Icon(Icons.bookmark_add_outlined),
     setKey: SettingBoxKey.enableQuickFav,
     onTap: _showFavDialog,
+    popoverBuilder: _favFolderPopoverBuilder,
     defaultVal: false,
   ),
   const SwitchModel(
@@ -555,6 +559,67 @@ class _AppIconOption extends StatelessWidget {
   }
 }
 
+/// The cache-path actions, expanded out of their row.
+///
+/// The four actions are the dialog's four options; they close the popover
+/// first so the file picker opens over the page rather than over the card.
+Widget _downPathPopoverBody(VoidCallback close, VoidCallback setState) {
+  return GlassDialogBody(
+    title: '缓存路径',
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SettingOverlayRow(
+          title: '打开',
+          icon: const Icon(Icons.folder_open_outlined),
+          onTap: () {
+            close();
+            PathUtils.openDir(downloadPath);
+          },
+        ),
+        SettingOverlayRow(
+          title: '复制',
+          icon: const Icon(Icons.copy_outlined),
+          onTap: () {
+            close();
+            Utils.copyText(downloadPath);
+          },
+        ),
+        SettingOverlayRow(
+          title: '重置',
+          icon: const Icon(Icons.restart_alt),
+          onTap: () {
+            close();
+            final defPath = defDownloadPath;
+            if (downloadPath == defPath) return;
+            downloadPath = defPath;
+            setState();
+            Get.find<DownloadService>().initDownloadList();
+            GStorage.setting.delete(SettingBoxKey.downloadPath);
+          },
+        ),
+        SettingOverlayRow(
+          title: '设置新路径',
+          icon: const Icon(Icons.drive_folder_upload_outlined),
+          onTap: () async {
+            close();
+            final path = await FilePicker.getDirectoryPath(
+              initialDirectory: Directory(downloadPath).existsSync()
+                  ? downloadPath
+                  : null,
+            );
+            if (path == null || path == downloadPath) return;
+            downloadPath = path;
+            setState();
+            Get.find<DownloadService>().initDownloadList();
+            GStorage.setting.put(SettingBoxKey.downloadPath, path);
+          },
+        ),
+      ],
+    ),
+  );
+}
+
 void _showDownPathDialog(BuildContext context, VoidCallback setState) {
   showGlassDialog(
     context: context,
@@ -670,6 +735,104 @@ void _visitor(Element context) {
     context.markNeedsBuild();
   } else {
     context.visitChildren(_visitor);
+  }
+}
+
+/// The default-folder picker, expanded out of the 快速收藏 row.
+///
+/// The folders are fetched when the card opens, so the popover morphs out of
+/// the row at once and fills in; the dialog it replaces did the same fetch
+/// before it could be shown at all.
+Widget _favFolderPopoverBuilder(
+  BuildContext context,
+  VoidCallback close,
+  VoidCallback setState,
+) {
+  return GlassDialogBody(
+    title: '选择默认收藏夹',
+    child: _FavFolderPopoverList(close: close),
+  );
+}
+
+class _FavFolderPopoverList extends StatefulWidget {
+  const _FavFolderPopoverList({required this.close});
+
+  final VoidCallback close;
+
+  @override
+  State<_FavFolderPopoverList> createState() => _FavFolderPopoverListState();
+}
+
+class _FavFolderPopoverListState extends State<_FavFolderPopoverList> {
+  List<FavFolderInfo>? _list;
+  bool _loading = true;
+  bool _loggedOut = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (!Accounts.main.isLogin) {
+      _loggedOut = true;
+      _loading = false;
+      setState(() {});
+      return;
+    }
+    final res = await FavHttp.allFavFolders(Accounts.main.mid);
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      if (res case Success(:final response)) {
+        _list = response.list;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const SizedBox(
+        height: 80,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_loggedOut) {
+      return const SizedBox(
+        height: 80,
+        child: Center(child: Text('请先登录')),
+      );
+    }
+    final list = _list;
+    if (list == null || list.isEmpty) {
+      return const SizedBox(
+        height: 80,
+        child: Center(child: Text('暂无收藏夹')),
+      );
+    }
+    final quickFavId = Pref.quickFavId;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 380),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final item in list)
+              SettingOverlayRow(
+                title: item.title,
+                selected: item.id == quickFavId,
+                onTap: () {
+                  widget.close();
+                  GStorage.setting.put(SettingBoxKey.quickFavId, item.id);
+                  SmartDialog.showToast('设置成功');
+                },
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
