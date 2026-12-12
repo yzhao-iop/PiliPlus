@@ -8,6 +8,7 @@ import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero.dart';
@@ -144,10 +145,16 @@ class _AudioPageState extends State<AudioPage> {
             icon: const Icon(Icons.schedule, size: 22),
           ),
           if (_controller.isUgc)
-            IconButton(
-              tooltip: '更多',
+            GlassPopoverTrigger(
+              // The menu is a few actions, so it grows out of the button
+              // instead of sliding up as a sheet.
               onPressed: _showMore,
-              icon: const Icon(Icons.more_vert, size: 22),
+              builder: (context, toggle) => IconButton(
+                tooltip: '更多',
+                onPressed: toggle,
+                icon: const Icon(Icons.more_vert, size: 22),
+              ),
+              contentBuilder: _morePopover,
             ),
           const SizedBox(width: 5),
         ],
@@ -661,6 +668,54 @@ class _AudioPageState extends State<AudioPage> {
           ),
         );
       },
+    );
+  }
+
+  /// The 更多 menu as a card, grown out of the button that opens it.
+  ///
+  /// The volume row opens a dialog, so it closes the card first and shows the
+  /// dialog over the page rather than over the card.
+  Widget _morePopover(BuildContext _, VoidCallback close) {
+    final player = _controller.player;
+    return GlassDialogBody(
+      title: '更多',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SettingOverlayRow(
+            title: '举报',
+            icon: const Icon(Icons.warning_amber_rounded),
+            onTap: () {
+              close();
+              PageUtils.reportVideo(_controller.oid.toInt());
+            },
+          ),
+          if (player != null) ...[
+            SettingOverlayRow(
+              title: '播放信息',
+              icon: const Icon(Icons.info_outline),
+              onTap: () {
+                close();
+                HeaderControlState.showPlayerInfo(context, player: player);
+              },
+            ),
+            if (PlatformUtils.isMobile)
+              SettingOverlayRow(
+                title:
+                    '播放器音量: ${player.getProperty('volume').subLength(3)}%',
+                icon: const Icon(Icons.volume_up),
+                onTap: () {
+                  close();
+                  showPlayerVolumeDialog(
+                    context,
+                    () {},
+                    onChanged: player.setVolume,
+                  );
+                },
+              ),
+          ],
+        ],
+      ),
     );
   }
 
