@@ -1,4 +1,7 @@
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,39 +49,63 @@ class _SliderDialogState extends State<SliderDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return GlassAlertDialog(
-      title: widget.title,
-      contentPadding: const .only(top: 20, left: 8, right: 8, bottom: 8),
-      content: SizedBox(
-        height: 40,
-        child: Slider(
-          value: _tempValue,
-          min: widget.min,
-          max: widget.max,
-          divisions: widget.divisions,
-          label: widget.formatter?.call(_tempValue) ??
-              '${_tempValue.toStringAsFixed(widget.precise)}${widget.suffix}',
-          onChanged: (double value) {
-            setState(() {
-              _tempValue = value.toPrecision(widget.precise);
-            });
-            widget.onChanged?.call(_tempValue);
-          },
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: Navigator.of(context).pop,
-          child: Text(
-            '取消',
-            style: TextStyle(color: Theme.of(context).colorScheme.outline),
+    return GlassAdaptive(
+      material: (context) => GlassAlertDialog(
+        title: widget.title,
+        contentPadding: const .only(top: 20, left: 8, right: 8, bottom: 8),
+        content: SizedBox(
+          height: 40,
+          child: Slider(
+            value: _tempValue,
+            min: widget.min,
+            max: widget.max,
+            divisions: widget.divisions,
+            label: widget.formatter?.call(_tempValue) ??
+                '${_tempValue.toStringAsFixed(widget.precise)}${widget.suffix}',
+            onChanged: (double value) {
+              setState(() {
+                _tempValue = value.toPrecision(widget.precise);
+              });
+              widget.onChanged?.call(_tempValue);
+            },
           ),
         ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, _tempValue),
-          child: const Text('确定'),
-        ),
-      ],
+        actions: [
+          TextButton(
+            onPressed: Navigator.of(context).pop,
+            child: Text(
+              '取消',
+              style: TextStyle(color: Theme.of(context).colorScheme.outline),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, _tempValue),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+      glass: (context) {
+        double? result;
+        return GlassAlertDialog(
+          constraints: const BoxConstraints.tightFor(
+            width: GlassOverlayMetrics.popoverWidth,
+          ),
+          contentPadding: EdgeInsets.zero,
+          content: GlassSliderPopover(
+            titleWidget: widget.title,
+            value: widget.value,
+            min: widget.min,
+            max: widget.max,
+            divisions: widget.divisions,
+            suffix: widget.suffix,
+            precise: widget.precise,
+            formatter: widget.formatter,
+            onChanged: widget.onChanged,
+            onDone: (value) => result = value,
+            close: () => Navigator.of(context).pop(result),
+          ),
+        );
+      },
     );
   }
 }

@@ -1,5 +1,5 @@
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
-import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
 import 'package:PiliPlus/models/dynamics/result.dart'
     show DynamicsDataModel, ItemModulesModel;
@@ -82,41 +82,23 @@ List<SettingsModel> get dynSettings => [
 ];
 
 void _showDynDialog(BuildContext context) {
-  String dynamicPeriod = Pref.dynamicPeriod.toString();
-  showDialog(
+  showGlassInputDialog(
     context: context,
-    builder: (context) => GlassAlertDialog(
-      title: const Text('检查周期'),
-      content: TextFormField(
-        autofocus: true,
-        initialValue: dynamicPeriod,
-        keyboardType: TextInputType.number,
-        onChanged: (value) => dynamicPeriod = value,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: const InputDecoration(suffixText: 'min'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
-          onPressed: () {
-            try {
-              final val = int.parse(dynamicPeriod);
-              Get.back();
-              GStorage.setting.put(SettingBoxKey.dynamicPeriod, val);
-              Get.find<MainController>().dynamicPeriod = val * 60 * 1000;
-            } catch (e) {
-              SmartDialog.showToast(e.toString());
-            }
-          },
-          child: const Text('确定'),
-        ),
-      ],
-    ),
+    title: '检查周期',
+    initialValue: Pref.dynamicPeriod.toString(),
+    keyboardType: TextInputType.number,
+    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+    suffixText: 'min',
+    onConfirm: (value) {
+      try {
+        final val = int.parse(value);
+        GStorage.setting.put(SettingBoxKey.dynamicPeriod, val);
+        Get.find<MainController>().dynamicPeriod = val * 60 * 1000;
+        return true;
+      } catch (e) {
+        SmartDialog.showToast(e.toString());
+        return false;
+      }
+    },
   );
 }

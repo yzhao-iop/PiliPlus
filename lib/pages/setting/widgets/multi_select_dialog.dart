@@ -1,6 +1,9 @@
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 
 class MultiSelectDialog<T> extends StatefulWidget {
   final Iterable<T> initValues;
@@ -30,55 +33,73 @@ class _MultiSelectDialogState<T> extends State<MultiSelectDialog<T>> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return GlassAlertDialog(
-      clipBehavior: Clip.hardEdge,
-      title: Text(widget.title),
-      contentPadding: const EdgeInsets.only(top: 12),
-      content: Material(
-        type: .transparency,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: widget.values.entries.map((i) {
-              return Builder(
-                builder: (context) {
-                  bool isChecked = _tempValues.contains(i.key);
-                  return CheckboxListTile(
-                    dense: true,
-                    value: isChecked,
-                    title: Text(
-                      i.value,
-                      style: theme.textTheme.titleMedium!,
-                    ),
-                    onChanged: (value) {
-                      isChecked
-                          ? _tempValues.remove(i.key)
-                          : _tempValues.add(i.key);
-                      (context as Element).markNeedsBuild();
-                    },
-                  );
-                },
-              );
-            }).toList(),
-          ),
-        ),
-      ),
-      actionsPadding: const EdgeInsets.only(left: 16, right: 16, bottom: 12),
-      actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(
-              color: theme.colorScheme.outline,
+    return GlassAdaptive(
+      material: (context) => GlassAlertDialog(
+        clipBehavior: Clip.hardEdge,
+        title: Text(widget.title),
+        contentPadding: const EdgeInsets.only(top: 12),
+        content: Material(
+          type: .transparency,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: widget.values.entries.map((i) {
+                return Builder(
+                  builder: (context) {
+                    bool isChecked = _tempValues.contains(i.key);
+                    return CheckboxListTile(
+                      dense: true,
+                      value: isChecked,
+                      title: Text(
+                        i.value,
+                        style: theme.textTheme.titleMedium!,
+                      ),
+                      onChanged: (value) {
+                        isChecked
+                            ? _tempValues.remove(i.key)
+                            : _tempValues.add(i.key);
+                        (context as Element).markNeedsBuild();
+                      },
+                    );
+                  },
+                );
+              }).toList(),
             ),
           ),
         ),
-        TextButton(
-          onPressed: () => Get.back(result: _tempValues),
-          child: const Text('确定'),
-        ),
-      ],
+        actionsPadding: const EdgeInsets.only(left: 16, right: 16, bottom: 12),
+        actions: [
+          TextButton(
+            onPressed: Get.back,
+            child: Text(
+              '取消',
+              style: TextStyle(
+                color: theme.colorScheme.outline,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Get.back(result: _tempValues),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+      glass: (context) {
+        Set<T>? result;
+        return GlassAlertDialog(
+          constraints: const BoxConstraints.tightFor(
+            width: GlassOverlayMetrics.popoverWidth,
+          ),
+          contentPadding: EdgeInsets.zero,
+          content: GlassMultiSelectPopover<T>(
+            title: widget.title,
+            initValues: widget.initValues,
+            values: widget.values,
+            onDone: (res) => result = res,
+            close: () => Navigator.of(context).pop(result),
+          ),
+        );
+      },
     );
   }
 }

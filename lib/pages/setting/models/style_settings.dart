@@ -8,7 +8,7 @@ import 'package:PiliPlus/common/widgets/emote_tooltip.dart'
     show enableEmoteTooltip;
 import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
-import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/common/widgets/scale_app.dart';
@@ -187,8 +187,8 @@ List<SettingsModel> get styleSettings => [
     onTap: _showCardWidthDialog,
     popoverBuilder: (context, close, setState) => GlassDualSliderPopover(
       title: '列表最大列宽度（默认240dp）',
-      description1: '主页推荐流',
-      description2: '其他',
+      description1: const Text('主页推荐流'),
+      description2: const Text('其他'),
       value1: Pref.recommendCardWidth,
       value2: Pref.smallCardWidth,
       min: 150,
@@ -454,18 +454,14 @@ List<SettingsModel> get styleSettings => [
       }
     },
   ),
-  SwitchModel(
+  NormalModel(
+    onTap: (context, setState) => Get.toNamed('/glassSetting'),
     leading: const Icon(Icons.blur_on_outlined),
-    title: '液态玻璃效果',
-    subtitle: 'iOS 26/27 风格的玻璃质感, 作用于页面背景, 导航栏, 开关与对话框',
-    setKey: SettingBoxKey.enableGlassEffect,
-    defaultVal: true,
-    onChanged: (_) {
-      GlassEffect.notifyChanged();
-      Get.updateMyAppTheme();
-    },
+    title: '液态玻璃',
+    getSubtitle: () => Pref.enableGlassEffect
+        ? '已开启, 透明度 ${(Pref.glassOpacity * 100).round()}%'
+        : '已关闭',
   ),
-  _glassOpacityModel(),
   NormalModel(
     onTap: (context, setState) => Get.toNamed('/colorSetting'),
     leading: const Icon(Icons.color_lens_outlined),
@@ -607,87 +603,166 @@ void _showUiScaleDialog(
 
   showDialog(
     context: context,
-    builder: (context) => GlassAlertDialog(
-      title: const Text('界面缩放'),
-      contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
-      content: StatefulBuilder(
-        onDispose: textController.dispose,
-        builder: (context, setDialogState) => Column(
-          spacing: 20,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GlassSliderControl(
-              padding: .zero,
-              value: uiScale,
-              min: minUiScale,
-              max: maxUiScale,
-              secondaryTrackValue: 1.0,
-              divisions: ((maxUiScale - minUiScale) * 20).toInt(),
-              label: textController.text,
-              onChanged: (value) => setDialogState(() {
-                uiScale = value.toPrecision(2);
-                textController.text = uiScale.toStringAsFixed(2);
-              }),
-            ),
-            TextFormField(
-              controller: textController,
-              keyboardType: const .numberWithOptions(decimal: true),
-              inputFormatters: [
-                LengthLimitingTextInputFormatter(4),
-                FilteringTextInputFormatter.allow(RegExp(r'[\d.]+')),
-              ],
-              decoration: const InputDecoration(
-                labelText: '缩放比例',
-                hintText: '0.50 - 2.00',
-                border: OutlineInputBorder(),
+    builder: (context) => GlassAdaptive(
+      material: (context) => GlassAlertDialog(
+        title: const Text('界面缩放'),
+        contentPadding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+        content: StatefulBuilder(
+          onDispose: textController.dispose,
+          builder: (context, setDialogState) => Column(
+            spacing: 20,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GlassSliderControl(
+                padding: .zero,
+                value: uiScale,
+                min: minUiScale,
+                max: maxUiScale,
+                secondaryTrackValue: 1.0,
+                divisions: ((maxUiScale - minUiScale) * 20).toInt(),
+                label: textController.text,
+                onChanged: (value) => setDialogState(() {
+                  uiScale = value.toPrecision(2);
+                  textController.text = uiScale.toStringAsFixed(2);
+                }),
               ),
-              onChanged: (value) {
-                final parsed = double.tryParse(value);
-                if (parsed != null &&
-                    parsed >= minUiScale &&
-                    parsed <= maxUiScale) {
-                  setDialogState(() {
-                    uiScale = parsed;
-                  });
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () {
-            Navigator.pop(context);
-            GStorage.setting.delete(SettingBoxKey.uiScale).whenComplete(() {
-              setState();
-              Get.appUpdate();
-              ScaledWidgetsFlutterBinding.instance.scaleFactor = 1.0;
-            });
-          },
-          child: const Text('重置'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
+              TextFormField(
+                controller: textController,
+                keyboardType: const .numberWithOptions(decimal: true),
+                inputFormatters: [
+                  LengthLimitingTextInputFormatter(4),
+                  FilteringTextInputFormatter.allow(RegExp(r'[\d.]+')),
+                ],
+                decoration: const InputDecoration(
+                  labelText: '缩放比例',
+                  hintText: '0.50 - 2.00',
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (value) {
+                  final parsed = double.tryParse(value);
+                  if (parsed != null &&
+                      parsed >= minUiScale &&
+                      parsed <= maxUiScale) {
+                    setDialogState(() {
+                      uiScale = parsed;
+                    });
+                  }
+                },
+              ),
+            ],
           ),
         ),
-        TextButton(
-          onPressed: () {
-            Navigator.pop(context);
-            GStorage.setting.put(SettingBoxKey.uiScale, uiScale).whenComplete(
-              () {
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              GStorage.setting.delete(SettingBoxKey.uiScale).whenComplete(() {
                 setState();
                 Get.appUpdate();
-                ScaledWidgetsFlutterBinding.instance.scaleFactor = uiScale;
+                ScaledWidgetsFlutterBinding.instance.scaleFactor = 1.0;
+              });
+            },
+            child: const Text('重置'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(
+              '取消',
+              style: TextStyle(color: ColorScheme.of(context).outline),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              GStorage.setting.put(SettingBoxKey.uiScale, uiScale).whenComplete(
+                () {
+                  setState();
+                  Get.appUpdate();
+                  ScaledWidgetsFlutterBinding.instance.scaleFactor = uiScale;
+                },
+              );
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+      glass: (context) => GlassAlertDialog(
+        contentPadding: EdgeInsets.zero,
+        content: StatefulBuilder(
+          onDispose: textController.dispose,
+          builder: (context, setDialogState) => GlassDialogBody(
+            title: '界面缩放',
+            leadingAction: TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                GStorage.setting.delete(SettingBoxKey.uiScale).whenComplete(
+                  () {
+                    setState();
+                    Get.appUpdate();
+                    ScaledWidgetsFlutterBinding.instance.scaleFactor = 1.0;
+                  },
+                );
               },
-            );
-          },
-          child: const Text('确定'),
+              child: const Text('重置'),
+            ),
+            onCancel: () => Navigator.pop(context),
+            onConfirm: () {
+              Navigator.pop(context);
+              GStorage.setting.put(SettingBoxKey.uiScale, uiScale).whenComplete(
+                () {
+                  setState();
+                  Get.appUpdate();
+                  ScaledWidgetsFlutterBinding.instance.scaleFactor = uiScale;
+                },
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                spacing: 20,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GlassSliderControl(
+                    padding: .zero,
+                    value: uiScale,
+                    min: minUiScale,
+                    max: maxUiScale,
+                    secondaryTrackValue: 1.0,
+                    divisions: ((maxUiScale - minUiScale) * 20).toInt(),
+                    label: textController.text,
+                    onChanged: (value) => setDialogState(() {
+                      uiScale = value.toPrecision(2);
+                      textController.text = uiScale.toStringAsFixed(2);
+                    }),
+                  ),
+                  GlassTextField(
+                    controller: textController,
+                    labelText: '缩放比例',
+                    hintText: '0.50 - 2.00',
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      LengthLimitingTextInputFormatter(4),
+                      FilteringTextInputFormatter.allow(RegExp(r'[\d.]+')),
+                    ],
+                    onChanged: (value) {
+                      final parsed = double.tryParse(value);
+                      if (parsed != null &&
+                          parsed >= minUiScale &&
+                          parsed <= maxUiScale) {
+                        setDialogState(() {
+                          uiScale = parsed;
+                        });
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
-      ],
+      ),
     ),
   );
 }
@@ -729,78 +804,138 @@ void _showSpringDialog(BuildContext context, _) {
 
   showDialog(
     context: context,
-    builder: (context) => GlassAlertDialog(
-      title: Row(
-        mainAxisAlignment: .spaceBetween,
-        children: [
-          const Text('弹簧参数'),
-          TextButton(
-            style: TextButton.styleFrom(
-              visualDensity: .compact,
-              tapTargetSize: .shrinkWrap,
+    builder: (context) => GlassAdaptive(
+      material: (context) => GlassAlertDialog(
+        title: Row(
+          mainAxisAlignment: .spaceBetween,
+          children: [
+            const Text('弹簧参数'),
+            TextButton(
+              style: TextButton.styleFrom(
+                visualDensity: .compact,
+                tapTargetSize: .shrinkWrap,
+              ),
+              onPressed: () {
+                try {
+                  if (physicalMode) {
+                    physical2Duration();
+                  } else {
+                    duration2Physical();
+                  }
+                  physicalMode = !physicalMode;
+                  (context as Element).markNeedsBuild();
+                } catch (e) {
+                  SmartDialog.showToast(e.toString());
+                }
+              },
+              child: Text(physicalMode ? '滑动时间' : '物理参数'),
             ),
+          ],
+        ),
+        content: Column(
+          key: ValueKey(physicalMode),
+          mainAxisSize: .min,
+          children: List.generate(
+            physicalMode ? 3 : 2,
+            (index) => TextFormField(
+              autofocus: index == 0,
+              initialValue: springDescription[index],
+              keyboardType: .numberWithOptions(
+                signed: !physicalMode && index == 1,
+                decimal: true,
+              ),
+              onChanged: (value) => springDescription[index] = value,
+              inputFormatters: [
+                !physicalMode && index == 1
+                    ? FilteringTextInputFormatter.allow(RegExp(r'[-\d\.]+'))
+                    : FilteringTextInputFormatter.allow(RegExp(r'[\d\.]+')),
+              ],
+              decoration: InputDecoration(
+                labelText: (physicalMode
+                    ? const ['mass', 'stiffness', 'damping']
+                    : const ['duration', 'bounce'])[index],
+                suffixText: !physicalMode && index == 0 ? 's' : null,
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Get.back();
+              GStorage.setting.delete(SettingBoxKey.springDescription);
+              SmartDialog.showToast('重置成功，重启生效');
+            },
+            child: const Text('重置'),
+          ),
+          TextButton(
+            onPressed: Get.back,
+            child: Text(
+              '取消',
+              style: TextStyle(color: ColorScheme.of(context).outline),
+            ),
+          ),
+          TextButton(
             onPressed: () {
               try {
-                if (physicalMode) {
-                  physical2Duration();
-                } else {
+                if (!physicalMode) {
                   duration2Physical();
                 }
-                physicalMode = !physicalMode;
-                (context as Element).markNeedsBuild();
+                final res = springDescription.map(double.parse).toList();
+                Get.back();
+                GStorage.setting.put(SettingBoxKey.springDescription, res);
+                kSpringDescription = SpringDescription(
+                  mass: res[0],
+                  stiffness: res[1],
+                  damping: res[2],
+                );
+                SmartDialog.showToast('设置成功');
               } catch (e) {
                 SmartDialog.showToast(e.toString());
               }
             },
-            child: Text(physicalMode ? '滑动时间' : '物理参数'),
+            child: const Text('确定'),
           ),
         ],
       ),
-      content: Column(
-        key: ValueKey(physicalMode),
-        mainAxisSize: .min,
-        children: List.generate(
-          physicalMode ? 3 : 2,
-          (index) => TextFormField(
-            autofocus: index == 0,
-            initialValue: springDescription[index],
-            keyboardType: .numberWithOptions(
-              signed: !physicalMode && index == 1,
-              decimal: true,
-            ),
-            onChanged: (value) => springDescription[index] = value,
-            inputFormatters: [
-              !physicalMode && index == 1
-                  ? FilteringTextInputFormatter.allow(RegExp(r'[-\d\.]+'))
-                  : FilteringTextInputFormatter.allow(RegExp(r'[\d\.]+')),
+      glass: (context) => GlassAlertDialog(
+        contentPadding: EdgeInsets.zero,
+        content: GlassDialogBody(
+          titleWidget: Row(
+            children: [
+              const Expanded(child: Text('弹簧参数')),
+              TextButton(
+                style: TextButton.styleFrom(
+                  visualDensity: .compact,
+                  tapTargetSize: .shrinkWrap,
+                ),
+                onPressed: () {
+                  try {
+                    if (physicalMode) {
+                      physical2Duration();
+                    } else {
+                      duration2Physical();
+                    }
+                    physicalMode = !physicalMode;
+                    (context as Element).markNeedsBuild();
+                  } catch (e) {
+                    SmartDialog.showToast(e.toString());
+                  }
+                },
+                child: Text(physicalMode ? '滑动时间' : '物理参数'),
+              ),
             ],
-            decoration: InputDecoration(
-              labelText: (physicalMode
-                  ? const ['mass', 'stiffness', 'damping']
-                  : const ['duration', 'bounce'])[index],
-              suffixText: !physicalMode && index == 0 ? 's' : null,
-            ),
           ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () {
-            Get.back();
-            GStorage.setting.delete(SettingBoxKey.springDescription);
-            SmartDialog.showToast('重置成功，重启生效');
-          },
-          child: const Text('重置'),
-        ),
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
+          leadingAction: TextButton(
+            onPressed: () {
+              Get.back();
+              GStorage.setting.delete(SettingBoxKey.springDescription);
+              SmartDialog.showToast('重置成功，重启生效');
+            },
+            child: const Text('重置'),
           ),
-        ),
-        TextButton(
-          onPressed: () {
+          onCancel: Get.back,
+          onConfirm: () {
             try {
               if (!physicalMode) {
                 duration2Physical();
@@ -818,9 +953,39 @@ void _showSpringDialog(BuildContext context, _) {
               SmartDialog.showToast(e.toString());
             }
           },
-          child: const Text('确定'),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              key: ValueKey(physicalMode),
+              mainAxisSize: MainAxisSize.min,
+              spacing: 12,
+              children: List.generate(
+                physicalMode ? 3 : 2,
+                (index) => GlassTextField(
+                  autofocus: index == 0,
+                  initialValue: springDescription[index],
+                  keyboardType: TextInputType.numberWithOptions(
+                    signed: !physicalMode && index == 1,
+                    decimal: true,
+                  ),
+                  onChanged: (value) => springDescription[index] = value,
+                  inputFormatters: [
+                    !physicalMode && index == 1
+                        ? FilteringTextInputFormatter.allow(
+                            RegExp(r'[-\d\.]+'),
+                          )
+                        : FilteringTextInputFormatter.allow(RegExp(r'[\d\.]+')),
+                  ],
+                  labelText: (physicalMode
+                      ? const ['mass', 'stiffness', 'damping']
+                      : const ['duration', 'bounce'])[index],
+                  suffixText: !physicalMode && index == 0 ? 's' : null,
+                ),
+              ),
+            ),
+          ),
         ),
-      ],
+      ),
     ),
   );
 }
@@ -906,47 +1071,68 @@ void _showReduceColorDialog(
   final reduceLuxColor = Pref.reduceLuxColor;
   showDialog(
     context: context,
-    builder: (context) => GlassAlertDialog(
-      clipBehavior: Clip.hardEdge,
-      contentPadding: const EdgeInsets.symmetric(vertical: 16),
-      title: const Text('Color Picker'),
-      content: SlideColorPicker(
-        color: reduceLuxColor ?? Colors.white,
-        onChanged: (Color? color) {
-          if (color != null && color != reduceLuxColor) {
-            if (color == Colors.white) {
-              NetworkImgLayer.reduceLuxColor = null;
-              GStorage.setting.delete(SettingBoxKey.reduceLuxColor);
+    builder: (context) {
+      void onColorChanged(Color? color) {
+        if (color != null && color != reduceLuxColor) {
+          if (color == Colors.white) {
+            NetworkImgLayer.reduceLuxColor = null;
+            GStorage.setting.delete(SettingBoxKey.reduceLuxColor);
+            SmartDialog.showToast('设置成功');
+            setState();
+          } else {
+            void onConfirm() {
+              NetworkImgLayer.reduceLuxColor = color;
+              GStorage.setting.put(
+                SettingBoxKey.reduceLuxColor,
+                color.toARGB32(),
+              );
               SmartDialog.showToast('设置成功');
               setState();
-            } else {
-              void onConfirm() {
-                NetworkImgLayer.reduceLuxColor = color;
-                GStorage.setting.put(
-                  SettingBoxKey.reduceLuxColor,
-                  color.toARGB32(),
-                );
-                SmartDialog.showToast('设置成功');
-                setState();
-              }
+            }
 
-              if (color.computeLuminance() < 0.2) {
-                showConfirmDialog(
-                  context: context,
-                  title: Text(
-                    '确认使用#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).toUpperCase().padLeft(6)}？',
-                  ),
-                  content: const Text('所选颜色过于昏暗，可能会影响图片观看'),
-                  onConfirm: onConfirm,
-                );
-              } else {
-                onConfirm();
-              }
+            if (color.computeLuminance() < 0.2) {
+              showConfirmDialog(
+                context: context,
+                title: Text(
+                  '确认使用#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).toUpperCase().padLeft(6)}？',
+                ),
+                content: const Text('所选颜色过于昏暗，可能会影响图片观看'),
+                onConfirm: onConfirm,
+              );
+            } else {
+              onConfirm();
             }
           }
-        },
-      ),
-    ),
+        }
+      }
+
+      return GlassAdaptive(
+        material: (context) => GlassAlertDialog(
+          clipBehavior: Clip.hardEdge,
+          contentPadding: const EdgeInsets.symmetric(vertical: 16),
+          title: const Text('Color Picker'),
+          content: SlideColorPicker(
+            color: reduceLuxColor ?? Colors.white,
+            onChanged: onColorChanged,
+          ),
+        ),
+        glass: (context) => GlassAlertDialog(
+          clipBehavior: Clip.hardEdge,
+          contentPadding: EdgeInsets.zero,
+          content: GlassDialogBody(
+            title: 'Color Picker',
+            onConfirm: Get.back,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: SlideColorPicker(
+                color: reduceLuxColor ?? Colors.white,
+                onChanged: onColorChanged,
+              ),
+            ),
+          ),
+        ),
+      );
+    },
   );
 }
 
@@ -970,86 +1156,6 @@ Future<void> _showToastDialog(
     SmartDialog.showToast('设置成功');
     setState();
   }
-}
-
-NormalModel _glassOpacityModel() {
-  // True once 确定 has persisted the value, so the close that follows keeps
-  // the preview on the new value until the stored setting catches up instead
-  // of flashing back to the old one.
-  var confirmed = false;
-  return NormalModel(
-    leading: const Icon(Icons.gradient_outlined),
-    title: '玻璃透明度',
-    getSubtitle: () => '当前 ${(Pref.glassOpacity * 100).round()}%, 越低越透',
-    onTap: _showGlassOpacityDialog,
-    popoverBuilder: (context, close, setState) => GlassSliderPopover(
-      title: '玻璃透明度',
-      value: Pref.glassOpacity,
-      min: .3,
-      max: 1,
-      divisions: 14,
-      precise: 2,
-      formatter: (value) => '${(value * 100).round()}%',
-      close: close,
-      // Preview while dragging: every glass surface rebuilds from the
-      // override, so the popover and the page behind it change together.
-      onChanged: (value) {
-        GlassEffect.previewOpacity = value;
-        GlassEffect.notifyChanged();
-      },
-      onDone: (res) async {
-        confirmed = true;
-        GlassEffect.previewOpacity = res;
-        await GStorage.setting.put(SettingBoxKey.glassOpacity, res);
-        GlassEffect.previewOpacity = null;
-        setState();
-        GlassEffect.notifyChanged();
-      },
-    ),
-    // The preview must not outlive the popover, whether it was cancelled,
-    // confirmed or dismissed by tapping outside.
-    popoverOnClose: () {
-      if (confirmed) {
-        confirmed = false;
-        return;
-      }
-      if (GlassEffect.previewOpacity != null) {
-        GlassEffect.previewOpacity = null;
-        GlassEffect.notifyChanged();
-      }
-    },
-  );
-}
-
-Future<void> _showGlassOpacityDialog(
-  BuildContext context,
-  VoidCallback setState,
-) async {
-  final res = await showDialog<double>(
-    context: context,
-    builder: (context) => SliderDialog(
-      title: const Text('玻璃透明度'),
-      value: Pref.glassOpacity,
-      min: 0.3,
-      max: 1.0,
-      divisions: 14,
-      precise: 2,
-      formatter: (value) => '${(value * 100).round()}%',
-      // Preview while dragging: every glass surface rebuilds from the
-      // override, so the dialog and the page behind it change together.
-      onChanged: (value) {
-        GlassEffect.previewOpacity = value;
-        GlassEffect.notifyChanged();
-      },
-    ),
-  );
-  // The preview must not outlive the dialog, confirmed or not.
-  GlassEffect.previewOpacity = null;
-  if (res != null) {
-    await GStorage.setting.put(SettingBoxKey.glassOpacity, res);
-    setState();
-  }
-  GlassEffect.notifyChanged();
 }
 
 void _setThemeType(ThemeType value, VoidCallback setState) {

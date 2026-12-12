@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_switch.dart';
 import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
@@ -326,30 +326,10 @@ Future<void> _showLiveCDNDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  String host = Pref.liveCdnUrl ?? '';
-  String? res = await showDialog<String>(
+  String? res = await showGlassInputDialog(
     context: context,
-    builder: (context) => GlassAlertDialog(
-      title: const Text('输入CDN host'),
-      content: TextFormField(
-        initialValue: host,
-        autofocus: true,
-        onChanged: (value) => host = value,
-      ),
-      actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
-          onPressed: () => Get.back(result: host),
-          child: const Text('确定'),
-        ),
-      ],
-    ),
+    title: '输入CDN host',
+    initialValue: Pref.liveCdnUrl ?? '',
   );
   if (res != null) {
     if (res.isEmpty) {
@@ -455,42 +435,24 @@ Future<void> _showHwDecDialog(
 }
 
 void _showAutoSyncDialog(BuildContext context, VoidCallback setState) {
-  String autosync = Pref.autosync.toString();
-  showDialog(
+  showGlassInputDialog(
     context: context,
-    builder: (context) => GlassAlertDialog(
-      title: const Text('自动同步'),
-      content: TextFormField(
-        autofocus: true,
-        initialValue: autosync,
-        keyboardType: TextInputType.number,
-        onChanged: (value) => autosync = value,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      ),
-      actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
-          onPressed: () async {
-            try {
-              // validate
-              int.parse(autosync);
-              Get.back();
-              await GStorage.setting.put(SettingBoxKey.autosync, autosync);
-              setState();
-            } catch (e) {
-              SmartDialog.showToast(e.toString());
-            }
-          },
-          child: const Text('确定'),
-        ),
-      ],
-    ),
+    title: '自动同步',
+    initialValue: Pref.autosync.toString(),
+    keyboardType: TextInputType.number,
+    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+    onConfirm: (value) {
+      try {
+        int.parse(value);
+      } catch (e) {
+        SmartDialog.showToast(e.toString());
+        return false;
+      }
+      GStorage.setting
+          .put(SettingBoxKey.autosync, value)
+          .whenComplete(setState);
+      return true;
+    },
   );
 }
 
@@ -502,42 +464,24 @@ void _showDecimalDialog(
   required String title,
   required String? suffix,
 }) {
-  String value = (GStorage.setting.get(key) ?? defVal).toString();
-  showDialog(
+  showGlassInputDialog(
     context: context,
-    builder: (context) => GlassAlertDialog(
-      title: Text(title),
-      content: TextFormField(
-        autofocus: true,
-        initialValue: value,
-        keyboardType: const .numberWithOptions(decimal: true),
-        onChanged: (val) => value = val,
-        inputFormatters: FilteringText.decimal,
-        decoration: suffix == null ? null : InputDecoration(suffixText: suffix),
-      ),
-      actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
-          onPressed: () async {
-            try {
-              final val = double.parse(value);
-              Get.back();
-              await GStorage.setting.put(key, val);
-              setState();
-            } catch (e) {
-              SmartDialog.showToast(e.toString());
-            }
-          },
-          child: const Text('确定'),
-        ),
-      ],
-    ),
+    title: title,
+    initialValue: (GStorage.setting.get(key) ?? defVal).toString(),
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    inputFormatters: FilteringText.decimal,
+    suffixText: suffix,
+    onConfirm: (value) {
+      final double val;
+      try {
+        val = double.parse(value);
+      } catch (e) {
+        SmartDialog.showToast(e.toString());
+        return false;
+      }
+      GStorage.setting.put(key, val).whenComplete(setState);
+      return true;
+    },
   );
 }
 

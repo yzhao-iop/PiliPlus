@@ -1,5 +1,7 @@
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/stateful_builder.dart';
 import 'package:PiliPlus/models/common/account_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
@@ -27,19 +29,39 @@ List<SettingsModel> get privacySettings => [
     onTap: (context, setState) {
       showDialog(
         context: context,
-        builder: (context) => GlassAlertDialog(
-          title: const Text('账号模式详情'),
-          content: SelectionArea(
-            child: SingleChildScrollView(
-              child: _getAccountDetail(context),
+        builder: (context) => GlassAdaptive(
+          material: (context) => GlassAlertDialog(
+            title: const Text('账号模式详情'),
+            content: SelectionArea(
+              child: SingleChildScrollView(
+                child: _getAccountDetail(context),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: Get.back,
+                child: const Text('确认'),
+              ),
+            ],
+          ),
+          glass: (context) => GlassAlertDialog(
+            constraints: const BoxConstraints.tightFor(
+              width: GlassOverlayMetrics.popoverWidth,
+            ),
+            contentPadding: EdgeInsets.zero,
+            content: GlassDialogBody(
+              title: '账号模式详情',
+              onConfirm: Get.back,
+              confirmText: '确认',
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 420),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: SelectionArea(child: _getAccountDetail(context)),
+                ),
+              ),
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: Get.back,
-              child: const Text('确认'),
-            ),
-          ],
         ),
       );
     },
@@ -87,6 +109,15 @@ void _showBuvidDialog(BuildContext context, VoidCallback setState) {
     context: context,
     builder: (context) {
       final theme = Theme.of(context);
+
+      void apply() {
+        for (var (account, ctr) in controllers) {
+          if (ctr.text case final text when text.isNotEmpty) {
+            account.buvid = text;
+          }
+        }
+      }
+
       return StatefulBuilder(
         onDispose: () {
           for (var (_, ctr) in controllers) {
@@ -94,54 +125,91 @@ void _showBuvidDialog(BuildContext context, VoidCallback setState) {
           }
           controllers.clear();
         },
-        builder: (context, _) => GlassAlertDialog(
-          title: const Text('buvid'),
-          content: SingleChildScrollView(
-            child: Column(
-              spacing: 8,
-              mainAxisSize: .min,
-              children: controllers
-                  .map(
-                    (i) => TextField(
-                      controller: i.$2,
-                      decoration: InputDecoration(
-                        isDense: true,
-                        labelText: 'mid: ${i.$1.mid}',
-                        labelStyle: theme.textTheme.titleMedium,
-                        suffixIcon: IconButton(
-                          onPressed: () =>
-                              i.$2.text = LoginUtils.generateBuvid(),
-                          iconSize: 24,
-                          tooltip: '随机',
-                          icon: const Icon(Icons.casino_outlined),
+        builder: (context, _) => GlassAdaptive(
+          material: (context) => GlassAlertDialog(
+            title: const Text('buvid'),
+            content: SingleChildScrollView(
+              child: Column(
+                spacing: 8,
+                mainAxisSize: .min,
+                children: controllers
+                    .map(
+                      (i) => TextField(
+                        controller: i.$2,
+                        decoration: InputDecoration(
+                          isDense: true,
+                          labelText: 'mid: ${i.$1.mid}',
+                          labelStyle: theme.textTheme.titleMedium,
+                          suffixIcon: IconButton(
+                            onPressed: () =>
+                                i.$2.text = LoginUtils.generateBuvid(),
+                            iconSize: 24,
+                            tooltip: '随机',
+                            icon: const Icon(Icons.casino_outlined),
+                          ),
                         ),
+                        inputFormatters: filter,
                       ),
-                      inputFormatters: filter,
-                    ),
-                  )
-                  .toList(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: Get.back,
-              child: Text(
-                '取消',
-                style: TextStyle(color: theme.colorScheme.outline),
+                    )
+                    .toList(),
               ),
             ),
-            TextButton(
-              onPressed: () {
-                Get.back();
-                for (var (account, ctr) in controllers) {
-                  if (ctr.text case final text when text.isNotEmpty) {
-                    account.buvid = text;
-                  }
-                }
-              },
-              child: const Text('确定'),
+            actions: [
+              TextButton(
+                onPressed: Get.back,
+                child: Text(
+                  '取消',
+                  style: TextStyle(color: theme.colorScheme.outline),
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  Get.back();
+                  apply();
+                },
+                child: const Text('确定'),
+              ),
+            ],
+          ),
+          glass: (context) => GlassAlertDialog(
+            constraints: const BoxConstraints.tightFor(
+              width: GlassOverlayMetrics.popoverWidth,
             ),
-          ],
+            contentPadding: EdgeInsets.zero,
+            content: GlassDialogBody(
+              title: 'buvid',
+              onCancel: Get.back,
+              onConfirm: () {
+                Get.back();
+                apply();
+              },
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 420),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    spacing: 12,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var (account, ctr) in controllers)
+                        GlassTextField(
+                          controller: ctr,
+                          labelText: 'mid: ${account.mid}',
+                          inputFormatters: filter,
+                          suffixIcon: IconButton(
+                            onPressed: () =>
+                                ctr.text = LoginUtils.generateBuvid(),
+                            iconSize: 20,
+                            tooltip: '随机',
+                            icon: const Icon(Icons.casino_outlined),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       );
     },

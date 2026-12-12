@@ -2,7 +2,8 @@ import 'dart:math';
 
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
-import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_pill_button.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/pages/setting/widgets/settings_group.dart';
@@ -59,58 +60,32 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
 
   // 添加自定义倍速
   void onAddSpeed() {
-    String initialValue = '';
-    showDialog(
+    showGlassInputDialog(
       context: context,
-      builder: (context) => GlassAlertDialog(
-        title: const Text('添加倍速'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 12),
-            TextFormField(
-              autofocus: true,
-              initialValue: initialValue,
-              keyboardType: const .numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: '自定义倍速',
-                border: OutlineInputBorder(borderRadius: .all(.circular(6))),
-              ),
-              onChanged: (value) => initialValue = value,
-              inputFormatters: FilteringText.decimal,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: Get.back,
-            child: Text(
-              '取消',
-              style: TextStyle(color: Theme.of(context).colorScheme.outline),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              try {
-                final val = double.parse(initialValue);
-                if (speedList.contains(val)) {
-                  SmartDialog.showToast('该倍速已存在');
-                } else {
-                  Get.back();
-                  speedList
-                    ..add(val)
-                    ..sort();
-                  video.put(VideoBoxKey.speedsList, speedList);
-                  setState(() {});
-                }
-              } catch (e) {
-                SmartDialog.showToast(e.toString());
-              }
-            },
-            child: const Text('确认'),
-          ),
-        ],
-      ),
+      title: '添加倍速',
+      labelText: '自定义倍速',
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: FilteringText.decimal,
+      confirmText: '确认',
+      onConfirm: (value) {
+        final double val;
+        try {
+          val = double.parse(value);
+        } catch (e) {
+          SmartDialog.showToast(e.toString());
+          return false;
+        }
+        if (speedList.contains(val)) {
+          SmartDialog.showToast('该倍速已存在');
+          return false;
+        }
+        speedList
+          ..add(val)
+          ..sort();
+        video.put(VideoBoxKey.speedsList, speedList);
+        setState(() {});
+        return true;
+      },
     );
   }
 
@@ -125,30 +100,56 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
         maxWidth: min(640, MediaQuery.shortestSideOf(context)),
       ),
       builder: (context) {
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 10),
-            ...sheetMenu.map(
-              (item) => ListTile(
-                enabled: enableAutoLongPressSpeed && item.id == 2
-                    ? false
-                    : true,
-                onTap: () {
-                  Get.back();
-                  menuAction(index, item.id);
-                },
-                minLeadingWidth: 0,
-                iconColor: theme.colorScheme.onSurface,
-                leading: item.icon,
-                title: Text(
-                  item.title,
-                  style: const TextStyle(fontSize: 14),
+        return GlassAdaptive(
+          material: (context) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 10),
+              ...sheetMenu.map(
+                (item) => ListTile(
+                  enabled: enableAutoLongPressSpeed && item.id == 2
+                      ? false
+                      : true,
+                  onTap: () {
+                    Get.back();
+                    menuAction(index, item.id);
+                  },
+                  minLeadingWidth: 0,
+                  iconColor: theme.colorScheme.onSurface,
+                  leading: item.icon,
+                  title: Text(
+                    item.title,
+                    style: const TextStyle(fontSize: 14),
+                  ),
                 ),
               ),
-            ),
-            SizedBox(height: 25 + MediaQuery.viewPaddingOf(context).bottom),
-          ],
+              SizedBox(height: 25 + MediaQuery.viewPaddingOf(context).bottom),
+            ],
+          ),
+          glass: (context) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Column(
+                  children: [
+                    for (final item in sheetMenu)
+                      SettingOverlayRow(
+                        title: item.title,
+                        icon: item.icon,
+                        enabled: !(enableAutoLongPressSpeed && item.id == 2),
+                        onTap: () {
+                          Get.back();
+                          menuAction(index, item.id);
+                        },
+                      ),
+                  ],
+                ),
+              ),
+              SizedBox(height: 25 + MediaQuery.viewPaddingOf(context).bottom),
+            ],
+          ),
         );
       },
     );
@@ -271,10 +272,17 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
                 runSpacing: 2,
                 children: List.generate(
                   speedList.length,
-                  (index) => FilledButton.tonal(
-                    style: FilledButton.styleFrom(tapTargetSize: .padded),
+                  (index) => GlassPillButton(
+                    prominent: false,
+                    height: 32,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     onPressed: () => showBottomSheet(theme, index),
                     child: Text(speedList[index].toString()),
+                    fallback: FilledButton.tonal(
+                      style: FilledButton.styleFrom(tapTargetSize: .padded),
+                      onPressed: () => showBottomSheet(theme, index),
+                      child: Text(speedList[index].toString()),
+                    ),
                   ),
                 ),
               ),

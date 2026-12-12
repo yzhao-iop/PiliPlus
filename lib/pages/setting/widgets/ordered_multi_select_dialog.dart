@@ -1,5 +1,8 @@
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/pages/setting/widgets/checkbox_num_list_tile.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:collection/collection.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,67 +37,86 @@ class _OrderedMultiSelectDialogState<T>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return GlassAlertDialog(
-      clipBehavior: Clip.hardEdge,
-      title: widget.title,
-      contentPadding: const EdgeInsets.only(top: 12),
-      content: Material(
-        type: .transparency,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: widget.values.entries.map((i) {
-              return Builder(
-                builder: (context) {
-                  return OrderedCheckboxListTile(
-                    dense: true,
-                    value: _tempValues[i.key],
-                    title: Text(
-                      i.value,
-                      style: theme.textTheme.titleMedium!,
-                    ),
-                    onChanged: (value) {
-                      if (value == null) {
-                        _tempValues[i.key] = _tempValues.length + 1;
-                        (context as Element).markNeedsBuild();
-                      } else {
-                        final pos = _tempValues.remove(i.key)!;
-                        if (pos == _tempValues.length + 1) {
+    return GlassAdaptive(
+      material: (context) => GlassAlertDialog(
+        clipBehavior: Clip.hardEdge,
+        title: widget.title,
+        contentPadding: const EdgeInsets.only(top: 12),
+        content: Material(
+          type: .transparency,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: widget.values.entries.map((i) {
+                return Builder(
+                  builder: (context) {
+                    return OrderedCheckboxListTile(
+                      dense: true,
+                      value: _tempValues[i.key],
+                      title: Text(
+                        i.value,
+                        style: theme.textTheme.titleMedium!,
+                      ),
+                      onChanged: (value) {
+                        if (value == null) {
+                          _tempValues[i.key] = _tempValues.length + 1;
                           (context as Element).markNeedsBuild();
                         } else {
-                          _tempValues.updateAll(
-                            (key, value) => value > pos ? value - 1 : value,
-                          );
-                          setState(() {});
+                          final pos = _tempValues.remove(i.key)!;
+                          if (pos == _tempValues.length + 1) {
+                            (context as Element).markNeedsBuild();
+                          } else {
+                            _tempValues.updateAll(
+                              (key, value) =>
+                                  value > pos ? value - 1 : value,
+                            );
+                            setState(() {});
+                          }
                         }
-                      }
-                    },
-                  );
-                },
-              );
-            }).toList(),
-          ),
-        ),
-      ),
-      actionsPadding: const EdgeInsets.only(left: 16, right: 16, bottom: 12),
-      actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(
-              color: theme.colorScheme.outline,
+                      },
+                    );
+                  },
+                );
+              }).toList(),
             ),
           ),
         ),
-        TextButton(
-          onPressed: () {
-            assert(_tempValues.values.isSorted(Comparable.compare));
-            Get.back(result: _tempValues.keys.toList());
-          },
-          child: const Text('确定'),
-        ),
-      ],
+        actionsPadding: const EdgeInsets.only(left: 16, right: 16, bottom: 12),
+        actions: [
+          TextButton(
+            onPressed: Get.back,
+            child: Text(
+              '取消',
+              style: TextStyle(
+                color: theme.colorScheme.outline,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              assert(_tempValues.values.isSorted(Comparable.compare));
+              Get.back(result: _tempValues.keys.toList());
+            },
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+      glass: (context) {
+        List<T>? result;
+        return GlassAlertDialog(
+          constraints: const BoxConstraints.tightFor(
+            width: GlassOverlayMetrics.popoverWidth,
+          ),
+          contentPadding: EdgeInsets.zero,
+          content: GlassOrderedMultiSelectPopover<T>(
+            titleWidget: widget.title,
+            initValues: widget.initValues,
+            values: widget.values,
+            onDone: (res) => result = res,
+            close: () => Navigator.of(context).pop(result),
+          ),
+        );
+      },
     );
   }
 }

@@ -1,197 +1,8 @@
 import 'package:PiliPlus/common/widgets/glass_controls.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:material_ui/material_ui.dart';
-
-/// A picker row drawn to the package's `GlassMenuItem` metrics.
-///
-/// The 动态展示 row opens a `GlassMenu`, whose rows are 44dp tall with 16/8
-/// padding, a 24 radius, a 14sp title, a 17dp icon and a 0.98 press squash.
-/// A picker that expands out of its settings row has to match those numbers
-/// exactly, otherwise the two overlays read as two different controls even
-/// though they share one morph. Both read them from [GlassOverlayMetrics].
-class SettingOverlayRow extends StatefulWidget {
-  const SettingOverlayRow({
-    super.key,
-    required this.title,
-    required this.onTap,
-    this.icon,
-    this.subtitle,
-    this.trailing,
-    this.selected = false,
-  });
-
-  final String title;
-  final String? subtitle;
-  final Widget? icon;
-  final Widget? trailing;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  State<SettingOverlayRow> createState() => _SettingOverlayRowState();
-}
-
-class _SettingOverlayRowState extends State<SettingOverlayRow> {
-  bool _pressed = false;
-
-  void _setPressed(bool value) {
-    if (_pressed != value) {
-      setState(() => _pressed = value);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    // Same washes the package's menu items use.
-    final pressWash = isDark ? const Color(0x26FFFFFF) : const Color(0x14000000);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _setPressed(true),
-      onTapUp: (_) => _setPressed(false),
-      onTapCancel: () => _setPressed(false),
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: _pressed ? GlassOverlayMetrics.pressScale : 1.0,
-        duration: GlassOverlayMetrics.pressDuration,
-        curve: Curves.easeOutCubic,
-        child: AnimatedContainer(
-          duration: _pressed ? Duration.zero : GlassOverlayMetrics.pressDuration,
-          curve: Curves.easeOutCubic,
-          constraints: const BoxConstraints(
-            minHeight: GlassOverlayMetrics.rowHeight,
-          ),
-          padding: GlassOverlayMetrics.rowPadding,
-          decoration: BoxDecoration(
-            color: _pressed ? pressWash : Colors.transparent,
-            borderRadius: BorderRadius.circular(GlassOverlayMetrics.rowRadius),
-          ),
-          child: Row(
-            children: [
-              if (widget.icon case final icon?) ...[
-                IconTheme(
-                  data: IconThemeData(
-                    size: GlassOverlayMetrics.iconSize,
-                    color: theme.colorScheme.onSurface.withValues(alpha: .9),
-                  ),
-                  child: icon,
-                ),
-                const SizedBox(width: GlassOverlayMetrics.iconGap),
-              ],
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: GlassOverlayMetrics.titleSize,
-                      ),
-                    ),
-                    if (widget.subtitle case final subtitle?)
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelMedium!.copyWith(
-                          color: theme.colorScheme.outline,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (widget.trailing case final trailing?)
-                trailing
-              else if (widget.selected)
-                const Icon(Icons.check, size: GlassOverlayMetrics.checkSize),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The body shared by the settings popovers that expand out of a row.
-///
-/// It keeps the title, the live value and the 取消/确定 pair the dialogs had,
-/// so a control that used to open a dialog reads the same once it grows out
-/// of its row. The insets line every label up with a `GlassMenuItem`: 12 for
-/// the platter, 16 for the row, 28 for the text.
-class SettingPopoverBody extends StatelessWidget {
-  const SettingPopoverBody({
-    super.key,
-    required this.title,
-    required this.child,
-    required this.onCancel,
-    required this.onConfirm,
-    this.value,
-  });
-
-  final String title;
-  final String? value;
-  final Widget child;
-  final VoidCallback onCancel;
-  final VoidCallback onConfirm;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              spacing: 12,
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: theme.textTheme.titleMedium,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (value case final text?)
-                  Text(
-                    text,
-                    style: theme.textTheme.titleMedium!.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          child,
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                onPressed: onCancel,
-                child: Text(
-                  '取消',
-                  style: TextStyle(color: theme.colorScheme.outline),
-                ),
-              ),
-              TextButton(onPressed: onConfirm, child: const Text('确定')),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 /// A slider that expands out of its settings row.
 ///
@@ -200,7 +11,8 @@ class SettingPopoverBody extends StatelessWidget {
 class GlassSliderPopover extends StatefulWidget {
   const GlassSliderPopover({
     super.key,
-    required this.title,
+    this.title,
+    this.titleWidget,
     required this.value,
     required this.min,
     required this.max,
@@ -211,9 +23,10 @@ class GlassSliderPopover extends StatefulWidget {
     this.precise = 1,
     this.formatter,
     this.onChanged,
-  });
+  }) : assert(title != null || titleWidget != null);
 
-  final String title;
+  final String? title;
+  final Widget? titleWidget;
   final double value;
   final double min;
   final double max;
@@ -246,6 +59,7 @@ class _GlassSliderPopoverState extends State<GlassSliderPopover> {
   Widget build(BuildContext context) {
     return SettingPopoverBody(
       title: widget.title,
+      titleWidget: widget.titleWidget,
       value: _label,
       onCancel: widget.close,
       onConfirm: () {
@@ -280,7 +94,8 @@ class _GlassSliderPopoverState extends State<GlassSliderPopover> {
 class GlassDualSliderPopover extends StatefulWidget {
   const GlassDualSliderPopover({
     super.key,
-    required this.title,
+    this.title,
+    this.titleWidget,
     required this.description1,
     required this.description2,
     required this.value1,
@@ -294,9 +109,10 @@ class GlassDualSliderPopover extends StatefulWidget {
     this.precise = 1,
   });
 
-  final String title;
-  final String description1;
-  final String description2;
+  final String? title;
+  final Widget? titleWidget;
+  final Widget description1;
+  final Widget description2;
   final double value1;
   final double value2;
   final double min;
@@ -326,7 +142,7 @@ class _GlassDualSliderPopoverState extends State<GlassDualSliderPopover> {
       '${value.toStringAsFixed(widget.precise)}${widget.suffix}';
 
   Widget _slider({
-    required String description,
+    required Widget description,
     required double value,
     required ValueChanged<double> onChanged,
   }) {
@@ -339,11 +155,11 @@ class _GlassDualSliderPopoverState extends State<GlassDualSliderPopover> {
           spacing: 12,
           children: [
             Expanded(
-              child: Text(
-                description,
+              child: DefaultTextStyle(
                 style: theme.textTheme.labelLarge!.copyWith(
                   color: theme.colorScheme.outline,
                 ),
+                child: description,
               ),
             ),
             Text(
@@ -373,6 +189,7 @@ class _GlassDualSliderPopoverState extends State<GlassDualSliderPopover> {
   Widget build(BuildContext context) {
     return SettingPopoverBody(
       title: widget.title,
+      titleWidget: widget.titleWidget,
       onCancel: widget.close,
       onConfirm: () {
         widget.onDone(_tempValue1, _tempValue2);
@@ -410,14 +227,16 @@ class _GlassDualSliderPopoverState extends State<GlassDualSliderPopover> {
 class GlassMultiSelectPopover<T> extends StatefulWidget {
   const GlassMultiSelectPopover({
     super.key,
-    required this.title,
+    this.title,
+    this.titleWidget,
     required this.initValues,
     required this.values,
     required this.close,
     required this.onDone,
-  });
+  }) : assert(title != null || titleWidget != null);
 
-  final String title;
+  final String? title;
+  final Widget? titleWidget;
   final Iterable<T> initValues;
   final Map<T, String> values;
   final ValueChanged<Set<T>> onDone;
@@ -436,6 +255,7 @@ class _GlassMultiSelectPopoverState<T>
   Widget build(BuildContext context) {
     return SettingPopoverBody(
       title: widget.title,
+      titleWidget: widget.titleWidget,
       onCancel: widget.close,
       onConfirm: () {
         widget.onDone(_tempValues);
@@ -470,14 +290,16 @@ class _GlassMultiSelectPopoverState<T>
 class GlassOrderedMultiSelectPopover<T> extends StatefulWidget {
   const GlassOrderedMultiSelectPopover({
     super.key,
-    required this.title,
+    this.title,
+    this.titleWidget,
     required this.initValues,
     required this.values,
     required this.close,
     required this.onDone,
-  });
+  }) : assert(title != null || titleWidget != null);
 
-  final String title;
+  final String? title;
+  final Widget? titleWidget;
   final Iterable<T> initValues;
   final Map<T, String> values;
   final ValueChanged<List<T>> onDone;
@@ -512,6 +334,7 @@ class _GlassOrderedMultiSelectPopoverState<T>
   Widget build(BuildContext context) {
     return SettingPopoverBody(
       title: widget.title,
+      titleWidget: widget.titleWidget,
       onCancel: widget.close,
       onConfirm: () {
         widget.onDone(_tempValues.keys.toList());

@@ -8,9 +8,11 @@ import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recogniz
     show deviceTouchSlop, touchSlopH;
 import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart'
     show ImageGridView, ImageModel;
+import 'package:PiliPlus/common/widgets/stateful_builder.dart';
 import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
@@ -40,7 +42,7 @@ import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
-import 'package:material_ui/material_ui.dart' hide RefreshIndicator;
+import 'package:material_ui/material_ui.dart' hide RefreshIndicator, StatefulBuilder;
 
 List<SettingsModel> get extraSettings => [
   if (PlatformUtils.isDesktop) ...[
@@ -573,42 +575,26 @@ void _showDownPathDialog(BuildContext context, VoidCallback setState) {
 }
 
 void _showTouchSlopDialog(BuildContext context, VoidCallback setState) {
-  String initialValue = Pref.touchSlopH.toString();
-  showDialog(
+  showGlassInputDialog(
     context: context,
-    builder: (context) => GlassAlertDialog(
-      title: const Text('横向滑动阈值'),
-      content: TextFormField(
-        autofocus: true,
-        initialValue: initialValue,
-        keyboardType: const .numberWithOptions(decimal: true),
-        onChanged: (value) => initialValue = value,
-        inputFormatters: FilteringText.decimal,
-      ),
-      actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
-          onPressed: () async {
-            try {
-              final val = double.parse(initialValue);
-              Get.back();
-              touchSlopH = val;
-              await GStorage.setting.put(SettingBoxKey.touchSlopH, val);
-              setState();
-            } catch (e) {
-              SmartDialog.showToast(e.toString());
-            }
-          },
-          child: const Text('确定'),
-        ),
-      ],
-    ),
+    title: '横向滑动阈值',
+    initialValue: Pref.touchSlopH.toString(),
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    inputFormatters: FilteringText.decimal,
+    onConfirm: (value) {
+      final double val;
+      try {
+        val = double.parse(value);
+      } catch (e) {
+        SmartDialog.showToast(e.toString());
+        return false;
+      }
+      touchSlopH = val;
+      GStorage.setting
+          .put(SettingBoxKey.touchSlopH, val)
+          .whenComplete(setState);
+      return true;
+    },
   );
 }
 
@@ -664,29 +650,63 @@ Future<void> _showFavDialog(BuildContext context) async {
       if (!context.mounted) return;
       showDialog(
         context: context,
-        builder: (context) => GlassAlertDialog(
-          clipBehavior: Clip.hardEdge,
-          title: const Text('选择默认收藏夹'),
-          contentPadding: const EdgeInsets.only(top: 5, bottom: 18),
-          content: SingleChildScrollView(
-            child: RadioGroup(
-              onChanged: (value) {
-                Get.back();
-                GStorage.setting.put(SettingBoxKey.quickFavId, value);
-                SmartDialog.showToast('设置成功');
-              },
-              groupValue: quickFavId,
-              child: Column(
-                children: list
-                    .map(
-                      (item) => RadioListTile(
-                        toggleable: true,
-                        dense: true,
-                        title: Text(item.title),
-                        value: item.id,
-                      ),
-                    )
-                    .toList(),
+        builder: (context) => GlassAdaptive(
+          material: (context) => GlassAlertDialog(
+            clipBehavior: Clip.hardEdge,
+            title: const Text('选择默认收藏夹'),
+            contentPadding: const EdgeInsets.only(top: 5, bottom: 18),
+            content: SingleChildScrollView(
+              child: RadioGroup(
+                onChanged: (value) {
+                  Get.back();
+                  GStorage.setting.put(SettingBoxKey.quickFavId, value);
+                  SmartDialog.showToast('设置成功');
+                },
+                groupValue: quickFavId,
+                child: Column(
+                  children: list
+                      .map(
+                        (item) => RadioListTile(
+                          toggleable: true,
+                          dense: true,
+                          title: Text(item.title),
+                          value: item.id,
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+            ),
+          ),
+          glass: (context) => GlassAlertDialog(
+            constraints: const BoxConstraints.tightFor(
+              width: GlassOverlayMetrics.popoverWidth,
+            ),
+            contentPadding: EdgeInsets.zero,
+            content: GlassDialogBody(
+              title: '选择默认收藏夹',
+              onCancel: Get.back,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 380),
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      for (final item in list)
+                        SettingOverlayRow(
+                          title: item.title,
+                          selected: item.id == quickFavId,
+                          onTap: () {
+                            Get.back();
+                            GStorage.setting.put(
+                              SettingBoxKey.quickFavId,
+                              item.id,
+                            );
+                            SmartDialog.showToast('设置成功');
+                          },
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -752,108 +772,131 @@ Future<void> _showReplyDelayDialog(
 }
 
 void _showProxyDialog(BuildContext context) {
-  String systemProxyHost = Pref.systemProxyHost;
-  String systemProxyPort = Pref.systemProxyPort;
+  final hostController = TextEditingController(text: Pref.systemProxyHost);
+  final portController = TextEditingController(text: Pref.systemProxyPort);
+
+  void apply() {
+    GStorage.setting.put(
+      SettingBoxKey.systemProxyHost,
+      hostController.text,
+    );
+    GStorage.setting.put(SettingBoxKey.systemProxyPort, portController.text);
+  }
 
   showDialog(
     context: context,
-    builder: (context) => GlassAlertDialog(
-      title: const Text('设置代理'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: 6),
-          TextFormField(
-            initialValue: systemProxyHost,
-            decoration: const InputDecoration(
-              isDense: true,
-              labelText: '请输入Host，使用 . 分割',
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(6)),
+    builder: (context) => GlassAdaptive(
+      material: (context) => GlassAlertDialog(
+        title: const Text('设置代理'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 6),
+            TextField(
+              controller: hostController,
+              decoration: const InputDecoration(
+                isDense: true,
+                labelText: '请输入Host，使用 . 分割',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(6)),
+                ),
               ),
             ),
-            onChanged: (e) => systemProxyHost = e,
-          ),
-          const SizedBox(height: 10),
-          TextFormField(
-            initialValue: systemProxyPort,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              isDense: true,
-              labelText: '请输入Port',
-              border: OutlineInputBorder(borderRadius: .all(.circular(6))),
+            const SizedBox(height: 10),
+            TextField(
+              controller: portController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                isDense: true,
+                labelText: '请输入Port',
+                border: OutlineInputBorder(borderRadius: .all(.circular(6))),
+              ),
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             ),
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            onChanged: (e) => systemProxyPort = e,
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: Get.back,
+            child: Text(
+              '取消',
+              style: TextStyle(color: ColorScheme.of(context).outline),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              Get.back();
+              apply();
+            },
+            child: const Text('确认'),
           ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
+      glass: (context) => StatefulBuilder(
+        onDispose: () {
+          hostController.dispose();
+          portController.dispose();
+        },
+        builder: (context, _) => GlassAlertDialog(
+          constraints: const BoxConstraints.tightFor(
+            width: GlassOverlayMetrics.popoverWidth,
+          ),
+          contentPadding: EdgeInsets.zero,
+          content: GlassDialogBody(
+            title: '设置代理',
+            onCancel: Get.back,
+            onConfirm: () {
+              Get.back();
+              apply();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GlassTextField(
+                    controller: hostController,
+                    labelText: '请输入Host，使用 . 分割',
+                  ),
+                  const SizedBox(height: 10),
+                  GlassTextField(
+                    controller: portController,
+                    labelText: '请输入Port',
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
-        TextButton(
-          onPressed: () {
-            Get.back();
-            GStorage.setting.put(
-              SettingBoxKey.systemProxyHost,
-              systemProxyHost,
-            );
-            GStorage.setting.put(
-              SettingBoxKey.systemProxyPort,
-              systemProxyPort,
-            );
-          },
-          child: const Text('确认'),
-        ),
-      ],
+      ),
     ),
   );
 }
 
 void _showCacheDialog(BuildContext context, VoidCallback setState) {
-  String valueStr = '';
-  showDialog(
+  showGlassInputDialog(
     context: context,
-    builder: (context) => GlassAlertDialog(
-      title: const Text('最大缓存大小'),
-      content: TextField(
-        maxLength: 6,
-        autofocus: true,
-        onChanged: (value) => valueStr = value,
-        keyboardType: TextInputType.number,
-        inputFormatters: FilteringText.decimal,
-        decoration: const InputDecoration(suffixText: 'MB'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
-          onPressed: () async {
-            try {
-              final val = num.parse(valueStr);
-              Get.back();
-              await GStorage.setting.put(
-                SettingBoxKey.maxCacheSize,
-                val * 1024 * 1024,
-              );
-              setState();
-            } catch (e) {
-              SmartDialog.showToast(e.toString());
-            }
-          },
-          child: const Text('确定'),
-        ),
-      ],
-    ),
+    title: '最大缓存大小',
+    maxLength: 6,
+    keyboardType: TextInputType.number,
+    inputFormatters: FilteringText.decimal,
+    suffixText: 'MB',
+    onConfirm: (value) {
+      final num val;
+      try {
+        val = num.parse(value);
+      } catch (e) {
+        SmartDialog.showToast(e.toString());
+        return false;
+      }
+      GStorage.setting
+          .put(SettingBoxKey.maxCacheSize, val * 1024 * 1024)
+          .whenComplete(setState);
+      return true;
+    },
   );
 }

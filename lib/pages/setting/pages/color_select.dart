@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/animated_height.dart';
 import 'package:PiliPlus/common/widgets/color_palette.dart';
 import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/main.dart' show MyApp;
 import 'package:PiliPlus/models/common/home_tab_type.dart';
@@ -196,23 +197,42 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
               return GestureDetector(
                 behavior: .opaque,
                 onTap: () {
+                  void onChanged(Color? color) {
+                    if (color != null) {
+                      final res = color.toARGB32();
+                      ctr.currentColor.value = res;
+                      GStorage.setting
+                          .put(SettingBoxKey.customColor, res)
+                          .whenComplete(Get.updateMyAppTheme);
+                    }
+                  }
+
                   showDialog(
                     context: context,
-                    builder: (context) => GlassAlertDialog(
-                      clipBehavior: .hardEdge,
-                      contentPadding: const .symmetric(vertical: 16),
-                      title: const Text('Color Picker'),
-                      content: SlideColorPicker(
-                        color: color,
-                        onChanged: (Color? color) {
-                          if (color != null) {
-                            final res = color.toARGB32();
-                            ctr.currentColor.value = res;
-                            GStorage.setting
-                                .put(SettingBoxKey.customColor, res)
-                                .whenComplete(Get.updateMyAppTheme);
-                          }
-                        },
+                    builder: (context) => GlassAdaptive(
+                      material: (context) => GlassAlertDialog(
+                        clipBehavior: .hardEdge,
+                        contentPadding: const .symmetric(vertical: 16),
+                        title: const Text('Color Picker'),
+                        content: SlideColorPicker(
+                          color: color,
+                          onChanged: onChanged,
+                        ),
+                      ),
+                      glass: (context) => GlassAlertDialog(
+                        clipBehavior: .hardEdge,
+                        contentPadding: EdgeInsets.zero,
+                        content: GlassDialogBody(
+                          title: 'Color Picker',
+                          onConfirm: Get.back,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: SlideColorPicker(
+                              color: color,
+                              onChanged: onChanged,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   );

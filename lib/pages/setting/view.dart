@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/login.dart';
@@ -249,51 +250,105 @@ class _SettingPageState extends State<SettingPage> {
     showDialog(
       context: context,
       builder: (context) {
-        return GlassAlertDialog(
-          title: const Text('提示'),
-          content: Text(
-            "确认要退出以下账号登录吗\n\n${result.map((i) => i.mid).join('\n')}",
-          ),
-          actions: [
-            TextButton(
-              onPressed: Get.back,
-              child: Text(
-                '点错了',
-                style: TextStyle(color: theme.colorScheme.outline),
-              ),
+        return GlassAdaptive(
+          material: (context) => GlassAlertDialog(
+            title: const Text('提示'),
+            content: Text(
+              "确认要退出以下账号登录吗\n\n${result.map((i) => i.mid).join('\n')}",
             ),
-            TextButton(
-              onPressed: () {
-                Get.back();
-                _removeAccounts(result);
-              },
-              child: Text(
-                '仅登出',
-                style: TextStyle(color: theme.colorScheme.error),
+            actions: [
+              TextButton(
+                onPressed: Get.back,
+                child: Text(
+                  '点错了',
+                  style: TextStyle(color: theme.colorScheme.outline),
+                ),
               ),
-            ),
-            TextButton(
-              onPressed: () async {
-                SmartDialog.showLoading();
-                final res = await Future.wait(result.map(_logoutWrapper));
-                SmartDialog.dismiss();
-                final logoutAccounts = res.nonNulls.toSet();
-                if (logoutAccounts.isEmpty) {
-                  SmartDialog.showToast('所选账号均退出登录失败');
-                } else {
+              TextButton(
+                onPressed: () {
                   Get.back();
-                  _removeAccounts(logoutAccounts);
-                  if (logoutAccounts.length != result.length) {
-                    result.removeWhere(logoutAccounts.contains);
-                    SmartDialog.showToast(
-                      '账号 ${result.map((i) => i.mid).join(",")} 退出登录失败',
-                    );
+                  _removeAccounts(result);
+                },
+                child: Text(
+                  '仅登出',
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
+              TextButton(
+                onPressed: () async {
+                  SmartDialog.showLoading();
+                  final res = await Future.wait(result.map(_logoutWrapper));
+                  SmartDialog.dismiss();
+                  final logoutAccounts = res.nonNulls.toSet();
+                  if (logoutAccounts.isEmpty) {
+                    SmartDialog.showToast('所选账号均退出登录失败');
+                  } else {
+                    Get.back();
+                    _removeAccounts(logoutAccounts);
+                    if (logoutAccounts.length != result.length) {
+                      result.removeWhere(logoutAccounts.contains);
+                      SmartDialog.showToast(
+                        '账号 ${result.map((i) => i.mid).join(",")} 退出登录失败',
+                      );
+                    }
                   }
-                }
-              },
-              child: const Text('确认'),
+                },
+                child: const Text('确认'),
+              ),
+            ],
+          ),
+          glass: (context) => GlassAlertDialog(
+            contentPadding: EdgeInsets.zero,
+            content: GlassDialogBody(
+              title: '提示',
+              actions: [
+                TextButton(
+                  onPressed: Get.back,
+                  child: Text(
+                    '点错了',
+                    style: TextStyle(color: theme.colorScheme.outline),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    Get.back();
+                    _removeAccounts(result);
+                  },
+                  child: Text(
+                    '仅登出',
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    SmartDialog.showLoading();
+                    final res = await Future.wait(result.map(_logoutWrapper));
+                    SmartDialog.dismiss();
+                    final logoutAccounts = res.nonNulls.toSet();
+                    if (logoutAccounts.isEmpty) {
+                      SmartDialog.showToast('所选账号均退出登录失败');
+                    } else {
+                      Get.back();
+                      _removeAccounts(logoutAccounts);
+                      if (logoutAccounts.length != result.length) {
+                        result.removeWhere(logoutAccounts.contains);
+                        SmartDialog.showToast(
+                          '账号 ${result.map((i) => i.mid).join(",")} 退出登录失败',
+                        );
+                      }
+                    }
+                  },
+                  child: const Text('确认'),
+                ),
+              ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  "确认要退出以下账号登录吗\n\n${result.map((i) => i.mid).join('\n')}",
+                ),
+              ),
             ),
-          ],
+          ),
         );
       },
     );

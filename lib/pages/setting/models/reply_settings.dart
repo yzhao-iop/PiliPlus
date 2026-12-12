@@ -1,7 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
-import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/grpc/reply.dart';
 import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
@@ -153,43 +153,26 @@ List<SettingsModel> get replySettings => [
 ];
 
 void _showReplyLengthDialog(BuildContext context, VoidCallback setState) {
-  String replyLengthLimit = ReplyItemGrpc.replyLengthLimit.toString();
-  showDialog(
+  showGlassInputDialog(
     context: context,
-    builder: (context) => GlassAlertDialog(
-      title: const Text('评论折叠行数'),
-      content: TextFormField(
-        autofocus: true,
-        initialValue: replyLengthLimit,
-        keyboardType: TextInputType.number,
-        onChanged: (value) => replyLengthLimit = value,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: const InputDecoration(suffixText: '行'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
-          onPressed: () async {
-            try {
-              final val = int.parse(replyLengthLimit);
-              Get.back();
-              ReplyItemGrpc.replyLengthLimit = val == 0 ? null : val;
-              await GStorage.setting.put(SettingBoxKey.replyLengthLimit, val);
-              setState();
-            } catch (e) {
-              SmartDialog.showToast(e.toString());
-            }
-          },
-          child: const Text('确定'),
-        ),
-      ],
-    ),
+    title: '评论折叠行数',
+    initialValue: ReplyItemGrpc.replyLengthLimit.toString(),
+    keyboardType: TextInputType.number,
+    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+    suffixText: '行',
+    onConfirm: (value) {
+      try {
+        final val = int.parse(value);
+        ReplyItemGrpc.replyLengthLimit = val == 0 ? null : val;
+        GStorage.setting
+            .put(SettingBoxKey.replyLengthLimit, val)
+            .whenComplete(setState);
+        return true;
+      } catch (e) {
+        SmartDialog.showToast(e.toString());
+        return false;
+      }
+    },
   );
 }
 
@@ -205,51 +188,31 @@ Future<void> _showReplyAtBlockDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  void onChanged([int? value]) {
-    Get.back();
+  void apply([int? value]) {
     ReplyGrpc.blockReplyAtCount = value;
     GStorage.setting
         .put(SettingBoxKey.blockReplyAtCount, value)
         .whenComplete(setState);
   }
 
-  var countStr = Pref.blockReplyAtCount?.toString();
-  await showDialog<String>(
+  await showGlassInputDialog(
     context: context,
-    builder: (context) => GlassAlertDialog(
-      title: const Text('屏蔽@的数量'),
-      content: TextFormField(
-        autofocus: true,
-        keyboardType: .number,
-        initialValue: countStr,
-        onChanged: (value) => countStr = value,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      ),
-      actions: [
-        TextButton(
-          onPressed: onChanged,
-          child: const Text('禁用'),
-        ),
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
-          onPressed: () {
-            try {
-              final count = int.parse(countStr!);
-              onChanged(count > 0 ? count : null);
-            } catch (e) {
-              SmartDialog.showToast(e.toString());
-            }
-          },
-          child: const Text('确认'),
-        ),
-      ],
-    ),
+    title: '屏蔽@的数量',
+    initialValue: Pref.blockReplyAtCount?.toString(),
+    keyboardType: TextInputType.number,
+    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+    leadingActionText: '禁用',
+    onLeadingAction: apply,
+    onConfirm: (value) {
+      try {
+        final count = int.parse(value);
+        apply(count > 0 ? count : null);
+        return true;
+      } catch (e) {
+        SmartDialog.showToast(e.toString());
+        return false;
+      }
+    },
   );
 }
 

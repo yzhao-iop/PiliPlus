@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/video.dart';
@@ -34,33 +36,70 @@ class SelectDialog<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final titleMedium = TextTheme.of(context).titleMedium!;
-    return GlassAlertDialog(
-      clipBehavior: Clip.hardEdge,
-      title: Text(title),
-      constraints: subtitleBuilder != null
-          ? const BoxConstraints.tightFor(width: 320)
-          : null,
-      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-      content: Material(
-        type: .transparency,
-        child: SingleChildScrollView(
-          child: RadioGroup<T>(
-            onChanged: (v) => Navigator.of(context).pop(v ?? value),
-            groupValue: value,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: List.generate(
-                values.length,
-                (index) {
-                  final item = values[index];
-                  return RadioListTile<T>(
-                    toggleable: toggleable,
-                    dense: true,
-                    value: item.$1,
-                    title: Text(item.$2, style: titleMedium),
-                    subtitle: subtitleBuilder?.call(context, index, item.$1),
-                  );
-                },
+    return GlassAdaptive(
+      // The Material path is the dialog this class has always been.
+      material: (context) => GlassAlertDialog(
+        clipBehavior: Clip.hardEdge,
+        title: Text(title),
+        constraints: subtitleBuilder != null
+            ? const BoxConstraints.tightFor(width: 320)
+            : null,
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        content: Material(
+          type: .transparency,
+          child: SingleChildScrollView(
+            child: RadioGroup<T>(
+              onChanged: (v) => Navigator.of(context).pop(v ?? value),
+              groupValue: value,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(
+                  values.length,
+                  (index) {
+                    final item = values[index];
+                    return RadioListTile<T>(
+                      toggleable: toggleable,
+                      dense: true,
+                      value: item.$1,
+                      title: Text(item.$2, style: titleMedium),
+                      subtitle: subtitleBuilder?.call(context, index, item.$1),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      // The glass path uses the same 44dp rows and 14sp titles as the
+      // settings menus, so a dialog opened from a settings row matches the
+      // popover it replaces.
+      glass: (context) => GlassAlertDialog(
+        constraints: const BoxConstraints.tightFor(
+          width: GlassOverlayMetrics.popoverWidth,
+        ),
+        contentPadding: EdgeInsets.zero,
+        content: GlassDialogBody(
+          title: title,
+          onCancel: () => Navigator.of(context).pop(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 380),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (index, item) in values.indexed)
+                    SettingOverlayRow(
+                      title: item.$2,
+                      subtitleWidget: subtitleBuilder?.call(
+                        context,
+                        index,
+                        item.$1,
+                      ),
+                      selected: item.$1 == value,
+                      onTap: () => Navigator.of(context).pop(item.$1),
+                    ),
+                ],
               ),
             ),
           ),

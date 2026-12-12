@@ -1,5 +1,4 @@
-import 'package:PiliPlus/common/style.dart';
-import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
 import 'package:PiliPlus/pages/setting/widgets/normal_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/popup_item.dart';
@@ -7,7 +6,6 @@ import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
-import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart' hide PopupMenuItemSelected;
 
 @immutable
@@ -317,48 +315,28 @@ SettingsModel getBanWordModel({
       return subtitle;
     },
     onTap: (context, setState) {
-      String editValue = banWord;
-      showDialog(
+      showGlassInputDialog(
         context: context,
-        builder: (context) => GlassAlertDialog(
-          constraints: Style.dialogFixedConstraints,
-          title: Text(title),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('使用|隔开，如：尝试|测试'),
-              TextFormField(
-                autofocus: true,
-                initialValue: editValue,
-                textInputAction: TextInputAction.newline,
-                minLines: 1,
-                maxLines: 4,
-                onChanged: (value) => editValue = value,
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: Get.back,
-              child: Text(
-                '取消',
-                style: TextStyle(color: ColorScheme.of(context).outline),
-              ),
-            ),
-            TextButton(
-              child: const Text('保存'),
-              onPressed: () {
-                Get.back();
-                banWord = editValue;
-                setState();
-                onChanged(RegExp(banWord, caseSensitive: false));
-                SmartDialog.showToast('已保存');
-                GStorage.setting.put(key, banWord);
-              },
-            ),
-          ],
-        ),
+        title: title,
+        description: '使用|隔开，如：尝试|测试',
+        initialValue: banWord,
+        minLines: 1,
+        maxLines: 4,
+        confirmText: '保存',
+        onConfirm: (value) {
+          try {
+            final regex = RegExp(value, caseSensitive: false);
+            banWord = value;
+            setState();
+            onChanged(regex);
+            SmartDialog.showToast('已保存');
+            GStorage.setting.put(key, banWord);
+            return true;
+          } catch (e) {
+            SmartDialog.showToast(e.toString());
+            return false;
+          }
+        },
       );
     },
   );
@@ -403,43 +381,26 @@ SettingsModel getVideoFilterSelectModel({
         if (!context.mounted) {
           return;
         }
-        var valueStr = '';
-        await showDialog(
+        final value = await showGlassInputDialog(
           context: context,
-          builder: (context) => GlassAlertDialog(
-            title: Text('自定义$title'),
-            content: TextField(
-              autofocus: true,
-              onChanged: (value) => valueStr = value,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: InputDecoration(suffixText: suffix),
-            ),
-            actions: [
-              TextButton(
-                onPressed: Get.back,
-                child: Text(
-                  '取消',
-                  style: TextStyle(color: ColorScheme.of(context).outline),
-                ),
-              ),
-              TextButton(
-                onPressed: () {
-                  try {
-                    result = int.parse(valueStr);
-                    Get.back();
-                  } catch (e) {
-                    SmartDialog.showToast(e.toString());
-                  }
-                },
-                child: const Text('确定'),
-              ),
-            ],
-          ),
+          title: '自定义$title',
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          suffixText: suffix,
+          onConfirm: (text) {
+            try {
+              int.parse(text);
+              return true;
+            } catch (e) {
+              SmartDialog.showToast(e.toString());
+              return false;
+            }
+          },
         );
-        if (result == -1) {
+        if (value == null) {
           return;
         }
+        result = int.parse(value);
       }
       setState();
       onChanged?.call(result);

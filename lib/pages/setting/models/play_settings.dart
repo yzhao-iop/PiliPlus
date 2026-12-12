@@ -1,7 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
-import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart';
 import 'package:PiliPlus/models/common/audio_normalization.dart';
 import 'package:PiliPlus/models/common/super_chat_type.dart';
@@ -633,39 +633,14 @@ Future<void> audioNormalization(
     setState();
     return;
   }
-  var param = '';
-  await showDialog(
+  final param = await showGlassInputDialog(
     context: context,
-    builder: (context) => GlassAlertDialog(
-      title: const Text('自定义参数'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 16,
-        children: [
-          const Text('等同于 --lavfi-complex="[aid1] 参数 [ao]"'),
-          TextField(
-            autofocus: true,
-            onChanged: (value) => param = value,
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(color: ColorScheme.of(context).outline),
-          ),
-        ),
-        TextButton(
-          onPressed: () {
-            Get.back();
-            GStorage.setting.put(key, param);
-            setState();
-          },
-          child: const Text('确定'),
-        ),
-      ],
-    ),
+    title: '自定义参数',
+    description: '等同于 --lavfi-complex="[aid1] 参数 [ao]"',
   );
+  if (param == null) {
+    return;
+  }
+  await GStorage.setting.put(key, param);
+  setState();
 }
