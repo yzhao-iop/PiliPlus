@@ -647,9 +647,56 @@ class VideoDetailController extends GetxController
   ({int mode, int fontSize, Color color})? dmConfig;
   String? savedDanmaku;
 
+  /// Whether the uploader still allows danmaku on this video.
+  bool get canShootDanmaku => !plPlayerController.dmState.contains(cid.value);
+
+  bool _danmakuPopoverPaused = false;
+
+  /// Pauses the video under the 发弹幕 card, as the route does.
+  void onDanmakuPopoverOpen() {
+    if (_autoPlay.value && plPlayerController.playerStatus.isPlaying) {
+      _danmakuPopoverPaused = true;
+      unawaited(plPlayerController.pause());
+    }
+  }
+
+  /// Resumes the video when the card closes, unless it was paused already.
+  void onDanmakuPopoverClose() {
+    if (_danmakuPopoverPaused) {
+      _danmakuPopoverPaused = false;
+      unawaited(plPlayerController.play());
+    }
+  }
+
+  /// The 发弹幕 card, for a trigger that expands it out of itself.
+  ///
+  /// Same panel and same config as [showShootDanmakuSheet], only hosted by a
+  /// popover: [close] dismisses it once a danmaku is sent.
+  Widget buildDanmakuPanel({required VoidCallback close}) {
+    final child = SendDanmakuPanel(
+      cid: cid.value,
+      bvid: bvid,
+      progress: plPlayerController.positionInMilliseconds,
+      initialValue: savedDanmaku,
+      onSave: (danmaku) => savedDanmaku = danmaku,
+      onSuccess: (danmakuModel) {
+        savedDanmaku = null;
+        plPlayerController.danmakuController?.addDanmaku(danmakuModel);
+      },
+      dmConfig: dmConfig,
+      onSaveDmConfig: (dmConfig) => this.dmConfig = dmConfig,
+      embedded: true,
+      onClose: close,
+    );
+    if (plPlayerController.darkVideoPage) {
+      return Theme(data: ThemeUtils.darkTheme, child: child);
+    }
+    return child;
+  }
+
   /// 发送弹幕
   Future<void> showShootDanmakuSheet() async {
-    if (plPlayerController.dmState.contains(cid.value)) {
+    if (!canShootDanmaku) {
       SmartDialog.showToast('UP主已关闭弹幕');
       return;
     }

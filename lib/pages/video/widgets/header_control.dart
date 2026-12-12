@@ -9,8 +9,9 @@ import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
-import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/marquee.dart';
 import 'package:PiliPlus/common/widgets/player_bar.dart';
 import 'package:PiliPlus/http/danmaku.dart';
@@ -2012,15 +2013,28 @@ class HeaderControlState extends State<HeaderControl>
                   SizedBox(
                     width: btnWidth,
                     height: btnHeight,
-                    child: IconButton(
-                      tooltip: '发弹幕',
-                      style: btnStyle,
+                    // Same card as the 发弹幕 button under the player, opened
+                    // from this icon so it grows out of whichever trigger the
+                    // user pressed instead of sliding up as a route.
+                    child: GlassPopoverTrigger(
+                      width: 450,
+                      canOpen: () => videoDetailCtr.canShootDanmaku,
+                      onBlocked: () => SmartDialog.showToast('UP主已关闭弹幕'),
                       onPressed: videoDetailCtr.showShootDanmakuSheet,
-                      icon: const Icon(
-                        Icons.comment_outlined,
-                        size: 19,
-                        color: Colors.white,
+                      onOpen: videoDetailCtr.onDanmakuPopoverOpen,
+                      onClose: videoDetailCtr.onDanmakuPopoverClose,
+                      builder: (context, toggle) => IconButton(
+                        tooltip: '发弹幕',
+                        style: btnStyle,
+                        onPressed: toggle,
+                        icon: const Icon(
+                          Icons.comment_outlined,
+                          size: 19,
+                          color: Colors.white,
+                        ),
                       ),
+                      contentBuilder: (context, close) =>
+                          videoDetailCtr.buildDanmakuPanel(close: close),
                     ),
                   ),
                   SizedBox(

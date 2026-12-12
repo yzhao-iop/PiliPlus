@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
+import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -1400,18 +1401,31 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               ),
             SizedBox(
               height: 32,
-              child: TextButton(
-                style: const ButtonStyle(
-                  padding: WidgetStatePropertyAll(.zero),
-                ),
+              // The field grows out of the button the user pressed instead of
+              // sliding up as a separate route; the button stays put and is
+              // emptied for the duration of the morph.
+              child: GlassPopoverTrigger(
+                width: 450,
+                canOpen: () => videoDetailController.canShootDanmaku,
+                onBlocked: () => SmartDialog.showToast('UP主已关闭弹幕'),
                 onPressed: videoDetailController.showShootDanmakuSheet,
-                child: Text(
-                  '发弹幕',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: colorScheme.onSurfaceVariant,
+                onOpen: videoDetailController.onDanmakuPopoverOpen,
+                onClose: videoDetailController.onDanmakuPopoverClose,
+                builder: (context, toggle) => TextButton(
+                  style: const ButtonStyle(
+                    padding: WidgetStatePropertyAll(.zero),
+                  ),
+                  onPressed: toggle,
+                  child: Text(
+                    '发弹幕',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
+                contentBuilder: (context, close) =>
+                    videoDetailController.buildDanmakuPanel(close: close),
               ),
             ),
             SizedBox.square(

@@ -34,6 +34,14 @@ class SendDanmakuPanel extends CommonTextPubPage {
   final ({int? mode, int? fontSize, Color? color})? dmConfig;
   final ValueChanged<({int mode, int fontSize, Color color})>? onSaveDmConfig;
 
+  /// Whether the panel is hosted inside a popover instead of a route.
+  ///
+  /// An embedded panel drops the route's safe-area chrome and its own glass
+  /// surface, because the popover already supplies both, and closes through
+  /// [onClose] instead of popping the page.
+  final bool embedded;
+  final VoidCallback? onClose;
+
   const SendDanmakuPanel({
     super.key,
     super.initialValue,
@@ -44,6 +52,8 @@ class SendDanmakuPanel extends CommonTextPubPage {
     required this.onSuccess,
     this.dmConfig,
     this.onSaveDmConfig,
+    this.embedded = false,
+    this.onClose,
   });
 
   @override
@@ -147,6 +157,11 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
         buildPanelContainer(Colors.transparent),
       ],
     );
+    if (widget.embedded) {
+      // The popover's own glass platter is the surface, so the panel only
+      // supplies the field and its style row.
+      return Material(type: MaterialType.transparency, child: content);
+    }
     return ViewSafeArea(
       // A floating card rather than a sheet glued to the bottom edge: the
       // panel keeps a margin on every side and rounds all four corners, so
@@ -471,7 +486,11 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
     SmartDialog.dismiss();
     if (res case Success(:final response)) {
       hasPub = true;
-      Get.back();
+      if (widget.embedded) {
+        widget.onClose?.call();
+      } else {
+        Get.back();
+      }
       SmartDialog.showToast('发送成功');
       VideoDanmaku? extra;
       if (response.dmid case final dmid?) {
