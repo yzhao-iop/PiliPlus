@@ -16,11 +16,13 @@ import 'package:PiliPlus/pages/follow/child/child_controller.dart';
 import 'package:PiliPlus/pages/follow/child/child_view.dart';
 import 'package:PiliPlus/pages/follow/controller.dart';
 import 'package:PiliPlus/pages/follow_tag_sort/view.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -185,24 +187,37 @@ class _FollowPageState extends State<FollowPage>
                   final item = _followController.tabs[index];
                   int? count = item.count;
                   if (BiliUtils.isCustomFollowTag(item.tagid)) {
-                    return GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onLongPress: () {
-                        Feedback.forLongPress(context);
-                        _onHandleTag(index, item);
-                      },
-                      onSecondaryTap: PlatformUtils.isMobile
-                          ? null
-                          : () => _onHandleTag(index, item),
-                      child: Tab(
-                        child: Row(
-                          children: [
-                            Text(
-                              '${item.name}${count != null ? '($count)' : ''} ',
-                            ),
-                            const Icon(Icons.menu, size: 18),
-                          ],
+                    // The group menu grows out of the tab it belongs to, and
+                    // the rename form replaces it inside the same card.
+                    return GlassPopoverTrigger(
+                      width: 320,
+                      onPressed: () => _onHandleTag(index, item),
+                      builder: (context, toggle) => GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onLongPress: () {
+                          Feedback.forLongPress(context);
+                          toggle();
+                        },
+                        onSecondaryTap: PlatformUtils.isMobile
+                            ? null
+                            : toggle,
+                        child: Tab(
+                          child: Row(
+                            children: [
+                              Text(
+                                '${item.name}${count != null ? '($count)' : ''} ',
+                              ),
+                              const Icon(Icons.menu, size: 18),
+                            ],
+                          ),
                         ),
+                      ),
+                      contentBuilder: (context, close) => _TagMenuCard(
+                        item: item,
+                        close: close,
+                        onRename: (name) =>
+                            _followController.onUpdateTag(item, name),
+                        onDelete: () => _confirmDelTag(index, item),
                       ),
                     );
                   }
@@ -238,6 +253,19 @@ class _FollowPageState extends State<FollowPage>
     };
   }
 
+  /// Deletes a group after the usual confirmation.
+  ///
+  /// The confirmation is shown from the page rather than from the card's own
+  /// context, which is gone by the time the card has closed.
+  void _confirmDelTag(int index, MemberTagItemModel item) {
+    showConfirmDialog(
+      context: context,
+      title: const Text('删除分组'),
+      content: const Text('删除后，该分组下的用户依旧保留？'),
+      onConfirm: () => _followController.onDelTag(index, item.tagid!),
+    );
+  }
+
   void _onHandleTag(int index, MemberTagItemModel item) {
     showGlassDialog(
       context: context,
@@ -264,14 +292,84 @@ class _FollowPageState extends State<FollowPage>
           DialogOption(
             onPressed: () {
               Get.back();
-              showConfirmDialog(
-                context: context,
-                title: const Text('删除分组'),
-                content: const Text('删除后，该分组下的用户依旧保留？'),
-                onConfirm: () => _followController.onDelTag(index, item.tagid!),
-              );
+              _confirmDelTag(index, item);
             },
             child: const Text('删除分组', style: TextStyle(fontSize: 14)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The long-press menu of a custom follow group, hosted by its own tab.
+///
+/// Renaming replaces the menu inside the same card instead of opening a
+/// centered input dialog, so the form grows out of the tab the menu did; the
+/// card is re-measured as it swaps, which is what makes the reshape read as
+/// one surface rather than two.
+class _TagMenuCard extends StatefulWidget {
+  const _TagMenuCard({
+    required this.item,
+    required this.close,
+    required this.onRename,
+    required this.onDelete,
+  });
+
+  final MemberTagItemModel item;
+  final VoidCallback close;
+  final ValueChanged<String> onRename;
+  final VoidCallback onDelete;
+
+  @override
+  State<_TagMenuCard> createState() => _TagMenuCardState();
+}
+
+class _TagMenuCardState extends State<_TagMenuCard> {
+  bool _renaming = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_renaming) {
+      return GlassTextInputPopover(
+        title: '编辑分组名称',
+        initialValue: widget.item.name,
+        maxLength: 16,
+        confirmText: '确定',
+        close: widget.close,
+        onConfirm: (value) {
+          final name = value.trim();
+          if (name.isEmpty) {
+            SmartDialog.showToast('分组名称不能为空');
+            return false;
+          }
+          if (name == widget.item.name) {
+            SmartDialog.showToast('与原名称相同');
+            return false;
+          }
+          widget.onRename(name);
+          return true;
+        },
+      );
+    }
+    return GlassDialogBody(
+      title: '分组管理',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SettingOverlayRow(
+            title: '修改名称',
+            icon: const Icon(Icons.drive_file_rename_outline),
+            onTap: () => setState(() => _renaming = true),
+          ),
+          SettingOverlayRow(
+            title: '删除分组',
+            icon: const Icon(Icons.delete_outline),
+            titleColor: Theme.of(context).colorScheme.error,
+            onTap: () {
+              widget.close();
+              widget.onDelete();
+            },
           ),
         ],
       ),
