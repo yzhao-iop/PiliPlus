@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/glass_fab.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
@@ -327,9 +328,10 @@ mixin CommonDynPageMixin<T extends StatefulWidget>
     );
   }
 
-  Widget ratioWidget(double maxWidth) => IconButton(
-    tooltip: '页面比例调节',
-    onPressed: () => showDialog(
+  Widget ratioWidget(double maxWidth) {
+    // The slider is one button's control, so it grows out of that button like
+    // every other one. The Material dialog stays as the glass-off path.
+    void showRatioDialog() => showDialog(
       context: context,
       builder: (context) => Align(
         alignment: Alignment.topRight,
@@ -337,32 +339,47 @@ mixin CommonDynPageMixin<T extends StatefulWidget>
           margin: const EdgeInsets.only(top: 56, right: 16),
           width: maxWidth / 4,
           height: 32,
-          child: Builder(
-            builder: (context) => Slider(
-              min: 1,
-              max: 100,
-              value: controller.ratio.first,
-              onChanged: (value) {
-                if (value >= 10 && value <= 90) {
-                  value = value.toPrecision(2);
-                  controller.ratio
-                    ..[0] = value
-                    ..[1] = 100 - value;
-
-                  (context as Element).markNeedsBuild();
-                  setState(() {});
-                }
-              },
-              onChangeEnd: (_) => GStorage.setting.put(
-                SettingBoxKey.dynamicDetailRatio,
-                controller.ratio,
-              ),
-            ),
-          ),
+          child: Builder(builder: _buildRatioSlider),
         ),
       ),
+    );
+
+    return GlassPopoverTrigger(
+      onPressed: showRatioDialog,
+      builder: (context, toggle) => IconButton(
+        tooltip: '页面比例调节',
+        onPressed: toggle,
+        icon: const Icon(CustomIcons.splitscreen_rotate_90, size: 19),
+      ),
+      contentBuilder: (context, _) => GlassDialogBody(
+        title: '页面比例',
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Builder(builder: _buildRatioSlider),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRatioSlider(BuildContext context) => Slider(
+    min: 1,
+    max: 100,
+    value: controller.ratio.first,
+    onChanged: (value) {
+      if (value >= 10 && value <= 90) {
+        value = value.toPrecision(2);
+        controller.ratio
+          ..[0] = value
+          ..[1] = 100 - value;
+
+        (context as Element).markNeedsBuild();
+        setState(() {});
+      }
+    },
+    onChangeEnd: (_) => GStorage.setting.put(
+      SettingBoxKey.dynamicDetailRatio,
+      controller.ratio,
     ),
-    icon: const Icon(CustomIcons.splitscreen_rotate_90, size: 19),
   );
 
   FloatingActionButtonLocation get floatingActionButtonLocation =>
