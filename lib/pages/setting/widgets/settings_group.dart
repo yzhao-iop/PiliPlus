@@ -73,7 +73,10 @@ EdgeInsets settingsGroupPadding(
   double bottom = 100,
 }) {
   final viewPadding = MediaQuery.viewPaddingOf(context);
-  return settingsGroupInset(context).add(
-    EdgeInsets.only(top: top, bottom: viewPadding.bottom + bottom),
+  return EdgeInsets.only(
+    left: viewPadding.left + 12,
+    right: viewPadding.right + 12,
+    top: top,
+    bottom: viewPadding.bottom + bottom,
   );
 }
