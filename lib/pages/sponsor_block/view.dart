@@ -14,6 +14,7 @@ import 'package:PiliPlus/services/local_segment_db.dart';
 import 'package:PiliPlus/utils/accounts/account_manager/account_mgr.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/utils/sponsor_block_server.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -42,6 +43,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
   String _userId = Pref.blockUserID;
   bool _blockToast = Pref.blockToast;
   String _blockServer = Pref.blockServer;
+  String _blockFallbackServer = Pref.blockFallbackServer;
   bool _blockTrack = Pref.blockTrack;
   final _serverStatus = Rxn<bool>();
   final _userInfo = LoadingState<UserInfo>.loading().obs;
@@ -447,6 +449,90 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     },
   );
 
+  /// The second address a read falls back to. Clearing it turns the fallback
+  /// off, so the row reads "未启用" rather than pretending to have a server.
+  Widget _blockFallbackServerItem(
+    ThemeData theme,
+    TextStyle titleStyle,
+    TextStyle subTitleStyle,
+  ) => Builder(
+    builder: (context) {
+      final fallback = SponsorBlockServer.normalize(_blockFallbackServer);
+      final String subtitle;
+      if (fallback.isEmpty) {
+        subtitle = '未启用';
+      } else if (fallback == SponsorBlockServer.normalize(_blockServer)) {
+        subtitle = '与服务器地址相同，不会启用';
+      } else {
+        subtitle = fallback;
+      }
+      return ListTile(
+        dense: true,
+        onTap: () {
+          _textController.text = _blockFallbackServer;
+          showDialog(
+            context: context,
+            builder: (_) => GlassAlertDialog(
+              title: Text('备用服务器地址', style: titleStyle),
+              content: TextFormField(
+                keyboardType: TextInputType.url,
+                controller: _textController,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  hintText: '留空则不启用',
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Get.back();
+                    _blockFallbackServer =
+                        HttpString.sponsorBlockFallbackBaseUrl;
+                    setting.put(
+                      SettingBoxKey.blockFallbackServer,
+                      _blockFallbackServer,
+                    );
+                    (context as Element).markNeedsBuild();
+                  },
+                  child: const Text('重置'),
+                ),
+                TextButton(
+                  onPressed: Get.back,
+                  child: Text(
+                    '取消',
+                    style: TextStyle(color: theme.colorScheme.outline),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    final server = SponsorBlockServer.normalize(
+                      _textController.text,
+                    );
+                    if (server.isNotEmpty &&
+                        !SponsorBlockServer.isValid(server)) {
+                      SmartDialog.showToast('地址需以 http:// 或 https:// 开头');
+                      return;
+                    }
+                    Get.back();
+                    _blockFallbackServer = server;
+                    setting.put(
+                      SettingBoxKey.blockFallbackServer,
+                      _blockFallbackServer,
+                    );
+                    (context as Element).markNeedsBuild();
+                  },
+                  child: const Text('确定'),
+                ),
+              ],
+            ),
+          );
+        },
+        title: Text('备用服务器地址', style: titleStyle),
+        subtitle: Text(subtitle, style: subTitleStyle),
+      );
+    },
+  );
+
   Widget _localDbItem(
     ThemeData theme,
     TextStyle titleStyle,
@@ -675,6 +761,10 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
           sliverDivider,
           SliverToBoxAdapter(
             child: _blockServerItem(theme, titleStyle, subTitleStyle),
+          ),
+          sliverDivider,
+          SliverToBoxAdapter(
+            child: _blockFallbackServerItem(theme, titleStyle, subTitleStyle),
           ),
           sliverDivider,
           SliverToBoxAdapter(

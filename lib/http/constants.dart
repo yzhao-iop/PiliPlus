@@ -16,4 +16,12 @@ abstract final class HttpString {
 
   static const String sponsorBlockBaseUrl =
       'https://bili-community-segments-pilot-20261205.young-heart-7bbd.workers.dev/community';
+
+  /// A second deployment of the same community server, tried when the first
+  /// one cannot be reached or answers a server error.
+  ///
+  /// Taken from PiliPlusX, whose client ships it as its main server. Only reads
+  /// fall back: a submission that may already have landed is never replayed
+  /// against another server.
+  static const String sponsorBlockFallbackBaseUrl = 'https://bsb.prts.cc';
 }

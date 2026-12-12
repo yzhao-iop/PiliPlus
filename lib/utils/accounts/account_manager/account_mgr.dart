@@ -10,6 +10,7 @@ import 'package:PiliPlus/utils/accounts/api_type.dart';
 import 'package:PiliPlus/utils/app_sign.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/sponsor_block_server.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
@@ -215,7 +216,14 @@ class AccountManager extends Interceptor {
   }
 
   static bool _skipCookie(String path) {
-    return path.startsWith(blockServer) ||
+    // Both addresses are read live and may be blank, and every string starts
+    // with '', so a blank one must not be matched at all.
+    final block = SponsorBlockServer.normalize(blockServer);
+    final blockFallback = SponsorBlockServer.normalize(
+      Pref.blockFallbackServer,
+    );
+    return (block.isNotEmpty && path.startsWith(block)) ||
+        (blockFallback.isNotEmpty && path.startsWith(blockFallback)) ||
         path.contains('hdslb.com') ||
         path.contains('biliimg.com');
   }

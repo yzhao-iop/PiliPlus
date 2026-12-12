@@ -8,13 +8,15 @@ import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models_new/sponsor_block/segment_item.dart';
 import 'package:PiliPlus/models_new/sponsor_block/user_info.dart';
 import 'package:PiliPlus/services/local_segment_db.dart';
+import 'package:PiliPlus/utils/sponsor_block_server.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 
 /// https://github.com/yingluom/BilibiliSponsorBlock
 abstract final class SponsorBlock {
-  static String get blockServer => Pref.blockServer;
+  static String get blockServer =>
+      SponsorBlockServer.normalize(Pref.blockServer);
 
   static final options = Options(
     followRedirects: true,
@@ -79,13 +81,46 @@ abstract final class SponsorBlock {
 
   static String _api(String url) => '$blockServer/api/$url';
 
+  /// GETs a community-server path, retrying the configured fallback when the
+  /// primary cannot be reached (`-1`) or answers a server error (5xx).
+  ///
+  /// Only reads go through here. A write may already have landed on the
+  /// primary before the connection dropped, and replaying it against a second
+  /// server would apply it twice.
+  static Future<Response> _get(
+    String url, {
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    final primary = blockServer;
+    final fallback = SponsorBlockServer.normalize(Pref.blockFallbackServer);
+    final canFallback =
+        SponsorBlockServer.isValid(fallback) && fallback != primary;
+    final res = await Request().get(
+      '$primary/api/$url',
+      queryParameters: queryParameters,
+      options: options,
+    );
+    if (!canFallback) {
+      return res;
+    }
+    final status = res.statusCode;
+    if (status != null && status != -1 && (status < 500 || status >= 600)) {
+      return res;
+    }
+    return Request().get(
+      '$fallback/api/$url',
+      queryParameters: queryParameters,
+      options: options,
+    );
+  }
+
   static Future<Response> _getSegments(
     String bvid,
     int cid, {
     String? source,
     int? duration,
-  }) => Request().get(
-    _api(SponsorBlockApi.segments),
+  }) => _get(
+    SponsorBlockApi.segments,
     queryParameters: {
       'bv': bvid,
       'cid': cid.toString(),
@@ -94,7 +129,6 @@ abstract final class SponsorBlock {
         'duration': duration,
       },
     },
-    options: options,
   );
 
   /// [duration] 为视频时长（秒），用于合并已绑定搬运视频的片段
@@ -203,10 +237,7 @@ abstract final class SponsorBlock {
   }
 
   static Future<LoadingState<void>> readyStatus() async {
-    final res = await Request().get(
-      _api(SponsorBlockApi.ready),
-      options: options,
-    );
+    final res = await _get(SponsorBlockApi.ready);
     if (res.statusCode == 200 &&
         res.data is Map &&
         (res.data as Map)['ready'] == true) {
@@ -299,10 +330,7 @@ abstract final class SponsorBlock {
           .convert(utf8.encode(bvid))
           .toString()
           .substring(0, 4);
-      final res = await Request().get(
-        _api('${SponsorBlockApi.portVideo}/$prefix'),
-        options: options,
-      );
+      final res = await _get('${SponsorBlockApi.portVideo}/$prefix');
       if (res.statusCode == 200) {
         if (res.data case final List list) {
           for (final item in list) {

@@ -386,6 +386,13 @@ abstract final class Pref {
     return server;
   }
 
+  /// The second server tried when [blockServer] cannot answer. A blank value
+  /// turns the fallback off, which is what clearing the address field does.
+  static String get blockFallbackServer => _setting.get(
+    SettingBoxKey.blockFallbackServer,
+    defaultValue: HttpString.sponsorBlockFallbackBaseUrl,
+  );
+
   static bool get blockTrack =>
       _setting.get(SettingBoxKey.blockTrack, defaultValue: !kDebugMode);
 
