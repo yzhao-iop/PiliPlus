@@ -22,8 +22,8 @@ abstract final class GlassEffect {
   /// when no preview is running.
   static double? previewOpacity;
 
-  /// Frost opacity of every glass surface: the user's setting, or the live
-  /// preview while the slider is held.
+  /// Opacity of every glass surface: the user's setting, or the live preview
+  /// while the slider is held.
   static double get opacity =>
       (previewOpacity ?? Pref.glassOpacity).clamp(.3, 1.0);
 
@@ -34,11 +34,15 @@ abstract final class GlassEffect {
 
 /// Optics for floating surfaces that carry text over live content.
 ///
-/// Mirrors how the package renders its own iOS 26/27 alert platters: the
-/// preset's frost cloud (0.5 in light, 0.65 in dark) is raised to the user's
-/// opacity so sharp background text cannot ghost through and wash the labels
-/// out, while the preset's refraction, rim and tint are kept. The default
-/// setting is full opacity; lowering it in Settings makes the glass clearer.
+/// The preset hides what scrolls underneath with two layers: a shallow frost
+/// cloud (8 px, opacity 0.5 in light and 0.65 in dark) and the tint its
+/// `glassColor` carries (a 53% white veil in light, 12% in dark), which the
+/// engine tracks as the face-presence factor and dissolves toward a plain
+/// blur as it drops. The tint is what dominates the look, so the user's
+/// opacity fades both layers together: scaling only the frost, as this did
+/// before, changed almost nothing on screen. Refraction, rim and speculars
+/// stay untouched, so the surface still reads as glass at any setting. The
+/// default is full opacity, which keeps the preset exactly.
 ///
 /// Both variants are rebuilt only when the opacity changes:
 /// [LiquidGlassSettings] is immutable, so caching them keeps every glass
@@ -51,16 +55,24 @@ LiquidGlassSettings glassOverlaySettings(BuildContext context) {
   final opacity = GlassEffect.opacity;
   if (opacity != _overlayOpacity) {
     _overlayOpacity = opacity;
-    _overlayLight = LiquidGlassSettings.ios27Light.copyWith(
-      frostOpacity: opacity,
-    );
-    _overlayDark = LiquidGlassSettings.ios27Dark.copyWith(
-      frostOpacity: opacity,
-    );
+    _overlayLight = _faded(LiquidGlassSettings.ios27Light, opacity);
+    _overlayDark = _faded(LiquidGlassSettings.ios27Dark, opacity);
   }
   return Theme.maybeBrightnessOf(context) == Brightness.dark
       ? _overlayDark
       : _overlayLight;
+}
+
+/// Scales the preset's two opacity-bearing layers by [opacity].
+///
+/// `standardOpacityMultiplier` is deliberately left at 1: the standard
+/// renderer applies it to `glassColor.a` on its own, so raising it here would
+/// apply the same fade twice.
+LiquidGlassSettings _faded(LiquidGlassSettings base, double opacity) {
+  return base.copyWith(
+    frostOpacity: opacity,
+    glassColor: base.glassColor.withValues(alpha: base.glassColor.a * opacity),
+  );
 }
 
 /// Lifts an accent to a tone that reads clearly on small glass controls.
