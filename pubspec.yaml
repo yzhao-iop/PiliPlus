@@ -272,6 +272,8 @@ flutter:
       platforms: [linux, macos]
     - path: assets/images/live/
     - path: assets/images/paycoins/
+    - path: assets/icon/variants/
+      platforms: [android]
     - path: assets/shaders/
 
   fonts:

@@ -19,6 +19,7 @@ import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
+import 'package:PiliPlus/utils/app_icon.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
@@ -53,7 +54,7 @@ List<SettingsModel> get extraSettings => [
       leading: const Icon(Icons.storage),
       onTap: _showDownPathDialog,
     ),
-  ] else if (Platform.isAndroid)
+  ] else if (Platform.isAndroid) ...[
     SwitchModel(
       title: '允许三方APP访问私有存储',
       subtitle: '允许三方APP（例如MT管理器）通过访问外部存储的方式访问私有存储下的文件',
@@ -62,6 +63,13 @@ List<SettingsModel> get extraSettings => [
       defaultVal: Pref.enableDocProvider,
       onChanged: AndroidHelper.updateDocProvider,
     ),
+    NormalModel(
+      title: '应用图标',
+      getSubtitle: () => '当前:「${AppIcon.label}」',
+      leading: const Icon(Icons.apps_outlined),
+      onTap: _showIconPicker,
+    ),
+  ],
   SplitModel(
     normalModel: const NormalModel.split(
       title: '空降助手',
@@ -279,6 +287,132 @@ List<SettingsModel> get extraSettings => [
     },
   ),
 ];
+
+Future<void> _showIconPicker(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  await AppIcon.load();
+  if (!context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    builder: (context) => const _AppIconDialog(),
+  );
+  setState();
+}
+
+/// Picks the launcher icon and, for the glass variants, how much of the
+/// wallpaper shows through. Both apply the moment they change: switching an
+/// alias is a package-manager call, not a reinstall.
+class _AppIconDialog extends StatefulWidget {
+  const _AppIconDialog();
+
+  @override
+  State<_AppIconDialog> createState() => _AppIconDialogState();
+}
+
+class _AppIconDialogState extends State<_AppIconDialog> {
+  String _variant = AppIcon.current;
+  int _level = AppIcon.levels.contains(AppIcon.level)
+      ? AppIcon.level
+      : AppIcon.defaultLevel;
+
+  Future<void> _apply() async {
+    await AppIcon.set(_variant, _level);
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final adjustable = AppIcon.isGlass(_variant);
+    return GlassAlertDialog(
+      clipBehavior: Clip.hardEdge,
+      title: const Text('应用图标'),
+      contentPadding: const EdgeInsets.only(top: 6, bottom: 4),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RadioGroup<String>(
+              groupValue: _variant,
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() => _variant = value);
+                _apply();
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final variant in AppIcon.variants)
+                    RadioListTile<String>(
+                      dense: true,
+                      value: variant,
+                      secondary: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.asset(
+                          AppIcon.previewOf(variant, _level),
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      title: Text(AppIcon.labelOf(variant)),
+                      subtitle: Text(
+                        AppIcon.descriptionOf(variant),
+                        style: TextStyle(fontSize: 12, color: scheme.outline),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Divider(
+              height: 18,
+              indent: 16,
+              endIndent: 16,
+              color: scheme.outlineVariant.withValues(alpha: .5),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  Text('壁纸透出', style: theme.textTheme.titleSmall),
+                  const Spacer(),
+                  Text(
+                    adjustable ? '不透明度 $_level%' : '固定样式',
+                    style: TextStyle(fontSize: 12, color: scheme.outline),
+                  ),
+                ],
+              ),
+            ),
+            Slider(
+              value: AppIcon.levels.indexOf(_level).toDouble(),
+              max: (AppIcon.levels.length - 1).toDouble(),
+              divisions: AppIcon.levels.length - 1,
+              label: '$_level%',
+              onChanged: adjustable
+                  ? (value) =>
+                        setState(() => _level = AppIcon.levels[value.round()])
+                  : null,
+              onChangeEnd: (_) => _apply(),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 20, right: 20, bottom: 6),
+              child: Text(
+                '拖动调整玻璃的不透明度, 松手后应用. 桌面图标是静态资源, 只能在预置档位之间切换.',
+                style: TextStyle(fontSize: 11, color: scheme.outline),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Get.back(), child: const Text('完成')),
+      ],
+    );
+  }
+}
 
 void _showDownPathDialog(BuildContext context, VoidCallback setState) {
   showDialog(

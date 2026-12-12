@@ -1,0 +1,122 @@
+package com.example.piliplus
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
+
+/**
+ * Switches the launcher icon by enabling exactly one of the activity-alias
+ * entries declared in AndroidManifest.xml.
+ *
+ * Each entry is a (variant, opacity) pair: the glass variants are baked at
+ * several opacity levels because a launcher icon is a static resource, so the
+ * only way to let the user tune how much wallpaper shows through is to ship
+ * one adaptive icon per stop and switch between them.
+ *
+ * The enabled state of a component is persisted by the system across app
+ * updates, so the choice survives an `adb install -r` without any storage of
+ * our own; [current] simply reads it back from the package manager. The last
+ * glass opacity is kept in preferences too, so picking a fixed variant and
+ * coming back does not lose it.
+ */
+object AppIcon {
+    const val DEFAULT_VARIANT = "smoked"
+    const val DEFAULT_LEVEL = 90
+
+    /** Variant ids, in the order the picker shows them. */
+    val VARIANTS = listOf("smoked", "emerald", "classic", "clear", "glyph")
+
+    /** Opacity stops, in percent, that the picker's slider snaps to. */
+    val LEVELS = listOf(60, 75, 90, 100)
+
+    /** Variants whose sheet alpha follows [LEVELS]; the rest are fixed. */
+    private val GLASS = setOf("smoked", "emerald")
+
+    private const val NAMESPACE = "com.example.piliplus"
+    private const val PREFS = "app_icon"
+    private const val PREF_LEVEL = "level"
+
+    fun isGlass(variant: String): Boolean = variant in GLASS
+
+    fun current(context: Context): Map<String, Any> {
+        val pm = context.packageManager
+        for ((variant, level) in entries()) {
+            val state = pm.getComponentEnabledSetting(component(context, variant, level))
+            val enabled = state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+                (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT &&
+                    variant == DEFAULT_VARIANT && level == DEFAULT_LEVEL)
+            if (enabled) {
+                val shown = if (isGlass(variant)) level else lastLevel(context)
+                return mapOf("variant" to variant, "level" to shown)
+            }
+        }
+        return mapOf("variant" to DEFAULT_VARIANT, "level" to lastLevel(context))
+    }
+
+    fun apply(context: Context, variant: String, level: Int) {
+        val pm = context.packageManager
+        val chosen = if (isGlass(variant)) level else DEFAULT_LEVEL
+        val remembered = if (isGlass(variant)) level else lastLevel(context)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putInt(PREF_LEVEL, remembered).apply()
+
+        // Enable the chosen alias first so the launcher never sees a moment
+        // with no entry at all, then hide the rest.
+        pm.setComponentEnabledSetting(
+            component(context, variant, chosen),
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            PackageManager.DONT_KILL_APP,
+        )
+        for ((other, otherLevel) in entries()) {
+            if (other == variant && otherLevel == chosen) continue
+            pm.setComponentEnabledSetting(
+                component(context, other, otherLevel),
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP,
+            )
+        }
+    }
+
+    /** Every alias the manifest declares, as (variant, level) pairs. */
+    private fun entries(): Sequence<Pair<String, Int>> = sequence {
+        for (variant in VARIANTS) {
+            if (isGlass(variant)) {
+                for (level in LEVELS) yield(variant to level)
+            } else {
+                yield(variant to DEFAULT_LEVEL)
+            }
+        }
+    }
+
+    private fun lastLevel(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(PREF_LEVEL, DEFAULT_LEVEL)
+            .takeIf { it in LEVELS } ?: DEFAULT_LEVEL
+
+    /** Alias names are `Smoked90`, `Emerald60`, `Classic`, and so on. */
+    private fun alias(variant: String, level: Int): String {
+        val name = variant.replaceFirstChar { it.uppercase() }
+        return if (isGlass(variant)) name + level else name
+    }
+
+    /**
+     * Alias components are fully qualified against the manifest namespace, so
+     * they keep the `com.example.piliplus` prefix even in a debug build whose
+     * application id carries the `.debug` suffix. Fall back to the application
+     * id in case that ever stops being true.
+     */
+    private fun component(
+        context: Context,
+        variant: String,
+        level: Int,
+    ): ComponentName {
+        val simple = "icon." + alias(variant, level)
+        val qualified = ComponentName(context.packageName, "$NAMESPACE.$simple")
+        return try {
+            context.packageManager.getActivityInfo(qualified, 0)
+            qualified
+        } catch (_: PackageManager.NameNotFoundException) {
+            ComponentName(context.packageName, "${context.packageName}.$simple")
+        }
+    }
+}
