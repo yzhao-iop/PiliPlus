@@ -453,37 +453,7 @@ List<SettingsModel> get styleSettings => [
       Get.updateMyAppTheme();
     },
   ),
-  NormalModel(
-    leading: const Icon(Icons.gradient_outlined),
-    title: '玻璃透明度',
-    getSubtitle: () => '当前 ${(Pref.glassOpacity * 100).round()}%, 越低越透',
-    onTap: _showGlassOpacityDialog,
-    popoverBuilder: (context, close, setState) => GlassSliderPopover(
-      title: '玻璃透明度',
-      value: Pref.glassOpacity,
-      min: .3,
-      max: 1,
-      divisions: 14,
-      precise: 2,
-      formatter: (value) => '${(value * 100).round()}%',
-      close: close,
-      // Preview while dragging: every glass surface rebuilds from the
-      // override, so the popover and the page behind it change together.
-      onChanged: (value) {
-        GlassEffect.previewOpacity = value;
-        GlassEffect.notifyChanged();
-      },
-      onDone: (res) => GStorage.setting
-          .put(SettingBoxKey.glassOpacity, res)
-          .whenComplete(setState),
-    ),
-    popoverOnClose: () {
-      if (GlassEffect.previewOpacity != null) {
-        GlassEffect.previewOpacity = null;
-        GlassEffect.notifyChanged();
-      }
-    },
-  ),
+  _glassOpacityModel(),
   NormalModel(
     onTap: (context, setState) => Get.toNamed('/colorSetting'),
     leading: const Icon(Icons.color_lens_outlined),
@@ -1005,6 +975,55 @@ Future<void> _showToastDialog(
     SmartDialog.showToast('设置成功');
     setState();
   }
+}
+
+NormalModel _glassOpacityModel() {
+  // True once 确定 has persisted the value, so the close that follows keeps
+  // the preview on the new value until the stored setting catches up instead
+  // of flashing back to the old one.
+  var confirmed = false;
+  return NormalModel(
+    leading: const Icon(Icons.gradient_outlined),
+    title: '玻璃透明度',
+    getSubtitle: () => '当前 ${(Pref.glassOpacity * 100).round()}%, 越低越透',
+    onTap: _showGlassOpacityDialog,
+    popoverBuilder: (context, close, setState) => GlassSliderPopover(
+      title: '玻璃透明度',
+      value: Pref.glassOpacity,
+      min: .3,
+      max: 1,
+      divisions: 14,
+      precise: 2,
+      formatter: (value) => '${(value * 100).round()}%',
+      close: close,
+      // Preview while dragging: every glass surface rebuilds from the
+      // override, so the popover and the page behind it change together.
+      onChanged: (value) {
+        GlassEffect.previewOpacity = value;
+        GlassEffect.notifyChanged();
+      },
+      onDone: (res) async {
+        confirmed = true;
+        GlassEffect.previewOpacity = res;
+        await GStorage.setting.put(SettingBoxKey.glassOpacity, res);
+        GlassEffect.previewOpacity = null;
+        setState();
+        GlassEffect.notifyChanged();
+      },
+    ),
+    // The preview must not outlive the popover, whether it was cancelled,
+    // confirmed or dismissed by tapping outside.
+    popoverOnClose: () {
+      if (confirmed) {
+        confirmed = false;
+        return;
+      }
+      if (GlassEffect.previewOpacity != null) {
+        GlassEffect.previewOpacity = null;
+        GlassEffect.notifyChanged();
+      }
+    },
+  );
 }
 
 Future<void> _showGlassOpacityDialog(
