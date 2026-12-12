@@ -6,8 +6,8 @@ import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_select_menu.dart';
 import 'package:PiliPlus/pages/setting/widgets/ordered_multi_select_dialog.dart';
-import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/plugin/pl_player/models/audio_output_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/hwdec_type.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
@@ -254,13 +254,11 @@ Future<void> _showVideoQaDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<int>(
+  final res = await showGlassSelectMenu<int>(
     context: context,
-    builder: (context) => SelectDialog<int>(
-      title: '默认画质',
-      value: Pref.defaultVideoQa,
-      values: VideoQuality.values.map((e) => (e.code, e.desc)).toList(),
-    ),
+    title: '默认画质',
+    value: Pref.defaultVideoQa,
+    values: VideoQuality.values.map((e) => (e.code, e.desc)).toList(),
   );
   if (res != null) {
     await GStorage.setting.put(SettingBoxKey.defaultVideoQa, res);
@@ -272,13 +270,11 @@ Future<void> _showVideoCellularQaDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<int>(
+  final res = await showGlassSelectMenu<int>(
     context: context,
-    builder: (context) => SelectDialog<int>(
-      title: '蜂窝网络画质',
-      value: Pref.defaultVideoQaCellular,
-      values: VideoQuality.values.map((e) => (e.code, e.desc)).toList(),
-    ),
+    title: '蜂窝网络画质',
+    value: Pref.defaultVideoQaCellular,
+    values: VideoQuality.values.map((e) => (e.code, e.desc)).toList(),
   );
   if (res != null) {
     await GStorage.setting.put(
@@ -293,13 +289,11 @@ Future<void> _showAudioQaDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<int>(
+  final res = await showGlassSelectMenu<int>(
     context: context,
-    builder: (context) => SelectDialog<int>(
-      title: '默认音质',
-      value: Pref.defaultAudioQa,
-      values: AudioQuality.values.map((e) => (e.code, e.desc)).toList(),
-    ),
+    title: '默认音质',
+    value: Pref.defaultAudioQa,
+    values: AudioQuality.values.map((e) => (e.code, e.desc)).toList(),
   );
   if (res != null) {
     await GStorage.setting.put(SettingBoxKey.defaultAudioQa, res);
@@ -311,13 +305,11 @@ Future<void> _showAudioCellularQaDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<int>(
+  final res = await showGlassSelectMenu<int>(
     context: context,
-    builder: (context) => SelectDialog<int>(
-      title: '蜂窝网络音质',
-      value: Pref.defaultAudioQaCellular,
-      values: AudioQuality.values.map((e) => (e.code, e.desc)).toList(),
-    ),
+    title: '蜂窝网络音质',
+    value: Pref.defaultAudioQaCellular,
+    values: AudioQuality.values.map((e) => (e.code, e.desc)).toList(),
   );
   if (res != null) {
     await GStorage.setting.put(
@@ -332,13 +324,11 @@ Future<void> _showLiveQaDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<int>(
+  final res = await showGlassSelectMenu<int>(
     context: context,
-    builder: (context) => SelectDialog<int>(
-      title: '直播默认画质',
-      value: Pref.liveQuality,
-      values: LiveQuality.values.map((e) => (e.code, e.desc)).toList(),
-    ),
+    title: '直播默认画质',
+    value: Pref.liveQuality,
+    values: LiveQuality.values.map((e) => (e.code, e.desc)).toList(),
   );
   if (res != null) {
     await GStorage.setting.put(SettingBoxKey.liveQuality, res);
@@ -350,13 +340,11 @@ Future<void> _showLiveCellularQaDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<int>(
+  final res = await showGlassSelectMenu<int>(
     context: context,
-    builder: (context) => SelectDialog<int>(
-      title: '蜂窝网络直播默认画质',
-      value: Pref.liveQualityCellular,
-      values: LiveQuality.values.map((e) => (e.code, e.desc)).toList(),
-    ),
+    title: '蜂窝网络直播默认画质',
+    value: Pref.liveQualityCellular,
+    values: LiveQuality.values.map((e) => (e.code, e.desc)).toList(),
   );
   if (res != null) {
     await GStorage.setting.put(SettingBoxKey.liveQualityCellular, res);
@@ -433,23 +421,21 @@ Future<void> _showVideoSyncDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<String>(
+  final res = await showGlassSelectMenu<String>(
     context: context,
-    builder: (context) => SelectDialog<String>(
-      title: '视频同步',
-      value: Pref.videoSync,
-      values: const [
-        'audio',
-        'display-resample',
-        'display-resample-vdrop',
-        'display-resample-desync',
-        'display-tempo',
-        'display-vdrop',
-        'display-adrop',
-        'display-desync',
-        'desync',
-      ].map((e) => (e, e)).toList(),
-    ),
+    title: '视频同步',
+    value: Pref.videoSync,
+    values: const [
+      'audio',
+      'display-resample',
+      'display-resample-vdrop',
+      'display-resample-desync',
+      'display-tempo',
+      'display-vdrop',
+      'display-adrop',
+      'display-desync',
+      'desync',
+    ].map((e) => (e, e)).toList(),
   );
   if (res != null) {
     await GStorage.setting.put(SettingBoxKey.videoSync, res);

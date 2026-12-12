@@ -111,13 +111,13 @@
 
 | 层 | 组件 | 数量 | 方案 |
 | --- | --- | --- | --- |
-| A | `SelectDialog` / `CdnSelectDialog` | 16 / 2 | 改为从所点行展开的 `GlassMenu`; 播放器内的 1 处保留对话框 |
+| A | `SelectDialog` / `CdnSelectDialog` | 16 / 2 | 改为从所点行展开的玻璃菜单; 播放器内的 1 处与 CDN 测速保留对话框 |
 | A | 应用图标, 默认收藏夹等临时单选对话框 | 2 | 同上; 图标行用 `GlassMenuItem.icon` 承载 44 px 预览图 |
 | B | `SliderDialog` / `DualSliderDialog` | 9 / 1 | 改为 `GlassPopover`, 滑块在弹层内调完即生效 |
 | C | `MultiSelectDialog` / `OrderedMultiSelectDialog` | 2 / 5 | 改为 `GlassPopover`, 多选不关闭 |
 | 保留 | 文本输入, 确认, 颜色选择 | - | 仍是对话框 |
 
-A 层的落地方式: `NormalModel` 增加可选的菜单项构造, 由 `normal_item.dart` 统一处理, 调用方不改.
+A 层的落地方式: 新增 `showGlassSelectMenu`, 签名与 `SelectDialog` 对齐 (返回所选值), 玻璃开启时走 `showAppContextMenu` 并从调用方的行 context 取锚点矩形, 关闭时原样回退 `SelectDialog`. 调用方只换函数名, 值仍从 Future 返回. 推荐来源选择因为副标题是随测速更新的 Widget, 而菜单行副标题只接受字符串, 保留对话框.
 
 ## 4. 设计规范
 

@@ -9,7 +9,7 @@ import 'package:PiliPlus/models/common/super_resolution_type.dart';
 import 'package:PiliPlus/models/common/video/subtitle_pref_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/pages/fullscreen_sc.dart';
-import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_select_menu.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliPlus/plugin/pl_player/models/bottom_progress_behavior.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
@@ -426,13 +426,11 @@ Future<void> _showSubtitleDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<SubtitlePrefType>(
+  final res = await showGlassSelectMenu<SubtitlePrefType>(
     context: context,
-    builder: (context) => SelectDialog<SubtitlePrefType>(
-      title: '字幕选择偏好',
-      value: Pref.subtitlePreferenceV2,
-      values: SubtitlePrefType.values.map((e) => (e, e.desc)).toList(),
-    ),
+    title: '字幕选择偏好',
+    value: Pref.subtitlePreferenceV2,
+    values: SubtitlePrefType.values.map((e) => (e, e.desc)).toList(),
   );
   if (res != null) {
     await GStorage.setting.put(
@@ -447,13 +445,11 @@ Future<void> _showFullScreenModeDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<FullScreenMode>(
+  final res = await showGlassSelectMenu<FullScreenMode>(
     context: context,
-    builder: (context) => SelectDialog<FullScreenMode>(
-      title: '默认全屏方向',
-      value: Pref.fullScreenMode,
-      values: FullScreenMode.values.map((e) => (e, e.desc)).toList(),
-    ),
+    title: '默认全屏方向',
+    value: Pref.fullScreenMode,
+    values: FullScreenMode.values.map((e) => (e, e.desc)).toList(),
   );
   if (res != null) {
     await GStorage.setting.put(SettingBoxKey.fullScreenMode, res.index);
@@ -551,13 +547,11 @@ Future<void> _showSuperResolutionDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<SuperResolutionType>(
+  final res = await showGlassSelectMenu<SuperResolutionType>(
     context: context,
-    builder: (context) => SelectDialog<SuperResolutionType>(
-      title: '超分辨率',
-      value: Pref.superResolutionType,
-      values: SuperResolutionType.values.map((e) => (e, e.label)).toList(),
-    ),
+    title: '超分辨率',
+    value: Pref.superResolutionType,
+    values: SuperResolutionType.values.map((e) => (e, e.label)).toList(),
   );
   if (res != null) {
     await GStorage.setting.put(
@@ -576,39 +570,29 @@ Future<void> audioNormalization(
   final key = fallback
       ? SettingBoxKey.fallbackNormalization
       : SettingBoxKey.audioNormalization;
-  final res = await showDialog<String>(
+  final current = fallback
+      ? Pref.fallbackNormalization
+      : Pref.audioNormalization;
+  final values = {'0', '1', if (!fallback) '2', current, '3'};
+  final res = await showGlassSelectMenu<String>(
     context: context,
-    builder: (context) {
-      String audioNormalization = fallback
-          ? Pref.fallbackNormalization
-          : Pref.audioNormalization;
-      Set<String> values = {
-        '0',
-        '1',
-        if (!fallback) '2',
-        audioNormalization,
-        '3',
-      };
-      return SelectDialog<String>(
-        title: fallback ? '服务器无loudnorm配置时使用' : '音量均衡',
-        toggleable: true,
-        value: audioNormalization,
-        values: values
-            .map(
-              (e) => (
-                e,
-                switch (e) {
-                  '0' => AudioNormalization.disable.title,
-                  '1' => AudioNormalization.dynaudnorm.title,
-                  '2' => AudioNormalization.loudnorm.title,
-                  '3' => AudioNormalization.custom.title,
-                  _ => e,
-                },
-              ),
-            )
-            .toList(),
-      );
-    },
+    title: fallback ? '服务器无loudnorm配置时使用' : '音量均衡',
+    toggleable: true,
+    value: current,
+    values: values
+        .map(
+          (e) => (
+            e,
+            switch (e) {
+              '0' => AudioNormalization.disable.title,
+              '1' => AudioNormalization.dynaudnorm.title,
+              '2' => AudioNormalization.loudnorm.title,
+              '3' => AudioNormalization.custom.title,
+              _ => e,
+            },
+          ),
+        )
+        .toList(),
   );
   if (res != null && context.mounted) {
     if (res == '3') {

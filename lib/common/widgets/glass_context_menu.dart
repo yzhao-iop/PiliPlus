@@ -14,6 +14,7 @@ class AppContextMenuItem {
     this.onPressed,
     this.isDestructive = false,
     this.enabled = true,
+    this.isSelected = false,
   });
 
   final String label;
@@ -23,6 +24,9 @@ class AppContextMenuItem {
   /// Draws the row in red, for actions that remove or report something.
   final bool isDestructive;
   final bool enabled;
+
+  /// Marks the row holding the current value, shown with a checkmark.
+  final bool isSelected;
 }
 
 /// A zero-size anchor at a touch point, for menus that open where the finger
@@ -60,7 +64,14 @@ Future<void> showAppContextMenu({
             height: 42,
             enabled: item.enabled,
             onTap: item.onPressed,
-            child: Text(item.label, style: const TextStyle(fontSize: 14)),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(item.label, style: const TextStyle(fontSize: 14)),
+                ),
+                if (item.isSelected) const Icon(Icons.check, size: 18),
+              ],
+            ),
           ),
       ],
     );
@@ -77,7 +88,11 @@ Future<void> showAppContextMenu({
         GlassContextMenuAction(
           enabled: item.enabled,
           isDestructive: item.isDestructive,
-          icon: item.icon == null ? null : Icon(item.icon, size: 20),
+          icon: item.isSelected
+              ? const Icon(Icons.check, size: 20)
+              : item.icon == null
+              ? null
+              : Icon(item.icon, size: 20),
           onPressed: item.onPressed,
           child: Text(item.label),
         ),
@@ -103,6 +118,8 @@ double _menuWidth(BuildContext context, List<AppContextMenuItem> items) {
     if (painter.width > widest) widest = painter.width;
   }
   painter.dispose();
-  final icon = items.any((item) => item.icon != null) ? 36.0 : 0.0;
+  final icon = items.any((item) => item.icon != null || item.isSelected)
+      ? 36.0
+      : 0.0;
   return (widest + icon + 56).clamp(184.0, 320.0);
 }

@@ -1,9 +1,9 @@
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_select_menu.dart';
 import 'package:PiliPlus/pages/setting/widgets/normal_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/popup_item.dart';
-import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
@@ -302,19 +302,17 @@ SettingsModel getVideoFilterSelectModel({
           }
         : null,
     onTap: (context, setState) async {
-      var result = await showDialog<int>(
+      var result = await showGlassSelectMenu<int>(
         context: context,
-        builder: (context) => SelectDialog<int>(
-          title: '选择$title${isFilter ? '（0即不过滤）' : ''}',
-          value: value,
-          values:
-              (values
-                    ..addIf(!values.contains(value), value)
-                    ..sort())
-                  .map((e) => (e, suffix == null ? e.toString() : '$e $suffix'))
-                  .toList()
-                ..add((-1, '自定义')),
-        ),
+        title: '选择$title${isFilter ? '（0即不过滤）' : ''}',
+        value: value,
+        values:
+            (values
+                  ..addIf(!values.contains(value), value)
+                  ..sort())
+                .map((e) => (e, suffix == null ? e.toString() : '$e $suffix'))
+                .toList()
+              ..add((-1, '自定义')),
       );
       if (result != null) {
         if (result == -1 && context.mounted) {

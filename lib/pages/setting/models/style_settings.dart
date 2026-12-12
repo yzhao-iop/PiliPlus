@@ -30,9 +30,9 @@ import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
 import 'package:PiliPlus/pages/setting/widgets/dual_slider_dialog.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_select_menu.dart';
 import 'package:PiliPlus/pages/setting/widgets/multi_select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/ordered_multi_select_dialog.dart';
-import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/utils/extension/file_ext.dart';
@@ -717,13 +717,11 @@ Future<void> _showTransitionDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<Transition>(
+  final res = await showGlassSelectMenu<Transition>(
     context: context,
-    builder: (context) => SelectDialog<Transition>(
-      title: '页面过渡动画',
-      value: Pref.pageTransition,
-      values: Transition.values.map((e) => (e, e.name)).toList(),
-    ),
+    title: '页面过渡动画',
+    value: Pref.pageTransition,
+    values: Transition.values.map((e) => (e, e.name)).toList(),
   );
   if (res != null) {
     Get.rootController.defaultTransition = res;
@@ -993,13 +991,11 @@ Future<void> _showMemberTabDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<MemberTabType>(
+  final res = await showGlassSelectMenu<MemberTabType>(
     context: context,
-    builder: (context) => SelectDialog<MemberTabType>(
-      title: '用户页默认展示TAB',
-      value: Pref.memberTab,
-      values: MemberTabType.values.map((e) => (e, e.title)).toList(),
-    ),
+    title: '用户页默认展示TAB',
+    value: Pref.memberTab,
+    values: MemberTabType.values.map((e) => (e, e.title)).toList(),
   );
   if (res != null) {
     await GStorage.setting.put(SettingBoxKey.memberTab, res.index);

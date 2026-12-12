@@ -15,8 +15,8 @@ import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
 import 'package:PiliPlus/models/common/theme/theme_type.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_select_menu.dart';
 import 'package:PiliPlus/pages/setting/widgets/popup_item.dart';
-import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/settings_group.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -97,38 +97,38 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
             ).add(const EdgeInsets.only(top: 8)),
             child: SettingsGroup(
               children: [
-                ListTile(
-                  onTap: () async {
-                    final result = await showDialog<ThemeType>(
-                      context: context,
-                      builder: (context) => SelectDialog<ThemeType>(
+                Builder(
+                  builder: (context) => ListTile(
+                    onTap: () async {
+                      final result = await showGlassSelectMenu<ThemeType>(
+                        context: context,
                         title: '主题模式',
                         value: ctr.themeType.value,
                         values: ThemeType.values
                             .map((e) => (e, e.label))
                             .toList(),
+                      );
+                      if (result != null) {
+                        try {
+                          Get.find<MineController>().themeType.value = result;
+                        } catch (_) {}
+                        ctr.themeType.value = result;
+                        GStorage.setting.put(
+                          SettingBoxKey.themeMode,
+                          result.index,
+                        );
+                        Get.changeThemeMode(
+                          ThemeUtils.themeMode = result.toThemeMode,
+                        );
+                      }
+                    },
+                    leading: const Icon(Icons.flashlight_on_outlined),
+                    title: Text('主题模式', style: titleStyle),
+                    subtitle: Obx(
+                      () => Text(
+                        '当前模式：${ctr.themeType.value.label}',
+                        style: subTitleStyle,
                       ),
-                    );
-                    if (result != null) {
-                      try {
-                        Get.find<MineController>().themeType.value = result;
-                      } catch (_) {}
-                      ctr.themeType.value = result;
-                      GStorage.setting.put(
-                        SettingBoxKey.themeMode,
-                        result.index,
-                      );
-                      Get.changeThemeMode(
-                        ThemeUtils.themeMode = result.toThemeMode,
-                      );
-                    }
-                  },
-                  leading: const Icon(Icons.flashlight_on_outlined),
-                  title: Text('主题模式', style: titleStyle),
-                  subtitle: Obx(
-                    () => Text(
-                      '当前模式：${ctr.themeType.value.label}',
-                      style: subTitleStyle,
                     ),
                   ),
                 ),
