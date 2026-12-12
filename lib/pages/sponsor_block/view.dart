@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -10,6 +11,7 @@ import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/models_new/sponsor_block/user_info.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/pages/sponsor_block/widgets/server_picker.dart';
 import 'package:PiliPlus/services/local_segment_db.dart';
 import 'package:PiliPlus/utils/accounts/account_manager/account_mgr.dart';
@@ -155,45 +157,67 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     ThemeData theme,
     TextStyle titleStyle,
     TextStyle subTitleStyle,
-  ) => Builder(
-    builder: (context) {
-      return ListTile(
-        dense: true,
-        onTap: () async {
-          final result = await showGlassInputDialog(
-            context: context,
-            title: '最短片段时长',
-            description: '忽略短于此时长的片段',
-            initialValue: _blockLimit.toString(),
-            suffixText: 's',
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: FilteringText.decimal,
-            onConfirm: (value) {
-              if (double.tryParse(value) == null) {
-                SmartDialog.showToast('请输入数字');
-                return false;
-              }
-              return true;
-            },
-          );
-          if (result == null || !context.mounted) {
-            return;
+  ) => GlassPopoverTrigger(
+    onPressed: () async {
+      final result = await showGlassInputDialog(
+        context: context,
+        title: '最短片段时长',
+        description: '忽略短于此时长的片段',
+        initialValue: _blockLimit.toString(),
+        suffixText: 's',
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: FilteringText.decimal,
+        onConfirm: (value) {
+          if (double.tryParse(value) == null) {
+            SmartDialog.showToast('请输入数字');
+            return false;
           }
-          _blockLimit = double.parse(result);
-          setting.put(SettingBoxKey.blockLimit, _blockLimit);
-          (context as Element).markNeedsBuild();
+          return true;
         },
-        title: Text('最短片段时长', style: titleStyle),
-        subtitle: Text(
-          '忽略短于此时长的片段',
-          style: subTitleStyle,
-        ),
-        trailing: Text(
-          '${_blockLimit}s',
-          style: const TextStyle(fontSize: 13),
-        ),
       );
+      if (result == null || !context.mounted) {
+        return;
+      }
+      _blockLimit = double.parse(result);
+      setting.put(SettingBoxKey.blockLimit, _blockLimit);
+      (context as Element).markNeedsBuild();
     },
+    builder: (context, toggle) => ListTile(
+      dense: true,
+      onTap: toggle,
+      title: Text('最短片段时长', style: titleStyle),
+      subtitle: Text(
+        '忽略短于此时长的片段',
+        style: subTitleStyle,
+      ),
+      trailing: Text(
+        '${_blockLimit}s',
+        style: const TextStyle(fontSize: 13),
+      ),
+    ),
+    // The form grows out of the row that was pressed instead of fading in
+    // over the page.
+    contentBuilder: (context, close) => GlassTextInputPopover(
+      title: '最短片段时长',
+      description: '忽略短于此时长的片段',
+      initialValue: _blockLimit.toString(),
+      suffixText: 's',
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: FilteringText.decimal,
+      confirmText: '确定',
+      close: close,
+      onConfirm: (value) {
+        final limit = double.tryParse(value);
+        if (limit == null) {
+          SmartDialog.showToast('请输入数字');
+          return false;
+        }
+        _blockLimit = limit;
+        setting.put(SettingBoxKey.blockLimit, _blockLimit);
+        (this.context as Element).markNeedsBuild();
+        return true;
+      },
+    ),
   );
 
   Widget _aboutItem(TextStyle titleStyle, TextStyle subTitleStyle) => ListTile(
@@ -207,48 +231,78 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     ThemeData theme,
     TextStyle titleStyle,
     TextStyle subTitleStyle,
-  ) => Builder(
-    builder: (context) {
-      return ListTile(
-        dense: true,
-        title: Text('用户ID', style: titleStyle),
-        subtitle: Text(_userId, style: subTitleStyle),
-        onTap: () async {
-          final result = await showGlassInputDialog(
-            context: context,
-            title: '用户ID',
-            initialValue: _userId,
-            minLines: 1,
-            maxLines: 4,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[a-fA-F\d-]+')),
-            ],
-            leadingActionText: '随机',
-            onLeadingAction: () {
-              _userId = const UuidV4().generate().toLowerCase();
-              setting.put(SettingBoxKey.blockUserID, _userId);
-              if (context.mounted) {
-                (context as Element).markNeedsBuild();
-              }
-            },
-            onConfirm: (value) {
-              if (!Pref.blockUserIDRegExp.hasMatch(value)) {
-                SmartDialog.showToast('用户ID必须为UUID格式的安装令牌');
-                return false;
-              }
-              return true;
-            },
-          );
-          if (result == null || !context.mounted) {
-            return;
+  ) => GlassPopoverTrigger(
+    onPressed: () async {
+      final result = await showGlassInputDialog(
+        context: context,
+        title: '用户ID',
+        initialValue: _userId,
+        minLines: 1,
+        maxLines: 4,
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp(r'[a-fA-F\d-]+')),
+        ],
+        leadingActionText: '随机',
+        onLeadingAction: _randomUserId,
+        onConfirm: (value) {
+          if (!Pref.blockUserIDRegExp.hasMatch(value)) {
+            SmartDialog.showToast('用户ID必须为UUID格式的安装令牌');
+            return false;
           }
-          _userId = result.toLowerCase();
-          setting.put(SettingBoxKey.blockUserID, _userId);
-          (context as Element).markNeedsBuild();
+          return true;
         },
       );
+      if (result == null || !context.mounted) {
+        return;
+      }
+      _applyUserId(result);
     },
+    builder: (context, toggle) => ListTile(
+      dense: true,
+      title: Text('用户ID', style: titleStyle),
+      subtitle: Text(_userId, style: subTitleStyle),
+      onTap: toggle,
+    ),
+    // The form grows out of the row that was pressed instead of fading in
+    // over the page.
+    contentBuilder: (context, close) => GlassTextInputPopover(
+      title: '用户ID',
+      initialValue: _userId,
+      minLines: 1,
+      maxLines: 4,
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(RegExp(r'[a-fA-F\d-]+')),
+      ],
+      leadingAction: TextButton(
+        onPressed: _randomUserId,
+        child: const Text('随机'),
+      ),
+      confirmText: '确定',
+      close: close,
+      onConfirm: (value) {
+        if (!Pref.blockUserIDRegExp.hasMatch(value)) {
+          SmartDialog.showToast('用户ID必须为UUID格式的安装令牌');
+          return false;
+        }
+        _applyUserId(value);
+        return true;
+      },
+    ),
   );
+
+  void _randomUserId() {
+    _userId = const UuidV4().generate().toLowerCase();
+    setting.put(SettingBoxKey.blockUserID, _userId);
+    if (mounted) {
+      (context as Element).markNeedsBuild();
+    }
+  }
+
+  void _applyUserId(String value) {
+    _userId = value.toLowerCase();
+    setting.put(SettingBoxKey.blockUserID, _userId);
+    (context as Element).markNeedsBuild();
+  }
 
   Widget _blockToastItem(TextStyle titleStyle) => Builder(
     builder: (context) {

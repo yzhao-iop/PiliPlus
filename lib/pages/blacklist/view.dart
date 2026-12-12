@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/glass_fab.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -17,6 +18,7 @@ import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/blacklist/list.dart';
 import 'package:PiliPlus/pages/blacklist/controller.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
@@ -179,10 +181,31 @@ class _BlackListPageState extends State<BlackListPage>
               onPressed: _showImportExportDialog,
               icon: const Icon(Icons.swap_vert, size: 26),
             ),
-            GlassFab(
-              tooltip: '添加',
+            GlassPopoverTrigger(
               onPressed: _showAddMidDialog,
-              icon: const Icon(Icons.add),
+              builder: (context, toggle) => GlassFab(
+                tooltip: '添加',
+                onPressed: toggle,
+                icon: const Icon(Icons.add),
+              ),
+              // The form grows out of the button that was pressed instead of
+              // fading in over the page.
+              contentBuilder: (context, close) => GlassTextInputPopover(
+                title: '屏蔽用户',
+                close: close,
+                labelText: 'UID',
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                confirmText: '确定',
+                onConfirm: (value) {
+                  if (value.isEmpty) {
+                    SmartDialog.showToast('请输入 UID');
+                    return false;
+                  }
+                  _onAddMid(value);
+                  return true;
+                },
+              ),
             ),
           ],
         ),

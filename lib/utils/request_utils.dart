@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert' show jsonEncode;
 import 'dart:math';
 
@@ -29,6 +30,7 @@ import 'package:PiliPlus/pages/fav_detail/controller.dart'
     show BaseFavController;
 import 'package:PiliPlus/pages/group_panel/view.dart';
 import 'package:PiliPlus/pages/login/geetest/geetest_webview_dialog.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -113,13 +115,37 @@ abstract final class RequestUtils {
       autofocus: true,
     );
     if (tagName != null) {
-      final res = await MemberHttp.createFollowTag(tagName);
-      if (res case Success(:final response)) {
-        onSuccess((tagid: response, tagName: tagName));
-        SmartDialog.showToast('创建成功');
-      } else {
-        res.toast();
-      }
+      await _createFavTag(tagName, onSuccess);
+    }
+  }
+
+  /// The new-group form as a card, for the button that grows it out of
+  /// itself instead of fading a dialog in over the page.
+  static Widget buildFavTagPopover(
+    VoidCallback close,
+    ValueChanged<({int tagid, String tagName})> onSuccess,
+  ) => GlassTextInputPopover(
+    title: '新建分组',
+    maxLength: 16,
+    confirmText: '确定',
+    close: close,
+    onConfirm: (tagName) {
+      // The card closes right away and the group lands behind it.
+      unawaited(_createFavTag(tagName, onSuccess));
+      return true;
+    },
+  );
+
+  static Future<void> _createFavTag(
+    String tagName,
+    ValueChanged<({int tagid, String tagName})> onSuccess,
+  ) async {
+    final res = await MemberHttp.createFollowTag(tagName);
+    if (res case Success(:final response)) {
+      onSuccess((tagid: response, tagName: tagName));
+      SmartDialog.showToast('创建成功');
+    } else {
+      res.toast();
     }
   }
 

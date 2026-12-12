@@ -4,6 +4,7 @@ import 'dart:io' show File;
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -14,6 +15,7 @@ import 'package:PiliPlus/models/common/member/profile_type.dart';
 import 'package:PiliPlus/models/user/info.dart';
 import 'package:PiliPlus/models_new/account_myinfo/data.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_sign.dart';
@@ -157,10 +159,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
             ),
           ),
           divider,
-          _item(
-            title: '昵称',
-            text: response.name,
-            onTap: () {
+          GlassPopoverTrigger(
+            canOpen: () => response.coins! >= 6,
+            onBlocked: () => SmartDialog.showToast('硬币不足'),
+            onPressed: () {
               if (response.coins! < 6) {
                 SmartDialog.showToast('硬币不足');
               } else {
@@ -171,6 +173,19 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 );
               }
             },
+            builder: (context, toggle) => _item(
+              title: '昵称',
+              text: response.name,
+              onTap: toggle,
+            ),
+            // The form grows out of the row that was pressed instead of
+            // fading in over the page.
+            contentBuilder: (context, close) => _editPopover(
+              type: ProfileType.uname,
+              title: '昵称',
+              text: response.name!,
+              close: close,
+            ),
           ),
           divider,
           _item(
@@ -201,13 +216,24 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 }),
           ),
           divider,
-          _item(
-            title: '个性签名',
-            text: response.sign,
-            onTap: () => _editDialog(
+          GlassPopoverTrigger(
+            onPressed: () => _editDialog(
               type: ProfileType.sign,
               title: '个性签名',
               text: response.sign ?? '',
+            ),
+            builder: (context, toggle) => _item(
+              title: '个性签名',
+              text: response.sign,
+              onTap: toggle,
+            ),
+            // The form grows out of the row that was pressed instead of
+            // fading in over the page.
+            contentBuilder: (context, close) => _editPopover(
+              type: ProfileType.sign,
+              title: '个性签名',
+              text: response.sign ?? '',
+              close: close,
             ),
           ),
           divider1,
@@ -323,8 +349,41 @@ class _EditProfilePageState extends State<EditProfilePage> {
       },
     );
     if (value == null) return;
+    _applyEdit(type, value);
+  }
+
+  /// The edit form as a card, for the row that grows it out of itself
+  /// instead of fading a dialog in over the page.
+  Widget _editPopover({
+    required ProfileType type,
+    required String title,
+    required String text,
+    required VoidCallback close,
+  }) {
+    final lines = type == ProfileType.uname ? 1 : 4;
+    return GlassTextInputPopover(
+      title: '修改$title',
+      initialValue: text,
+      hintText: text,
+      minLines: lines,
+      maxLines: lines,
+      maxLength: type == ProfileType.uname ? 16 : 70,
+      confirmText: '确定',
+      close: close,
+      onConfirm: (value) {
+        if (value == text) {
+          SmartDialog.showToast('与原$title相同');
+          return false;
+        }
+        _applyEdit(type, value);
+        return true;
+      },
+    );
+  }
+
+  void _applyEdit(ProfileType type, String value) {
     _textController.text = value;
-    await _update(type: type);
+    unawaited(_update(type: type));
   }
 
   Future<void> _update({

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_fab.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -10,6 +13,7 @@ import 'package:PiliPlus/models/common/dm_block_type.dart';
 import 'package:PiliPlus/models/user/danmaku_block.dart';
 import 'package:PiliPlus/models/user/danmaku_rule.dart';
 import 'package:PiliPlus/pages/danmaku_block/controller.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -90,12 +94,21 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
           right: kFloatingActionButtonMargin + padding.right,
           bottom: kFloatingActionButtonMargin + padding.bottom,
         ),
-        child: GlassFab(
-          tooltip: '添加',
+        child: GlassPopoverTrigger(
           onPressed: () => _showAddDialog(
             DmBlockType.values[_controller.tabController.index],
           ),
-          icon: const Icon(Icons.add),
+          builder: (context, toggle) => GlassFab(
+            tooltip: '添加',
+            onPressed: toggle,
+            icon: const Icon(Icons.add),
+          ),
+          // The form grows out of the button that was pressed instead of
+          // fading in over the page.
+          contentBuilder: (context, close) => _buildAddPopover(
+            DmBlockType.values[_controller.tabController.index],
+            close: close,
+          ),
         ),
       ),
     );
@@ -134,12 +147,24 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    iconButton(
-                      iconSize: 20,
-                      tooltip: '编辑',
-                      icon: const Icon(Icons.edit_outlined),
+                    GlassPopoverTrigger(
                       onPressed: () => _showAddDialog(
                         DmBlockType.values[_controller.tabController.index],
+                        initFilter: item.filter,
+                        itemIndex: itemIndex,
+                        itemId: item.id,
+                      ),
+                      builder: (context, toggle) => iconButton(
+                        iconSize: 20,
+                        tooltip: '编辑',
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: toggle,
+                      ),
+                      // The form grows out of the button that was pressed
+                      // instead of fading in over the page.
+                      contentBuilder: (context, close) => _buildAddPopover(
+                        DmBlockType.values[_controller.tabController.index],
+                        close: close,
                         initFilter: item.filter,
                         itemIndex: itemIndex,
                         itemId: item.id,
@@ -153,6 +178,19 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
     );
   }
 
+  ({String hint, bool isUid}) _addFormInfo(DmBlockType type) =>
+      switch (type) {
+        DmBlockType.keyword => (
+          hint: '输入过滤的关键词，其它类别请切换标签页后添加',
+          isUid: false,
+        ),
+        DmBlockType.regex => (
+          hint: '输入//之间的正则表达式，无需包含头尾的"/"',
+          isUid: false,
+        ),
+        DmBlockType.uid => (hint: '输入用户UID', isUid: true),
+      };
+
   Future<void> _showAddDialog(
     DmBlockType type, {
     String initFilter = '',
@@ -160,16 +198,11 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
     int? itemId,
   }) async {
     assert((itemIndex == null) == (itemId == null));
-    final hintText = switch (type) {
-      DmBlockType.keyword => '输入过滤的关键词，其它类别请切换标签页后添加',
-      DmBlockType.regex => '输入//之间的正则表达式，无需包含头尾的"/"',
-      DmBlockType.uid => '输入用户UID',
-    };
-    final isUid = type == DmBlockType.uid;
+    final (:hint, :isUid) = _addFormInfo(type);
     final filter = await showGlassInputDialog(
       context: context,
       title: '${itemId != null ? "编辑" : "添加新的"}${type.label}规则',
-      description: hintText,
+      description: hint,
       initialValue: initFilter,
       keyboardType: isUid ? TextInputType.number : null,
       inputFormatters: isUid
@@ -188,6 +221,60 @@ class _DanmakuBlockPageState extends State<DanmakuBlockPage> {
     if (filter == null) {
       return;
     }
+    await _applyFilter(
+      type,
+      filter,
+      itemIndex: itemIndex,
+      itemId: itemId,
+    );
+  }
+
+  /// The add/edit rule form as a card, for the button that grows it out of
+  /// itself instead of fading a dialog in over the page.
+  Widget _buildAddPopover(
+    DmBlockType type, {
+    required VoidCallback close,
+    String initFilter = '',
+    int? itemIndex,
+    int? itemId,
+  }) {
+    assert((itemIndex == null) == (itemId == null));
+    final (:hint, :isUid) = _addFormInfo(type);
+    return GlassTextInputPopover(
+      title: '${itemId != null ? "编辑" : "添加新的"}${type.label}规则',
+      description: hint,
+      initialValue: initFilter,
+      close: close,
+      keyboardType: isUid ? TextInputType.number : null,
+      inputFormatters: isUid ? [FilteringTextInputFormatter.digitsOnly] : null,
+      confirmText: '确定',
+      onConfirm: (value) {
+        if (value == initFilter) {
+          SmartDialog.showToast(
+            '输入内容${value.isEmpty ? "不能为空" : "与上次相同"}',
+          );
+          return false;
+        }
+        // The card closes right away and the rule lands behind it.
+        unawaited(
+          _applyFilter(
+            type,
+            value,
+            itemIndex: itemIndex,
+            itemId: itemId,
+          ),
+        );
+        return true;
+      },
+    );
+  }
+
+  Future<void> _applyFilter(
+    DmBlockType type,
+    String filter, {
+    int? itemIndex,
+    int? itemId,
+  }) async {
     if (itemId != null) {
       await _controller.danmakuFilterDel(
         type.index,

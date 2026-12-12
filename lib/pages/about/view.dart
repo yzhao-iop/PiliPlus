@@ -10,7 +10,9 @@ import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
@@ -100,20 +102,40 @@ class _AboutPageState extends State<AboutPage> {
           bottom: padding.bottom + 100,
         ),
         children: [
-          GestureDetector(
-            onTap: () {
-              if (++_pressCount == 5) {
-                _pressCount = 0;
-                _showDialog();
-              }
-            },
-            onSecondaryTap: PlatformUtils.isDesktop ? _showDialog : null,
-            child: Image.asset(
-              width: 150,
-              height: 150,
-              excludeFromSemantics: true,
-              cacheWidth: 150.cacheSize(context),
-              Assets.logo,
+          GlassPopoverTrigger(
+            onPressed: _showDialog,
+            builder: (context, toggle) => GestureDetector(
+              onTap: () {
+                if (++_pressCount == 5) {
+                  _pressCount = 0;
+                  toggle();
+                }
+              },
+              onSecondaryTap: PlatformUtils.isDesktop ? toggle : null,
+              child: Image.asset(
+                width: 150,
+                height: 150,
+                excludeFromSemantics: true,
+                cacheWidth: 150.cacheSize(context),
+                Assets.logo,
+              ),
+            ),
+            // The link form grows out of the logo instead of fading in over
+            // the page.
+            contentBuilder: (context, close) => GlassTextInputPopover(
+              title: '打开链接',
+              hintText: 'https://',
+              keyboardType: TextInputType.url,
+              confirmText: '确定',
+              close: close,
+              onConfirm: (value) {
+                if (value.isEmpty) {
+                  SmartDialog.showToast('请输入链接');
+                  return false;
+                }
+                PiliScheme.routePushFromUrl(value);
+                return true;
+              },
             ),
           ),
           ListTile(

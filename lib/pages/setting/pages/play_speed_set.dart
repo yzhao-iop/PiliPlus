@@ -4,8 +4,10 @@ import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_pill_button.dart';
+import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/pages/setting/widgets/settings_group.dart';
 import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
@@ -67,26 +69,30 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: FilteringText.decimal,
       confirmText: '确认',
-      onConfirm: (value) {
-        final double val;
-        try {
-          val = double.parse(value);
-        } catch (e) {
-          SmartDialog.showToast(e.toString());
-          return false;
-        }
-        if (speedList.contains(val)) {
-          SmartDialog.showToast('该倍速已存在');
-          return false;
-        }
-        speedList
-          ..add(val)
-          ..sort();
-        video.put(VideoBoxKey.speedsList, speedList);
-        setState(() {});
-        return true;
-      },
+      onConfirm: _addSpeed,
     );
+  }
+
+  /// Adds the speed to the list, rejecting a value that is not a number or
+  /// that is already there.
+  bool _addSpeed(String value) {
+    final double val;
+    try {
+      val = double.parse(value);
+    } catch (e) {
+      SmartDialog.showToast(e.toString());
+      return false;
+    }
+    if (speedList.contains(val)) {
+      SmartDialog.showToast('该倍速已存在');
+      return false;
+    }
+    speedList
+      ..add(val)
+      ..sort();
+    video.put(VideoBoxKey.speedsList, speedList);
+    setState(() {});
+    return true;
   }
 
   // 设定倍速弹窗
@@ -253,9 +259,25 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(width: 12),
-                  TextButton(
+                  GlassPopoverTrigger(
                     onPressed: onAddSpeed,
-                    child: const Text('添加'),
+                    builder: (context, toggle) => TextButton(
+                      onPressed: toggle,
+                      child: const Text('添加'),
+                    ),
+                    // The form grows out of the button that was pressed
+                    // instead of fading in over the page.
+                    contentBuilder: (context, close) => GlassTextInputPopover(
+                      title: '添加倍速',
+                      labelText: '自定义倍速',
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: FilteringText.decimal,
+                      confirmText: '确认',
+                      close: close,
+                      onConfirm: _addSpeed,
+                    ),
                   ),
                 ],
               ),

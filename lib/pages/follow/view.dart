@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_extended_fab.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -102,13 +103,23 @@ class _FollowPageState extends State<FollowPage>
           }),
     actions: _followController.isOwner
         ? [
-            IconButton(
+            GlassPopoverTrigger(
               onPressed: () => RequestUtils.createFavTag(
                 context,
                 _followController.onCreateFavTag,
               ),
-              icon: const Icon(Icons.add),
-              tooltip: '新建分组',
+              builder: (context, toggle) => IconButton(
+                onPressed: toggle,
+                icon: const Icon(Icons.add),
+                tooltip: '新建分组',
+              ),
+              // The form grows out of the button that was pressed instead of
+              // fading in over the page.
+              contentBuilder: (context, close) =>
+                  RequestUtils.buildFavTagPopover(
+                    close,
+                    _followController.onCreateFavTag,
+                  ),
             ),
             IconButton(
               onPressed: () {

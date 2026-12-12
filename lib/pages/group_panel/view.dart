@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/glass_controls.dart';
+import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/member.dart';
@@ -135,17 +136,24 @@ class _GroupPanelState extends State<GroupPanel> {
           ),
           title: const Text('设置关注分组'),
           actions: [
-            TextButton.icon(
+            GlassPopoverTrigger(
               onPressed: () =>
                   RequestUtils.createFavTag(context, _onCreateFavTag),
-              icon: Icon(Icons.add, color: theme.colorScheme.primary),
-              label: const Text('新建分组'),
-              style: const ButtonStyle(
-                visualDensity: .compact,
-                padding: WidgetStatePropertyAll(
-                  .symmetric(horizontal: 18, vertical: 14),
+              builder: (context, toggle) => TextButton.icon(
+                onPressed: toggle,
+                icon: Icon(Icons.add, color: theme.colorScheme.primary),
+                label: const Text('新建分组'),
+                style: const ButtonStyle(
+                  visualDensity: .compact,
+                  padding: WidgetStatePropertyAll(
+                    .symmetric(horizontal: 18, vertical: 14),
+                  ),
                 ),
               ),
+              // The form grows out of the button that was pressed instead of
+              // fading in over the page.
+              contentBuilder: (context, close) =>
+                  RequestUtils.buildFavTagPopover(close, _onCreateFavTag),
             ),
             const SizedBox(width: 16),
           ],
