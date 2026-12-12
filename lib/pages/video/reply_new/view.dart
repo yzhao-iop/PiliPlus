@@ -50,6 +50,9 @@ class ReplyPage extends CommonRichTextPubPage {
     this.hint,
     this.canUploadPic = true,
     this.mentionItem,
+    this.embedded = false,
+    this.onClose,
+    this.onResult,
   });
 
   final int oid;
@@ -61,6 +64,18 @@ class ReplyPage extends CommonRichTextPubPage {
   final bool canUploadPic;
   // mention
   final MentionItem? mentionItem;
+
+  /// Whether the panel is hosted inside a popover instead of a route.
+  ///
+  /// An embedded panel drops the route's safe-area chrome and its own glass
+  /// surface, because the popover already supplies both, and closes through
+  /// [onClose] instead of popping the page.
+  final bool embedded;
+  final VoidCallback? onClose;
+
+  /// Delivers the sent reply when [embedded] is set, standing in for the
+  /// result the route returns.
+  final ValueChanged<ReplyInfo?>? onResult;
 
   @override
   State<ReplyPage> createState() => _ReplyPageState();
@@ -99,45 +114,52 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
         Flexible(child: buildPanelContainer(Colors.transparent)),
       ],
     );
-    Widget child = ViewSafeArea(
-      // A floating card rather than a sheet glued to the bottom edge: the
-      // panel keeps a margin on every side and rounds all four corners, so
-      // it reads as a popup over the video instead of part of the page.
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Align(
-          alignment: Alignment.bottomCenter,
-          child: GlassAdaptive(
-            material: (context) => Container(
-              constraints: const BoxConstraints(maxWidth: 640),
-              decoration: BoxDecoration(
-                borderRadius: const BorderRadius.all(Radius.circular(16)),
-                color: theme.colorScheme.surface,
-              ),
-              child: content,
-            ),
-            // The transparent Material keeps the field and the toolbar above
-            // the glass.
-            glass: (context) => ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: GlassContainer(
-                useOwnLayer: true,
-                quality: GlassQuality.standard,
-                settings: glassOverlaySettings(context),
-                shape: const LiquidRoundedSuperellipse(
-                  borderRadius: GlassRadii.platter,
+    final Widget child;
+    if (widget.embedded) {
+      // The popover's own glass platter is the surface, so the panel only
+      // supplies the field, the toolbar and its panel.
+      child = Material(type: MaterialType.transparency, child: content);
+    } else {
+      child = ViewSafeArea(
+        // A floating card rather than a sheet glued to the bottom edge: the
+        // panel keeps a margin on every side and rounds all four corners, so
+        // it reads as a popup over the video instead of part of the page.
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: GlassAdaptive(
+              material: (context) => Container(
+                constraints: const BoxConstraints(maxWidth: 640),
+                decoration: BoxDecoration(
+                  borderRadius: const BorderRadius.all(Radius.circular(16)),
+                  color: theme.colorScheme.surface,
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: content,
+                child: content,
+              ),
+              // The transparent Material keeps the field and the toolbar above
+              // the glass.
+              glass: (context) => ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: GlassContainer(
+                  useOwnLayer: true,
+                  quality: GlassQuality.standard,
+                  settings: glassOverlaySettings(context),
+                  shape: const LiquidRoundedSuperellipse(
+                    borderRadius: GlassRadii.platter,
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: content,
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
+    }
     return darkVideoPage ? Theme(data: theme, child: child) : child;
   }
 
@@ -424,7 +446,12 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
     if (res case Success(:final response)) {
       hasPub = true;
       SmartDialog.showToast('发送成功');
-      Get.back(result: response);
+      if (widget.embedded) {
+        widget.onClose?.call();
+        widget.onResult?.call(response);
+      } else {
+        Get.back(result: response);
+      }
     } else {
       res.toast();
     }

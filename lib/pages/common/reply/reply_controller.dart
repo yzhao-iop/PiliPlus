@@ -289,34 +289,91 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
           ),
         )
         .then(
-          (replyInfo) {
-            if (replyInfo is ReplyInfo) {
-              savedReplies.remove(key);
-              if (loadingState.value case Success(:final response)) {
-                if (response == null) {
-                  loadingState.value = Success([replyInfo]);
-                } else {
-                  if (oid != null) {
-                    response.insert(hasUpTop ? 1 : 0, replyInfo);
-                  } else {
-                    replyItem!
-                      ..count += 1
-                      ..replies.add(replyInfo);
-                  }
-                  loadingState.refresh();
-                }
-              } else {
-                loadingState.value = Success([replyInfo]);
-              }
-              count.value += 1;
-
-              // check reply
-              if (enableCommAntifraud) {
-                onCheckReply(replyInfo, isManual: false);
-              }
-            }
-          },
+          (replyInfo) => _applyReplyResult(
+            replyInfo,
+            key: key,
+            oid: oid,
+            replyItem: replyItem,
+          ),
         );
+  }
+
+  /// Puts a sent reply where it belongs in the list, whether it came back
+  /// from the route or from the card that grew out of the 发表评论 button.
+  void _applyReplyResult(
+    ReplyInfo? replyInfo, {
+    required Object key,
+    int? oid,
+    ReplyInfo? replyItem,
+  }) {
+    if (replyInfo is! ReplyInfo) return;
+    savedReplies.remove(key);
+    if (loadingState.value case Success(:final response)) {
+      if (response == null) {
+        loadingState.value = Success([replyInfo]);
+      } else {
+        if (oid != null) {
+          response.insert(hasUpTop ? 1 : 0, replyInfo);
+        } else {
+          replyItem!
+            ..count += 1
+            ..replies.add(replyInfo);
+        }
+        loadingState.refresh();
+      }
+    } else {
+      loadingState.value = Success([replyInfo]);
+    }
+    count.value += 1;
+
+    // check reply
+    if (enableCommAntifraud) {
+      onCheckReply(replyInfo, isManual: false);
+    }
+  }
+
+  /// Whether the comment box is closed to new replies, without the toast
+  /// [replyHint] shows.
+  bool get inputDisabled => subjectControl?.inputDisable ?? false;
+
+  /// The reply composer as a card, for a button that grows it out of itself.
+  ///
+  /// Same page and same draft as [onReply], only hosted by a popover: the
+  /// card closes through [close] and hands the sent reply back here.
+  Widget buildReplyPanel({
+    required VoidCallback close,
+    ReplyInfo? replyItem,
+    int? oid,
+    int? replyType,
+    MentionItem? mentionItem,
+  }) {
+    final (_, String? hint) = replyHint;
+    final key = oid ?? replyItem!.oid + replyItem.id;
+    return ReplyPage(
+      hint: hint,
+      oid: oid ?? replyItem!.oid.toInt(),
+      root: oid != null ? 0 : replyItem!.id.toInt(),
+      parent: oid != null ? 0 : replyItem!.id.toInt(),
+      replyType: replyItem?.type.toInt() ?? replyType!,
+      replyItem: replyItem,
+      mentionItem: mentionItem,
+      items: savedReplies[key],
+      embedded: true,
+      onClose: close,
+      onResult: (replyInfo) => _applyReplyResult(
+        replyInfo,
+        key: key,
+        oid: oid,
+        replyItem: replyItem,
+      ),
+      onSave: (reply) {
+        if (reply.isEmpty) {
+          savedReplies.remove(key);
+        } else {
+          savedReplies[key] = reply.toList();
+        }
+      },
+    );
   }
 
   void onRemove(int index, ReplyInfo item, int? subIndex) {

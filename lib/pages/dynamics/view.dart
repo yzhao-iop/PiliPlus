@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/http/loading_state.dart';
@@ -35,10 +36,11 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
     final EdgeInsets margin = isRight
         ? const .only(right: 16)
         : const .only(left: 16);
-    void onPressed() => CreateDynPanel.onCreateDyn(context);
-    return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
-      builder: (context, _, _) {
+    return GlassPopoverTrigger(
+      width: 450,
+      height: 520,
+      onPressed: () => CreateDynPanel.onCreateDyn(context),
+      builder: (context, toggle) {
         if (!GlassEffect.isActive) {
           return Container(
             width: 34,
@@ -52,7 +54,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
                   colorScheme.secondaryContainer,
                 ),
               ),
-              onPressed: onPressed,
+              onPressed: toggle,
               icon: Icon(
                 Icons.add,
                 size: 18,
@@ -77,11 +79,15 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
               useOwnLayer: true,
               quality: GlassQuality.standard,
               semanticLabel: '发布动态',
-              onPressed: onPressed,
+              onPressed: toggle,
             ),
           ),
         );
       },
+      // The composer grows out of the button that was pressed instead of a
+      // sheet sliding up from the bottom edge.
+      contentBuilder: (context, close) =>
+          CreateDynPanel(embedded: true, onClose: close),
     );
   }
 

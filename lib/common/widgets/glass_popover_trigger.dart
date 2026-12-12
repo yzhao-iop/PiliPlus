@@ -124,12 +124,23 @@ class _GlassPopoverTriggerState extends State<GlassPopoverTrigger>
           widget.width ?? GlassOverlayMetrics.popoverWidth,
           MediaQuery.sizeOf(context).width - 24,
         );
+        // A card that carries a text field has to stay above the keyboard,
+        // so a fixed height shrinks by the keyboard inset instead of running
+        // off the bottom of the screen.
+        final mediaQuery = MediaQuery.of(context);
+        final maxHeight = mediaQuery.size.height -
+            mediaQuery.viewInsets.bottom -
+            mediaQuery.padding.vertical -
+            24;
+        final height = widget.height == null
+            ? null
+            : math.min(widget.height!, math.max(0.0, maxHeight));
         return GlassPopover(
           triggerBuilder: (context, _) => trigger,
           controller: _controller,
           contentBuilder: widget.contentBuilder,
           popoverWidth: width,
-          popoverHeight: widget.height,
+          popoverHeight: height,
           popoverBorderRadius: GlassRadii.platter,
           settings: glassOverlaySettings(context),
           quality: GlassQuality.standard,

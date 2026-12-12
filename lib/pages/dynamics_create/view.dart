@@ -51,6 +51,8 @@ class CreateDynPanel extends CommonRichTextPubPage {
     this.isPrivate = false,
     this.replyOption = .allow,
     this.onSuccess,
+    this.embedded = false,
+    this.onClose,
   });
 
   final ScrollController? scrollController;
@@ -60,6 +62,14 @@ class CreateDynPanel extends CommonRichTextPubPage {
   final ReplyOptionType replyOption;
   final ({Object dynId, Object? repostDynId})? editConfig;
   final VoidCallback? onSuccess;
+
+  /// Whether the panel is hosted inside a popover instead of a sheet.
+  ///
+  /// An embedded panel drops the sheet's draggable chrome and closes through
+  /// [onClose] instead of popping the route, so the card can grow out of the
+  /// button that was pressed.
+  final bool embedded;
+  final VoidCallback? onClose;
 
   @override
   State<CreateDynPanel> createState() => _CreateDynPanelState();
@@ -131,7 +141,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildAppBar(),
@@ -277,6 +287,12 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
         buildPanelContainer(Colors.transparent),
       ],
     );
+    if (widget.embedded) {
+      // The popover's glass platter is the surface, so the panel only supplies
+      // its app bar, field and toolbar.
+      return Material(type: MaterialType.transparency, child: content);
+    }
+    return content;
   }
 
   Widget _buildImageList() => SizedBox(
@@ -320,6 +336,16 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
     ),
   );
 
+  /// Dismisses the composer, whether it is a sheet of its own or a card
+  /// grown out of the 发布动态 button.
+  void _close() {
+    if (widget.embedded) {
+      widget.onClose?.call();
+    } else {
+      Get.back();
+    }
+  }
+
   Widget _buildAppBar() => Container(
     height: 66,
     padding: const EdgeInsets.all(16),
@@ -339,7 +365,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
                   theme.colorScheme.secondaryContainer,
                 ),
               ),
-              onPressed: Get.back,
+              onPressed: _close,
               icon: Icon(
                 Icons.arrow_back_outlined,
                 size: 18,
@@ -744,7 +770,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
       SmartDialog.dismiss();
       if (res.isSuccess) {
         hasPub = true;
-        Get.back();
+        _close();
         SmartDialog.showToast('发布成功');
         widget.onSuccess?.call();
       } else {
@@ -780,7 +806,7 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
     SmartDialog.dismiss();
     if (res case Success(:final response)) {
       hasPub = true;
-      Get.back();
+      _close();
       SmartDialog.showToast('发布成功');
       final id = response?['dyn_id'];
       RequestUtils.insertCreatedDyn(id);

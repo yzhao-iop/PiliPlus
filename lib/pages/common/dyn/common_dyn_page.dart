@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/glass_fab.dart';
+import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -377,7 +378,11 @@ mixin CommonDynPageMixin<T extends StatefulWidget>
     child: replyButton,
   );
 
-  Widget get replyButton => GlassFab(
+  Widget get replyButton => GlassPopoverTrigger(
+    width: 450,
+    height: 480,
+    canOpen: () => !controller.inputDisabled,
+    onBlocked: () => controller.replyHint,
     onPressed: () {
       try {
         feedBack();
@@ -389,7 +394,18 @@ mixin CommonDynPageMixin<T extends StatefulWidget>
         );
       } catch (_) {}
     },
-    tooltip: '评论',
-    icon: const Icon(Icons.reply),
+    // The composer grows out of the button that was pressed instead of a
+    // sheet sliding up from the bottom edge.
+    builder: (context, toggle) => GlassFab(
+      onPressed: toggle,
+      tooltip: '评论',
+      icon: const Icon(Icons.reply),
+    ),
+    contentBuilder: (context, close) => controller.buildReplyPanel(
+      close: close,
+      oid: controller.oid,
+      replyType: controller.replyType,
+      mentionItem: controller.mentionItem,
+    ),
   );
 }
