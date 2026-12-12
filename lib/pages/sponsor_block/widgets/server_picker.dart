@@ -1,0 +1,375 @@
+import 'dart:async';
+
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/http/constants.dart';
+import 'package:PiliPlus/http/init.dart';
+import 'package:PiliPlus/utils/sponsor_block_server.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Opens the 空降助手 server picker.
+///
+/// The known deployments are probed the moment the dialog opens, so the choice
+/// is made against a live latency instead of a guess. Any other address can be
+/// typed into the field at the bottom; it is probed on demand and validated
+/// before it is returned.
+///
+/// Returns the chosen address in normalized form, `''` when [allowDisable] is
+/// set and the user picked 不启用, or null when the dialog was dismissed.
+Future<String?> showSponsorBlockServerPicker(
+  BuildContext context, {
+  required String current,
+  bool allowDisable = false,
+  TextStyle? titleStyle,
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _ServerPickerDialog(
+    current: current,
+    allowDisable: allowDisable,
+    titleStyle: titleStyle,
+  ),
+);
+
+class _Preset {
+  const _Preset(this.name, this.url);
+
+  final String name;
+  final String url;
+}
+
+/// Deployments that speak the community API. The first is the address the app
+/// ships with, so a user who never opens this dialog keeps the old behaviour.
+const List<_Preset> _presets = [
+  _Preset('默认', HttpString.sponsorBlockBaseUrl),
+  _Preset('PiliPlusX', 'https://bsb.prts.cc'),
+  _Preset('PiliPlusX 备用', 'https://bsb.mugendaimewtype.com'),
+];
+
+enum _ProbeStatus { testing, ok, fail }
+
+class _Probe {
+  const _Probe(this.status, [this.ms = 0]);
+
+  final _ProbeStatus status;
+  final int ms;
+}
+
+class _ServerPickerDialog extends StatefulWidget {
+  const _ServerPickerDialog({
+    required this.current,
+    required this.allowDisable,
+    this.titleStyle,
+  });
+
+  final String current;
+  final bool allowDisable;
+  final TextStyle? titleStyle;
+
+  @override
+  State<_ServerPickerDialog> createState() => _ServerPickerDialogState();
+}
+
+class _ServerPickerDialogState extends State<_ServerPickerDialog> {
+  static final _probeOptions = Options(
+    receiveTimeout: const Duration(seconds: 6),
+    sendTimeout: const Duration(seconds: 6),
+    validateStatus: (_) => true,
+  );
+
+  late final TextEditingController _customController;
+  final Map<String, _Probe> _probes = {};
+
+  /// The address the dialog would return: a preset, a typed one, or `''` for
+  /// 不启用. [current] is the normalized form of the stored setting.
+  late String _selected;
+  late bool _customSelected;
+
+  @override
+  void initState() {
+    super.initState();
+    final current = SponsorBlockServer.normalize(widget.current);
+    final presetUrls = _presets.map((e) => SponsorBlockServer.normalize(e.url));
+    _customSelected = current.isNotEmpty && !presetUrls.contains(current);
+    _selected = current;
+    _customController = TextEditingController(
+      text: _customSelected ? current : '',
+    );
+    for (final url in presetUrls) {
+      _probes[url] = const _Probe(_ProbeStatus.testing);
+      _kickProbe(url);
+    }
+    if (_customSelected) {
+      _probes[current] = const _Probe(_ProbeStatus.testing);
+      _kickProbe(current);
+    }
+  }
+
+  @override
+  void dispose() {
+    _customController.dispose();
+    super.dispose();
+  }
+
+  /// Asks one address whether it is ready, bounded by [_probeOptions] and a
+  /// cancel timer so a black-holed host cannot hold the dialog for the whole
+  /// 10 s connect timeout of the shared client.
+  Future<_Probe> _runProbe(String base) async {
+    final stopwatch = Stopwatch()..start();
+    final cancelToken = CancelToken();
+    final timer = Timer(const Duration(seconds: 6), cancelToken.cancel);
+    try {
+      final res = await Request().get(
+        '$base/api/ready',
+        options: _probeOptions,
+        cancelToken: cancelToken,
+      );
+      stopwatch.stop();
+      final data = res.data;
+      final ready =
+          res.statusCode == 200 && data is Map && data['ready'] == true;
+      return ready
+          ? _Probe(_ProbeStatus.ok, stopwatch.elapsedMilliseconds)
+          : const _Probe(_ProbeStatus.fail);
+    } finally {
+      timer.cancel();
+    }
+  }
+
+  void _kickProbe(String url) {
+    _runProbe(url).then((result) {
+      if (mounted) {
+        setState(() => _probes[url] = result);
+      }
+    });
+  }
+
+  void _startProbe(String url) {
+    final key = SponsorBlockServer.normalize(url);
+    if (key.isEmpty || _probes[key]?.status == _ProbeStatus.testing) {
+      return;
+    }
+    setState(() => _probes[key] = const _Probe(_ProbeStatus.testing));
+    _kickProbe(key);
+  }
+
+  void _confirm() {
+    final value = _customSelected
+        ? SponsorBlockServer.normalize(_customController.text)
+        : _selected;
+    if (value.isEmpty) {
+      if (widget.allowDisable) {
+        Navigator.pop(context, '');
+        return;
+      }
+      SmartDialog.showToast('请输入服务器地址');
+      return;
+    }
+    if (!SponsorBlockServer.isValid(value)) {
+      SmartDialog.showToast('地址需以 http:// 或 https:// 开头');
+      return;
+    }
+    Navigator.pop(context, value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return GlassAlertDialog(
+      title: Text('服务器地址', style: widget.titleStyle),
+      contentPadding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 420),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.allowDisable) _disabledRow(context),
+              for (final preset in _presets)
+                _serverRow(
+                  context,
+                  name: preset.name,
+                  url: SponsorBlockServer.normalize(preset.url),
+                ),
+              const Divider(height: 20),
+              _customField(context),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(
+            '取消',
+            style: TextStyle(color: colorScheme.outline),
+          ),
+        ),
+        TextButton(onPressed: _confirm, child: const Text('确定')),
+      ],
+    );
+  }
+
+  Widget _serverRow(
+    BuildContext context, {
+    required String name,
+    required String url,
+  }) {
+    final theme = Theme.of(context);
+    final selected = !_customSelected && _selected == url;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      onTap: () => setState(() {
+        _customSelected = false;
+        _selected = url;
+        _customController.clear();
+      }),
+      leading: Icon(
+        selected ? Icons.check_circle : Icons.circle_outlined,
+        size: 20,
+        color: selected
+            ? theme.colorScheme.primary
+            : theme.colorScheme.outline,
+      ),
+      title: Text(name),
+      subtitle: Text(
+        url,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 12, color: theme.colorScheme.outline),
+      ),
+      trailing: _probeChip(context, url),
+    );
+  }
+
+  Widget _disabledRow(BuildContext context) {
+    final theme = Theme.of(context);
+    final selected = !_customSelected && _selected.isEmpty;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      onTap: () => setState(() {
+        _customSelected = false;
+        _selected = '';
+        _customController.clear();
+      }),
+      leading: Icon(
+        selected ? Icons.check_circle : Icons.circle_outlined,
+        size: 20,
+        color: selected
+            ? theme.colorScheme.primary
+            : theme.colorScheme.outline,
+      ),
+      title: const Text('不启用'),
+      subtitle: Text(
+        '只使用主服务器',
+        style: TextStyle(fontSize: 12, color: theme.colorScheme.outline),
+      ),
+    );
+  }
+
+  Widget _customField(BuildContext context) {
+    final theme = Theme.of(context);
+    final typed = SponsorBlockServer.normalize(_customController.text);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(
+              _customSelected ? Icons.check_circle : Icons.circle_outlined,
+              size: 20,
+              color: _customSelected
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.outline,
+            ),
+            const SizedBox(width: 16),
+            Text('自定义', style: theme.textTheme.titleSmall),
+            const Spacer(),
+            if (typed.isNotEmpty) _probeChip(context, typed),
+          ],
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _customController,
+          keyboardType: TextInputType.url,
+          style: const TextStyle(fontSize: 13),
+          decoration: const InputDecoration(
+            isDense: true,
+            hintText: 'https://example.com/community',
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (text) {
+            final value = SponsorBlockServer.normalize(text);
+            setState(() {
+              _customSelected = true;
+              if (value.isNotEmpty) {
+                _selected = value;
+              }
+            });
+          },
+          onSubmitted: (text) {
+            final value = SponsorBlockServer.normalize(text);
+            if (value.isNotEmpty) {
+              _startProbe(value);
+            }
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _probeChip(BuildContext context, String url) {
+    final theme = Theme.of(context);
+    final probe = _probes[url];
+    if (probe == null) {
+      return _probeButton(context, url, '测试', null);
+    }
+    switch (probe.status) {
+      case _ProbeStatus.testing:
+        return const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8),
+          child: SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        );
+      case _ProbeStatus.ok:
+        return _probeButton(
+          context,
+          url,
+          '${probe.ms} ms',
+          theme.colorScheme.primary,
+        );
+      case _ProbeStatus.fail:
+        return _probeButton(
+          context,
+          url,
+          '不可用',
+          theme.colorScheme.error,
+        );
+    }
+  }
+
+  Widget _probeButton(
+    BuildContext context,
+    String url,
+    String label,
+    Color? color,
+  ) {
+    return TextButton(
+      onPressed: () => _startProbe(url),
+      style: TextButton.styleFrom(
+        minimumSize: Size.zero,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        foregroundColor: color,
+      ),
+      child: Text(label, style: const TextStyle(fontSize: 12)),
+    );
+  }
+}

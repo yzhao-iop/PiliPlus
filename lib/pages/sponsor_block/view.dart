@@ -3,13 +3,13 @@ import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/sponsor_block.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/models_new/sponsor_block/user_info.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
+import 'package:PiliPlus/pages/sponsor_block/widgets/server_picker.dart';
 import 'package:PiliPlus/services/local_segment_db.dart';
 import 'package:PiliPlus/utils/accounts/account_manager/account_mgr.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
@@ -383,59 +383,32 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
   );
 
   Widget _blockServerItem(
-    ThemeData theme,
     TextStyle titleStyle,
     TextStyle subTitleStyle,
   ) => Builder(
     builder: (context) {
       return ListTile(
         dense: true,
-        onTap: () {
-          _textController.text = _blockServer;
-          showDialog(
-            context: context,
-            builder: (_) => GlassAlertDialog(
-              title: Text('服务器地址', style: titleStyle),
-              content: TextFormField(
-                keyboardType: TextInputType.url,
-                controller: _textController,
-                autofocus: true,
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Get.back();
-                    _blockServer = HttpString.sponsorBlockBaseUrl;
-                    setting.put(SettingBoxKey.blockServer, _blockServer);
-                    AccountManager.blockServer = _blockServer;
-                    (context as Element).markNeedsBuild();
-                  },
-                  child: const Text('重置'),
-                ),
-                TextButton(
-                  onPressed: Get.back,
-                  child: Text(
-                    '取消',
-                    style: TextStyle(
-                      color: theme.colorScheme.outline,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () {
-                    Get.back();
-                    _blockServer = _textController.text;
-                    setting.put(SettingBoxKey.blockServer, _blockServer);
-                    AccountManager.blockServer = _blockServer;
-                    _checkServerStatus();
-                    _getUserInfo();
-                    (context as Element).markNeedsBuild();
-                  },
-                  child: const Text('确定'),
-                ),
-              ],
-            ),
+        onTap: () async {
+          final result = await showSponsorBlockServerPicker(
+            context,
+            current: _blockServer,
+            titleStyle: titleStyle,
           );
+          if (result == null || !context.mounted) {
+            return;
+          }
+          final server = SponsorBlockServer.normalize(result);
+          if (server == SponsorBlockServer.normalize(_blockServer)) {
+            return;
+          }
+          _blockServer = server;
+          setting.put(SettingBoxKey.blockServer, server);
+          AccountManager.blockServer = server;
+          _serverStatus.value = null;
+          _checkServerStatus();
+          _getUserInfo();
+          (context as Element).markNeedsBuild();
         },
         title: Text(
           '服务器地址',
@@ -452,7 +425,6 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
   /// The second address a read falls back to. Clearing it turns the fallback
   /// off, so the row reads "未启用" rather than pretending to have a server.
   Widget _blockFallbackServerItem(
-    ThemeData theme,
     TextStyle titleStyle,
     TextStyle subTitleStyle,
   ) => Builder(
@@ -462,70 +434,29 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
       if (fallback.isEmpty) {
         subtitle = '未启用';
       } else if (fallback == SponsorBlockServer.normalize(_blockServer)) {
-        subtitle = '与服务器地址相同，不会启用';
+        subtitle = '与服务器地址相同, 不会启用';
       } else {
         subtitle = fallback;
       }
       return ListTile(
         dense: true,
-        onTap: () {
-          _textController.text = _blockFallbackServer;
-          showDialog(
-            context: context,
-            builder: (_) => GlassAlertDialog(
-              title: Text('备用服务器地址', style: titleStyle),
-              content: TextFormField(
-                keyboardType: TextInputType.url,
-                controller: _textController,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: '留空则不启用',
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Get.back();
-                    _blockFallbackServer =
-                        HttpString.sponsorBlockFallbackBaseUrl;
-                    setting.put(
-                      SettingBoxKey.blockFallbackServer,
-                      _blockFallbackServer,
-                    );
-                    (context as Element).markNeedsBuild();
-                  },
-                  child: const Text('重置'),
-                ),
-                TextButton(
-                  onPressed: Get.back,
-                  child: Text(
-                    '取消',
-                    style: TextStyle(color: theme.colorScheme.outline),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () {
-                    final server = SponsorBlockServer.normalize(
-                      _textController.text,
-                    );
-                    if (server.isNotEmpty &&
-                        !SponsorBlockServer.isValid(server)) {
-                      SmartDialog.showToast('地址需以 http:// 或 https:// 开头');
-                      return;
-                    }
-                    Get.back();
-                    _blockFallbackServer = server;
-                    setting.put(
-                      SettingBoxKey.blockFallbackServer,
-                      _blockFallbackServer,
-                    );
-                    (context as Element).markNeedsBuild();
-                  },
-                  child: const Text('确定'),
-                ),
-              ],
-            ),
+        onTap: () async {
+          final result = await showSponsorBlockServerPicker(
+            context,
+            current: fallback,
+            allowDisable: true,
+            titleStyle: titleStyle,
           );
+          if (result == null || !context.mounted) {
+            return;
+          }
+          final server = SponsorBlockServer.normalize(result);
+          if (server == fallback) {
+            return;
+          }
+          _blockFallbackServer = server;
+          setting.put(SettingBoxKey.blockFallbackServer, server);
+          (context as Element).markNeedsBuild();
         },
         title: Text('备用服务器地址', style: titleStyle),
         subtitle: Text(subtitle, style: subTitleStyle),
@@ -760,11 +691,11 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
           ),
           sliverDivider,
           SliverToBoxAdapter(
-            child: _blockServerItem(theme, titleStyle, subTitleStyle),
+            child: _blockServerItem(titleStyle, subTitleStyle),
           ),
           sliverDivider,
           SliverToBoxAdapter(
-            child: _blockFallbackServerItem(theme, titleStyle, subTitleStyle),
+            child: _blockFallbackServerItem(titleStyle, subTitleStyle),
           ),
           sliverDivider,
           SliverToBoxAdapter(
