@@ -5,6 +5,23 @@ import 'package:material_ui/material_ui.dart';
 
 const double _glassSheetTopRadius = GlassRadii.platter;
 
+/// The sheet's slide on the app's motion clock.
+///
+/// Material's route would enter on a fixed 250 ms and leave on 200 ms, on a
+/// decelerate that never reads [GlassMotion.durationScale] — a second,
+/// unchangeable clock beside the popovers. [GlassMotion.bottomRiseDuration]
+/// puts the rise on the same scale, and the quartic is the curve the package's
+/// own modal sheet slides with. The exit stays shorter than the entrance, as
+/// Material's does: a dismissal should not make the user wait.
+const Duration _glassSheetExitDuration = Duration(milliseconds: 300);
+
+AnimationStyle _glassSheetStyle() => AnimationStyle(
+  duration: GlassMotion.scaleDuration(GlassMotion.bottomRiseDuration),
+  reverseDuration: GlassMotion.scaleDuration(_glassSheetExitDuration),
+  curve: Curves.easeOutQuart,
+  reverseCurve: Curves.easeOutQuart.flipped,
+);
+
 /// Drop-in replacement for [showModalBottomSheet] that draws the sheet on a
 /// liquid glass platter while [GlassEffect] is on.
 ///
@@ -38,6 +55,7 @@ Future<T?> showGlassModalBottomSheet<T>({
   bool useSafeArea = false,
   RouteSettings? routeSettings,
   AnimationController? transitionAnimationController,
+  AnimationStyle? sheetAnimationStyle,
   Offset? anchorPoint,
   bool? requestFocus,
 }) {
@@ -61,6 +79,7 @@ Future<T?> showGlassModalBottomSheet<T>({
       useSafeArea: useSafeArea,
       routeSettings: routeSettings,
       transitionAnimationController: transitionAnimationController,
+      sheetAnimationStyle: sheetAnimationStyle,
       anchorPoint: anchorPoint,
       requestFocus: requestFocus,
     );
@@ -84,6 +103,7 @@ Future<T?> showGlassModalBottomSheet<T>({
     useSafeArea: useSafeArea,
     routeSettings: routeSettings,
     transitionAnimationController: transitionAnimationController,
+    sheetAnimationStyle: sheetAnimationStyle ?? _glassSheetStyle(),
     anchorPoint: anchorPoint,
     requestFocus: requestFocus,
     builder: (context) {
@@ -119,12 +139,18 @@ Future<T?> showGlassModalBottomSheet<T>({
       );
       // The route slides the sheet up; materializing the glass on the same
       // animation makes it condense as it rises instead of arriving already
-      // at full strength. The route owns the motion, hence `scaleFrom: 1.0`.
+      // at full strength. The route owns the motion, hence `scaleFrom: 1.0`,
+      // and the curve matches the slide so the glass settles with the sheet
+      // rather than trailing a few hundred milliseconds behind it.
       final routeAnimation = ModalRoute.of(context)?.animation;
       return routeAnimation == null
           ? platter
           : GlassMaterializeTransition(
-              animation: routeAnimation,
+              animation: CurvedAnimation(
+                parent: routeAnimation,
+                curve: Curves.easeOutQuart,
+                reverseCurve: Curves.easeOutQuart.flipped,
+              ),
               scaleFrom: 1.0,
               contentSigma: 6.0,
               child: platter,

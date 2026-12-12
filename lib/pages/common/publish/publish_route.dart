@@ -1,4 +1,6 @@
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:liquid_glass_widgets/utils/glass_motion.dart';
 import 'package:material_ui/material_ui.dart';
 
 class PublishRoute<T> extends PopupRoute<T> {
@@ -12,9 +14,13 @@ class PublishRoute<T> extends PopupRoute<T> {
     super.settings,
   }) : transitionDuration =
            transitionDuration ??
-           (PlatformUtils.isDesktop
-               ? const Duration(milliseconds: 400)
-               : const Duration(milliseconds: 500));
+           // While glass is on, the rise sits on the same clock as the
+           // popovers and modal sheets; the stock route keeps its own timing.
+           (GlassEffect.isActive
+               ? GlassMotion.scaleDuration(GlassMotion.bottomRiseDuration)
+               : (PlatformUtils.isDesktop
+                     ? const Duration(milliseconds: 400)
+                     : const Duration(milliseconds: 500)));
 
   final RoutePageBuilder pageBuilder;
 
@@ -55,8 +61,17 @@ class PublishRoute<T> extends PopupRoute<T> {
     if (_transitionBuilder != null) {
       return _transitionBuilder(context, animation, secondaryAnimation, child);
     }
+    // The rise shares the popovers' curve while glass is on; the stock route
+    // is a linear slide.
+    final Animation<double> curved = GlassEffect.isActive
+        ? CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutQuart,
+            reverseCurve: Curves.easeOutQuart.flipped,
+          )
+        : animation;
     return SlideTransition(
-      position: animation.drive(
+      position: curved.drive(
         Tween<Offset>(
           begin: const Offset(0.0, 1.0),
           end: Offset.zero,

@@ -13,4 +13,23 @@ abstract final class GlassMotion {
   /// below 1 shorten it. `0` collapses the morph into a single frame, so the
   /// platter simply appears or disappears with no animation.
   static double durationScale = 1.0;
+
+  /// The base duration of a bottom-rise surface — a modal sheet or a publish
+  /// page — before [durationScale] is applied.
+  ///
+  /// Matches the package's own modal-sheet route at `MorphSpeed.normal`, so a
+  /// sheet, a composer and the popovers they sit beside all read as one app.
+  static const Duration bottomRiseDuration = Duration(milliseconds: 380);
+
+  /// [base] stretched by [durationScale], for motion that lives on a Flutter
+  /// route rather than on a morph controller.
+  ///
+  /// The clamp matches the morph controllers: `0` collapses the transition to
+  /// a single frame, exactly as it does for the popovers.
+  static Duration scaleDuration(Duration base) {
+    final scale = durationScale.clamp(0.0, 4.0);
+    if (scale == 0.0) return Duration.zero;
+    if (scale == 1.0) return base;
+    return base * scale;
+  }
 }
