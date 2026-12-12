@@ -2,7 +2,6 @@ import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
-import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 
 /// A slider that expands out of its settings row.
@@ -337,111 +336,6 @@ class GlassSingleSelectPopover<T> extends StatelessWidget {
                 ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The one-field input that expands out of its settings row, matching
-/// [showGlassInputDialog]'s glass body: a description, then a [GlassTextField],
-/// then 取消/保存. [onConfirm] returns false to keep the popover open when the
-/// value is rejected, e.g. an invalid regular expression.
-class GlassTextInputPopover extends StatefulWidget {
-  const GlassTextInputPopover({
-    super.key,
-    this.title,
-    this.titleWidget,
-    this.description,
-    this.initialValue,
-    this.labelText,
-    this.hintText,
-    this.suffixText,
-    this.maxLines = 1,
-    this.minLines,
-    this.maxLength,
-    this.keyboardType,
-    this.inputFormatters,
-    this.autofocus = true,
-    this.confirmText = '保存',
-    required this.close,
-    required this.onConfirm,
-  }) : assert(title != null || titleWidget != null);
-
-  final String? title;
-  final Widget? titleWidget;
-  final String? description;
-  final String? initialValue;
-  final String? labelText;
-  final String? hintText;
-  final String? suffixText;
-  final int maxLines;
-  final int? minLines;
-  final int? maxLength;
-  final TextInputType? keyboardType;
-  final List<TextInputFormatter>? inputFormatters;
-  final bool autofocus;
-  final String confirmText;
-  final VoidCallback close;
-  final bool Function(String value) onConfirm;
-
-  @override
-  State<GlassTextInputPopover> createState() => _GlassTextInputPopoverState();
-}
-
-class _GlassTextInputPopoverState extends State<GlassTextInputPopover> {
-  late final _controller = TextEditingController(text: widget.initialValue);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (widget.onConfirm(_controller.text)) {
-      widget.close();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return GlassDialogBody(
-      title: widget.title,
-      titleWidget: widget.titleWidget,
-      onCancel: widget.close,
-      onConfirm: _submit,
-      confirmText: widget.confirmText,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (widget.description case final description?) ...[
-              DefaultTextStyle(
-                style: TextStyle(
-                  fontSize: 13,
-                  color: theme.colorScheme.outline,
-                ),
-                child: Text(description),
-              ),
-              const SizedBox(height: 12),
-            ],
-            GlassTextField(
-              controller: _controller,
-              labelText: widget.labelText,
-              hintText: widget.hintText,
-              suffixText: widget.suffixText,
-              maxLines: widget.maxLines,
-              minLines: widget.minLines,
-              maxLength: widget.maxLength,
-              keyboardType: widget.keyboardType,
-              inputFormatters: widget.inputFormatters,
-              autofocus: widget.autofocus,
-            ),
-          ],
         ),
       ),
     );

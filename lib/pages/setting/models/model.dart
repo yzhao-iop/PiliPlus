@@ -1,6 +1,5 @@
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
-import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/pages/setting/widgets/normal_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/popup_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
@@ -305,22 +304,6 @@ SettingsModel getBanWordModel({
   String? banScope,
 }) {
   String banWord = GStorage.setting.get(key, defaultValue: '');
-
-  bool save(String value, VoidCallback setState) {
-    try {
-      final regex = RegExp(value, caseSensitive: false);
-      banWord = value;
-      setState();
-      onChanged(regex);
-      SmartDialog.showToast('已保存');
-      GStorage.setting.put(key, banWord);
-      return true;
-    } catch (e) {
-      SmartDialog.showToast(e.toString());
-      return false;
-    }
-  }
-
   return NormalModel(
     leading: const Icon(Icons.filter_alt_outlined),
     title: title,
@@ -340,18 +323,22 @@ SettingsModel getBanWordModel({
         minLines: 1,
         maxLines: 4,
         confirmText: '保存',
-        onConfirm: (value) => save(value, setState),
+        onConfirm: (value) {
+          try {
+            final regex = RegExp(value, caseSensitive: false);
+            banWord = value;
+            setState();
+            onChanged(regex);
+            SmartDialog.showToast('已保存');
+            GStorage.setting.put(key, banWord);
+            return true;
+          } catch (e) {
+            SmartDialog.showToast(e.toString());
+            return false;
+          }
+        },
       );
     },
-    popoverBuilder: (context, close, setState) => GlassTextInputPopover(
-      title: title,
-      description: '使用|隔开，如：尝试|测试',
-      initialValue: banWord,
-      minLines: 1,
-      maxLines: 4,
-      close: close,
-      onConfirm: (value) => save(value, setState),
-    ),
   );
 }
 
