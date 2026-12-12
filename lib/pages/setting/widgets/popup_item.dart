@@ -1,6 +1,9 @@
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
+import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart' hide ListTile;
 
 typedef PopupMenuItemSelected<T> = void Function(
@@ -49,6 +52,22 @@ class PopupListTile<T> extends StatefulWidget {
 
 class _PopupListTileState<T> extends State<PopupListTile<T>> {
   final _key = PlatformUtils.isDesktop ? null : GlobalKey();
+  final _menuController = GlassMenuController();
+
+  /// Opens the same glass menu the rest of the app uses, so a settings row
+  /// that picks a value no longer drops back to the opaque Material popup.
+  void _showGlassMenu() {
+    if (_menuController.isOpen) {
+      return;
+    }
+    _menuController.open();
+  }
+
+  void _select(T newValue, T value) {
+    if (!mounted) return;
+    if (newValue == value) return;
+    widget.onSelected(newValue, _refresh);
+  }
 
   void _showButtonMenu(TapUpDetails details, T value) {
     final thisOffset = details.globalPosition - details.localPosition;
@@ -68,9 +87,8 @@ class _PopupListTileState<T> extends State<PopupListTile<T>> {
       initialValue: value,
       requestFocus: false,
     ).then<void>((newValue) {
-      if (!mounted) return;
-      if (newValue == null || newValue == value) return;
-      widget.onSelected(newValue, _refresh);
+      if (newValue == null) return;
+      _select(newValue, value);
     });
   }
 
@@ -107,16 +125,55 @@ class _PopupListTileState<T> extends State<PopupListTile<T>> {
       case DescPosType.trailing:
         trailing = desc;
     }
-    return ListTile(
-      dense: widget.dense,
-      safeArea: widget.safeArea,
-      enabled: widget.enabled,
-      onTapUp: (details) => _showButtonMenu(details, value),
-      leading: widget.leading,
-      title: title,
-      titleTextStyle: widget.titleStyle ?? theme.textTheme.titleMedium,
-      subtitle: subtitle,
-      trailing: trailing,
+    return ValueListenableBuilder<int>(
+      valueListenable: GlassEffect.revision,
+      builder: (context, _, _) {
+        final active = GlassEffect.isActive;
+        final tile = ListTile(
+          dense: widget.dense,
+          safeArea: widget.safeArea,
+          enabled: widget.enabled,
+          onTapUp: active
+              ? (_) => _showGlassMenu()
+              : (details) => _showButtonMenu(details, value),
+          leading: widget.leading,
+          title: title,
+          titleTextStyle: widget.titleStyle ?? theme.textTheme.titleMedium,
+          subtitle: subtitle,
+          trailing: trailing,
+        );
+        if (!active) {
+          return tile;
+        }
+        final items = buildGlassMenuItems<T>(
+          context,
+          widget.itemBuilder(context),
+          initialValue: value,
+          onSelected: (newValue) => _select(newValue, value),
+        );
+        return GlassMenu(
+          trigger: tile,
+          controller: _menuController,
+          semanticLabel: _titleOf(widget.title) ?? '选项',
+          autoAdjustToScreen: true,
+          menuPadding: const EdgeInsets.all(12),
+          menuWidth: glassMenuWidth(context, items),
+          menuBorderRadius: GlassRadii.platter,
+          settings: glassOverlaySettings(context),
+          quality: GlassQuality.standard,
+          morphSpeed: MorphSpeed.fast,
+          items: items,
+        );
+      },
     );
   }
+}
+
+/// Reads a settings row's own label so the menu trigger keeps an accessible
+/// name when its text is built by the call site rather than passed as a string.
+String? _titleOf(Widget widget) {
+  if (widget is Text) {
+    return widget.data ?? widget.textSpan?.toPlainText();
+  }
+  return null;
 }
