@@ -4,6 +4,8 @@ import 'dart:math' show max;
 
 import 'package:PiliPlus/common/widgets/button/toolbar_icon_button.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/controller.dart'
     show RichTextType, RichTextEditingDeltaReplacement;
 import 'package:PiliPlus/common/widgets/flutter/text_field/text_field.dart';
@@ -31,6 +33,7 @@ import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart' hide TextField;
 
 class ReplyPage extends CommonRichTextPubPage {
@@ -87,23 +90,48 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
 
   @override
   Widget build(BuildContext context) {
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ...buildInputView(),
+        buildImagePreview(),
+        Flexible(child: buildPanelContainer(Colors.transparent)),
+      ],
+    );
     Widget child = ViewSafeArea(
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 640),
-          decoration: BoxDecoration(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-            color: theme.colorScheme.surface,
+        child: GlassAdaptive(
+          material: (context) => Container(
+            constraints: const BoxConstraints(maxWidth: 640),
+            decoration: BoxDecoration(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(12),
+              ),
+              color: theme.colorScheme.surface,
+            ),
+            child: content,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ...buildInputView(),
-              buildImagePreview(),
-              Flexible(child: buildPanelContainer(Colors.transparent)),
-            ],
+          // The panel sits on the bottom edge, so only its top corners take
+          // the sheet radius; the transparent Material keeps the field and
+          // the toolbar above the glass.
+          glass: (context) => ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: GlassContainer(
+              useOwnLayer: true,
+              quality: GlassQuality.standard,
+              settings: glassOverlaySettings(context),
+              shape: const LiquidVerticalRoundedSuperellipse(
+                topRadius: GlassRadii.platter,
+                bottomRadius: 0,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Material(
+                type: MaterialType.transparency,
+                child: content,
+              ),
+            ),
           ),
         ),
       ),
