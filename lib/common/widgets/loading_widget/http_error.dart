@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/widgets/glass_pill_button.dart';
 import 'package:PiliPlus/common/widgets/selection_text.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,15 +40,23 @@ class HttpError extends StatelessWidget {
           ),
         ),
         if (onReload != null)
-          FilledButton.tonal(
+          GlassPillButton(
+            prominent: false,
             onPressed: onReload,
-            style: FilledButton.styleFrom(
-              tapTargetSize: .padded,
-              backgroundColor: theme.colorScheme.primary.withAlpha(20),
-            ),
             child: Text(
               btnText ?? '点击重试',
-              style: TextStyle(color: theme.colorScheme.primary),
+              style: TextStyle(color: theme.colorScheme.onSurface),
+            ),
+            fallback: FilledButton.tonal(
+              onPressed: onReload,
+              style: FilledButton.styleFrom(
+                tapTargetSize: .padded,
+                backgroundColor: theme.colorScheme.primary.withAlpha(20),
+              ),
+              child: Text(
+                btnText ?? '点击重试',
+                style: TextStyle(color: theme.colorScheme.primary),
+              ),
             ),
           ),
         if (safeArea)

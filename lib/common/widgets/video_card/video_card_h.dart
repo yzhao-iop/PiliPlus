@@ -82,13 +82,12 @@ class VideoCardH extends StatelessWidget {
                                 },
                               ),
                             if (progress != null && progress != 0) ...[
-                              PBadge(
+                              GlassCoverBadge(
                                 text: progress == -1
                                     ? '已看完'
                                     : '${DurationUtils.formatDuration(progress)}/${DurationUtils.formatDuration(videoItem.duration)}',
                                 right: 6,
                                 bottom: 8,
-                                type: .gray,
                               ),
                               Positioned(
                                 left: 0,
@@ -104,13 +103,12 @@ class VideoCardH extends StatelessWidget {
                                 ),
                               ),
                             ] else if (videoItem.duration > 0)
-                              PBadge(
+                              GlassCoverBadge(
                                 text: DurationUtils.formatDuration(
                                   videoItem.duration,
                                 ),
                                 right: 6.0,
                                 bottom: 6.0,
-                                type: .gray,
                               ),
                           ],
                         );

@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_pill_button.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_insets_safe_area.dart';
@@ -101,11 +102,36 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
                       right: 25,
                       bottom: MediaQuery.viewPaddingOf(context).bottom + 10,
                     ),
-                    child: FilledButton.tonal(
+                    child: GlassPillButton(
+                      prominent: false,
                       onPressed: _onAdd,
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [Icon(Icons.add, size: 22), Text('添加消息屏蔽词')],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 8,
+                        children: [
+                          Icon(
+                            Icons.add,
+                            size: 18,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                          Text(
+                            '添加消息屏蔽词',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ],
+                      ),
+                      fallback: FilledButton.tonal(
+                        onPressed: _onAdd,
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.add, size: 22),
+                            Text('添加消息屏蔽词'),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -126,17 +152,39 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
                       ),
                     ),
                     const Text('添加后，将不再接受包含屏蔽词的消息'),
-                    FilledButton.tonal(
+                    GlassPillButton(
+                      prominent: false,
                       onPressed: _onAdd,
-                      style: FilledButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
+                        spacing: 8,
                         children: [
-                          Icon(Icons.add, size: 22),
-                          Text('添加'),
+                          Icon(
+                            Icons.add,
+                            size: 18,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                          Text(
+                            '添加',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
                         ],
+                      ),
+                      fallback: FilledButton.tonal(
+                        onPressed: _onAdd,
+                        style: FilledButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.add, size: 22),
+                            Text('添加'),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -151,6 +199,12 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
 
   void _onAdd() {
     String keyword = '';
+    void add() {
+      if (keyword.isNotEmpty) {
+        _controller.onAdd(keyword);
+      }
+    }
+
     showGlassModalBottomSheet(
       context: context,
       enableDrag: false,
@@ -211,15 +265,36 @@ class _WhisperBlockPageState extends State<WhisperBlockPage> {
                   inputFormatters: [LengthLimitingTextInputFormatter(20)],
                 ),
                 const SizedBox(height: 12),
-                FilledButton.tonal(
-                  onPressed: () {
-                    if (keyword.isNotEmpty) {
-                      _controller.onAdd(keyword);
-                    }
-                  },
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [Icon(Icons.add, size: 22), Text('添加消息屏蔽词')],
+                GlassPillButton(
+                  prominent: false,
+                  onPressed: add,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 8,
+                    children: [
+                      Icon(
+                        Icons.add,
+                        size: 18,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                      Text(
+                        '添加消息屏蔽词',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                  fallback: FilledButton.tonal(
+                    onPressed: add,
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.add, size: 22),
+                        Text('添加消息屏蔽词'),
+                      ],
+                    ),
                   ),
                 ),
               ],

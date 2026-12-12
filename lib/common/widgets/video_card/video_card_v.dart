@@ -114,11 +114,10 @@ class VideoCardV extends StatelessWidget {
                             borderRadius: const .vertical(top: .circular(12)),
                           ),
                           if (videoItem.duration > 0)
-                            PBadge(
+                            GlassCoverBadge(
                               bottom: 6,
                               right: 7,
                               size: .small,
-                              type: .gray,
                               text: DurationUtils.formatDuration(
                                 videoItem.duration,
                               ),

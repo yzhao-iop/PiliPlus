@@ -1,7 +1,17 @@
+import 'dart:ui' as ui;
+
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/models/common/badge_type.dart';
 import 'package:PiliPlus/utils/extension/string_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// The blur is constant, so build the filter once instead of on every frame.
+final ui.ImageFilter _coverBadgeBlur = ui.ImageFilter.blur(
+  sigmaX: 8,
+  sigmaY: 8,
+  tileMode: ui.TileMode.clamp,
+);
 
 class PBadge extends StatelessWidget {
   final String? text;
@@ -122,5 +132,99 @@ class PBadge extends StatelessWidget {
     } else {
       return content;
     }
+  }
+}
+
+/// The frosted counterpart of [PBadge]'s gray style, for labels drawn on a
+/// video cover.
+///
+/// It keeps the same 11sp bold label, but sits on a blurred, black-veiled
+/// capsule with a white hairline, so the duration belongs to the glass
+/// language and stays readable over a bright thumbnail. With the effect off it
+/// renders the original [PBadge] unchanged.
+class GlassCoverBadge extends StatelessWidget {
+  const GlassCoverBadge({
+    super.key,
+    required this.text,
+    this.top,
+    this.right,
+    this.bottom,
+    this.left,
+    this.size = PBadgeSize.medium,
+    this.isStack = true,
+  });
+
+  final String? text;
+
+  final double? top;
+  final double? right;
+  final double? bottom;
+  final double? left;
+
+  final PBadgeSize size;
+  final bool isStack;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: GlassEffect.revision,
+      builder: (context, _, _) {
+        if (!GlassEffect.isActive || text.isNullOrEmpty) {
+          return PBadge(
+            text: text,
+            top: top,
+            right: right,
+            bottom: bottom,
+            left: left,
+            size: size,
+            type: PBadgeType.gray,
+            isStack: isStack,
+          );
+        }
+        final radius = BorderRadius.circular(GlassRadii.chip);
+        final content = ClipRRect(
+          borderRadius: radius,
+          child: BackdropFilter(
+            filter: _coverBadgeBlur,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                color: Colors.black.withValues(alpha: .28),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: .18),
+                  width: .5,
+                ),
+              ),
+              child: Text(
+                text!,
+                style: const TextStyle(
+                  height: 1,
+                  fontSize: 11,
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+                strutStyle: const StrutStyle(
+                  leading: 0,
+                  height: 1,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+        );
+        if (!isStack) {
+          return content;
+        }
+        return Positioned(
+          top: top,
+          left: left,
+          right: right,
+          bottom: bottom,
+          child: content,
+        );
+      },
+    );
   }
 }
