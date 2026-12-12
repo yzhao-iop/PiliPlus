@@ -175,7 +175,6 @@ class _HomePageState extends CommonPageState<HomePage>
         height: 44,
         child: GlassSurface(
           borderRadius: 22,
-          settings: glassOverlaySettings(context),
           fallback: Material(
             borderRadius: borderRadius,
             color: _colorScheme.onSecondaryContainer.withValues(alpha: 0.05),

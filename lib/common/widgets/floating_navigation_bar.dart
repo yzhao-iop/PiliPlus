@@ -120,7 +120,6 @@ class FloatingNavigationBar extends StatelessWidget {
         child: GlassSurface(
           borderRadius: _kNavigationHeight / 2,
           borderSide: defaults.borderSide,
-          settings: glassOverlaySettings(context),
           fallback: DecoratedBox(
             decoration: ShapeDecoration(
               color: ElevationOverlay.applySurfaceTint(

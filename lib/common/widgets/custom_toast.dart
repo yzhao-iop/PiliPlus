@@ -19,7 +19,6 @@ class CustomToast extends StatelessWidget {
       ),
       child: GlassSurface(
         borderRadius: 20,
-        settings: glassOverlaySettings(context),
         padding: padding,
         fallback: Container(
           padding: padding,
@@ -75,7 +74,6 @@ class LoadingWidget extends StatelessWidget {
     const padding = EdgeInsets.symmetric(horizontal: 30, vertical: 20);
     return GlassSurface(
       borderRadius: GlassRadii.card,
-      settings: glassOverlaySettings(context),
       padding: padding,
       fallback: Container(
         padding: padding,
@@ -114,7 +112,6 @@ class NotifyWarning extends StatelessWidget {
     const padding = EdgeInsets.symmetric(horizontal: 20, vertical: 10);
     return GlassSurface(
       borderRadius: GlassRadii.chip,
-      settings: glassOverlaySettings(context),
       padding: padding,
       fallback: Container(
         decoration: BoxDecoration(

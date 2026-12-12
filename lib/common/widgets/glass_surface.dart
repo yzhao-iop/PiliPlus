@@ -304,7 +304,14 @@ class GlassSurface extends StatelessWidget {
   final BorderSide borderSide;
   final EdgeInsetsGeometry? padding;
 
-  /// Optics override; when null the ambient iOS 27 theme preset applies.
+  /// Optics override; when null the overlay optics apply — the iOS 27 preset
+  /// faded to the user's glass opacity, the same pair dialogs and menus use.
+  ///
+  /// Leave it null unless a surface genuinely needs different optics. The
+  /// opacity is resolved inside this widget's revision builder, so a surface
+  /// follows the slider even when its parent never rebuilds; passing a
+  /// pre-resolved object here would pin it to the opacity that was current
+  /// when that parent last built.
   final LiquidGlassSettings? settings;
 
   final GlassQuality quality;
@@ -321,7 +328,7 @@ class GlassSurface extends StatelessWidget {
         return GlassContainer(
           useOwnLayer: true,
           quality: quality,
-          settings: settings,
+          settings: settings ?? glassOverlaySettings(context),
           padding: padding,
           clipBehavior: clipBehavior,
           shape: LiquidRoundedSuperellipse(

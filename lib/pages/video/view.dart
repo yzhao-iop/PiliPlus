@@ -1721,7 +1721,6 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             height: 54,
             child: GlassSurface(
               borderRadius: GlassRadii.card,
-              settings: glassOverlaySettings(context),
               fallback: Material(
                 type: .transparency,
                 child: InkWell(

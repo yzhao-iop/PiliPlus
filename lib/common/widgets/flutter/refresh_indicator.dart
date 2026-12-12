@@ -575,7 +575,6 @@ class RefreshIndicatorState extends State<RefreshIndicator>
     if (!glass) return indicator;
     return GlassSurface(
       borderRadius: kIndicatorSize / 2,
-      settings: glassOverlaySettings(context),
       child: indicator,
     );
   }

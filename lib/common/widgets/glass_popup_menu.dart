@@ -212,7 +212,11 @@ Widget _glassItem<T>(
 ) {
   final value = entry.value;
   final selected = value != null && value == initialValue;
-  final checked = entry is CheckedPopupMenuItem<T> && entry.checked;
+  // The row's own selection tint is too faint to read at a glance on a small
+  // Chinese label, and Material's menu marked the current value too, so the
+  // current row carries the check the reference menus use.
+  final checked =
+      selected || (entry is CheckedPopupMenuItem<T> && entry.checked);
   return GlassMenuItem(
     title: _textOf(entry.child) ?? '',
     icon: _iconOf(entry.child),

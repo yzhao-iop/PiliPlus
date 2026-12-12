@@ -81,7 +81,6 @@ class _RefreshIndicatorState extends State<RefreshIndicator_>
           dimension: 40,
           child: GlassSurface(
             borderRadius: 20,
-            settings: glassOverlaySettings(context),
             fallback: Material(
               type: .circle,
               elevation: 2.0,

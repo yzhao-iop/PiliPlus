@@ -38,7 +38,6 @@ class GlassSearchField extends StatelessWidget {
       child: GlassSurface(
         borderRadius: borderRadius,
         padding: inner,
-        settings: glassOverlaySettings(context),
         fallback: DecoratedBox(
           decoration: ShapeDecoration(
             color: colorScheme.onSecondaryContainer.withValues(alpha: 0.05),

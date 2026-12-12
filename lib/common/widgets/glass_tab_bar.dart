@@ -275,7 +275,6 @@ class _GlassTabBarState extends State<GlassTabBar> {
 
     return GlassSurface(
       borderRadius: widget.height / 2,
-      settings: glassOverlaySettings(context),
       padding: const EdgeInsets.all(_inset),
       fallback: DecoratedBox(
         decoration: BoxDecoration(
