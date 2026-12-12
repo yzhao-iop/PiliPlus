@@ -202,6 +202,10 @@ class _GlassPopoverState extends State<GlassPopover>
     super.dispose();
   }
 
+  /// The keyboard inset seen last, so a popover that holds a focused text
+  /// field can be re-clamped when the keyboard rises or falls.
+  double _keyboardInset = 0.0;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -210,6 +214,16 @@ class _GlassPopoverState extends State<GlassPopover>
       GlassAccessibilityData.of(context).reduceMotion,
     );
     _updateRouteListener();
+    // Reading the inset here subscribes this element to keyboard changes.
+    // This method only runs when the element is about to rebuild, so the new
+    // offsets are picked up by the build that follows without a setState.
+    final keyboard = MediaQuery.maybeViewInsetsOf(context)?.bottom ?? 0.0;
+    if (keyboard != _keyboardInset) {
+      _keyboardInset = keyboard;
+      if (_overlayController.isShowing && _triggerSize != null) {
+        _updatePositionAndClamping();
+      }
+    }
   }
 
   List<ModalRoute<dynamic>> _findAncestorRoutes() {
@@ -725,10 +739,18 @@ class _GlassPopoverState extends State<GlassPopover>
 
   /// Computes [EdgeInsets] from the platform view padding once so callers
   /// that need both max-height and edge clamping share the same values.
+  ///
+  /// The keyboard is a view *inset*, never part of the view padding, so it is
+  /// folded in here: a popover holding a focused text field has to stay above
+  /// it instead of being clamped behind it.
   EdgeInsets _viewInsets() {
     final flutterView = View.of(context);
-    return EdgeInsets.fromViewPadding(
+    final padding = EdgeInsets.fromViewPadding(
         flutterView.padding, flutterView.devicePixelRatio);
+    final keyboard = MediaQuery.maybeViewInsetsOf(context)?.bottom ?? 0.0;
+    return keyboard <= padding.bottom
+        ? padding
+        : padding.copyWith(bottom: keyboard);
   }
 
   double _effectivePopoverHeight([EdgeInsets? precomputedPadding]) {

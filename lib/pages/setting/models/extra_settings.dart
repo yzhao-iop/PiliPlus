@@ -115,6 +115,14 @@ List<SettingsModel> get extraSettings => [
     title: '横向滑动阈值',
     getSubtitle: () => '当前:「${Pref.touchSlopH}」，系统默认值: $deviceTouchSlop',
     onTap: _showTouchSlopDialog,
+    popoverBuilder: (context, close, setState) => GlassTextInputPopover(
+      title: '横向滑动阈值',
+      close: close,
+      initialValue: Pref.touchSlopH.toString(),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: FilteringText.decimal,
+      onConfirm: (value) => _saveTouchSlop(value, setState),
+    ),
     leading: const Icon(Icons.pan_tool_alt_outlined),
   ),
   NormalModel(
@@ -310,6 +318,15 @@ List<SettingsModel> get extraSettings => [
     getSubtitle: () => '当前最大缓存大小: 「${Pref.maxCacheSize.formatSize}」',
     leading: const Icon(Icons.delete_outlined),
     onTap: _showCacheDialog,
+    popoverBuilder: (context, close, setState) => GlassTextInputPopover(
+      title: '最大缓存大小',
+      close: close,
+      maxLength: 6,
+      keyboardType: TextInputType.number,
+      inputFormatters: FilteringText.decimal,
+      suffixText: 'MB',
+      onConfirm: (value) => _saveMaxCacheSize(value, setState),
+    ),
   ),
   SwitchModel(
     title: '检查更新',
@@ -599,21 +616,21 @@ void _showTouchSlopDialog(BuildContext context, VoidCallback setState) {
     initialValue: Pref.touchSlopH.toString(),
     keyboardType: const TextInputType.numberWithOptions(decimal: true),
     inputFormatters: FilteringText.decimal,
-    onConfirm: (value) {
-      final double val;
-      try {
-        val = double.parse(value);
-      } catch (e) {
-        SmartDialog.showToast(e.toString());
-        return false;
-      }
-      touchSlopH = val;
-      GStorage.setting
-          .put(SettingBoxKey.touchSlopH, val)
-          .whenComplete(setState);
-      return true;
-    },
+    onConfirm: (value) => _saveTouchSlop(value, setState),
   );
+}
+
+bool _saveTouchSlop(String value, VoidCallback setState) {
+  final double val;
+  try {
+    val = double.parse(value);
+  } catch (e) {
+    SmartDialog.showToast(e.toString());
+    return false;
+  }
+  touchSlopH = val;
+  GStorage.setting.put(SettingBoxKey.touchSlopH, val).whenComplete(setState);
+  return true;
 }
 
 Future<void> _applyRefreshDisplacement(
@@ -903,18 +920,20 @@ void _showCacheDialog(BuildContext context, VoidCallback setState) {
     keyboardType: TextInputType.number,
     inputFormatters: FilteringText.decimal,
     suffixText: 'MB',
-    onConfirm: (value) {
-      final num val;
-      try {
-        val = num.parse(value);
-      } catch (e) {
-        SmartDialog.showToast(e.toString());
-        return false;
-      }
-      GStorage.setting
-          .put(SettingBoxKey.maxCacheSize, val * 1024 * 1024)
-          .whenComplete(setState);
-      return true;
-    },
+    onConfirm: (value) => _saveMaxCacheSize(value, setState),
   );
+}
+
+bool _saveMaxCacheSize(String value, VoidCallback setState) {
+  final num val;
+  try {
+    val = num.parse(value);
+  } catch (e) {
+    SmartDialog.showToast(e.toString());
+    return false;
+  }
+  GStorage.setting
+      .put(SettingBoxKey.maxCacheSize, val * 1024 * 1024)
+      .whenComplete(setState);
+  return true;
 }

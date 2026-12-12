@@ -1245,9 +1245,34 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   bool tripling = false;
 
+  /// Whether an overlay anchored to one of the controls is open.
+  ///
+  /// While held the hide timer stays disarmed, so a popover's trigger cannot
+  /// slide off screen underneath it.
+  bool _controlsHeld = false;
+
+  /// Keeps the controls on screen until [releaseControls] is called.
+  void holdControls() {
+    _controlsHeld = true;
+    _timer?.cancel();
+    _timer = null;
+    showControls.value = true;
+  }
+
+  /// Lets the controls hide again after [holdControls].
+  void releaseControls() {
+    if (!_controlsHeld) return;
+    _controlsHeld = false;
+    hideTaskControls();
+  }
+
   /// 隐藏控制条
   void hideTaskControls() {
     _timer?.cancel();
+    if (_controlsHeld) {
+      _timer = null;
+      return;
+    }
     _timer = Timer(showControlDuration, () {
       if (!isSeeking.value && !tripling && hoverDx == null) {
         controls = false;
@@ -1326,6 +1351,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   set controls(bool visible) {
+    if (_controlsHeld && !visible) return;
     showControls.value = visible;
     _timer?.cancel();
     if (visible) {

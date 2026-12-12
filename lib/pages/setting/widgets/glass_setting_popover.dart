@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
+import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 
 /// A slider that expands out of its settings row.
@@ -300,6 +301,8 @@ class GlassSingleSelectPopover<T> extends StatelessWidget {
     required this.close,
     required this.onSelected,
     this.subtitleBuilder,
+    this.trailingBuilder,
+    this.enabledBuilder,
   }) : assert(title != null || titleWidget != null);
 
   final String? title;
@@ -311,6 +314,14 @@ class GlassSingleSelectPopover<T> extends StatelessWidget {
 
   /// A note under one row, e.g. the explanation the 桌面端 source carries.
   final Widget? Function(BuildContext context, T value)? subtitleBuilder;
+
+  /// A note on the trailing edge of a row that is not the current one, e.g.
+  /// the container format of a quality. The current row keeps its check.
+  final Widget? Function(BuildContext context, T value)? trailingBuilder;
+
+  /// Whether a row can be picked; a disabled row greys out and ignores taps,
+  /// the way a locked quality does in the player's list.
+  final bool Function(T value)? enabledBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -328,7 +339,11 @@ class GlassSingleSelectPopover<T> extends StatelessWidget {
                 SettingOverlayRow(
                   title: label,
                   subtitleWidget: subtitleBuilder?.call(context, key),
+                  trailing: key == value
+                      ? null
+                      : trailingBuilder?.call(context, key),
                   selected: key == value,
+                  enabled: enabledBuilder?.call(key) ?? true,
                   onTap: () {
                     onSelected(key);
                     close();
@@ -423,6 +438,130 @@ class _GlassOrderedMultiSelectPopoverState<T>
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A one-field input that expands out of its settings row.
+///
+/// It carries the same body, field and buttons as the input dialogs, so the
+/// two paths differ only in their surface and their motion: the form grows
+/// out of the row it belongs to instead of fading in over the page.
+///
+/// [onConfirm] returns false to keep the popover open, which is how a row
+/// rejects an invalid value without opening a second dialog.
+class GlassTextInputPopover extends StatefulWidget {
+  const GlassTextInputPopover({
+    super.key,
+    required this.title,
+    required this.close,
+    required this.onConfirm,
+    this.description,
+    this.initialValue,
+    this.labelText,
+    this.hintText,
+    this.maxLines = 1,
+    this.minLines,
+    this.maxLength,
+    this.keyboardType,
+    this.inputFormatters,
+    this.autofocus = true,
+    this.suffixIcon,
+    this.suffixText,
+    this.confirmText = '保存',
+    this.leadingAction,
+    this.onChanged,
+  });
+
+  final String title;
+
+  /// Closes the popover; also the 取消 button.
+  final VoidCallback close;
+
+  /// Commits the value, and closes when it returns true.
+  final bool Function(String value) onConfirm;
+
+  final String? description;
+  final String? initialValue;
+  final String? labelText;
+  final String? hintText;
+  final int maxLines;
+  final int? minLines;
+  final int? maxLength;
+  final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
+  final bool autofocus;
+  final Widget? suffixIcon;
+  final String? suffixText;
+  final String confirmText;
+  final Widget? leadingAction;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  State<GlassTextInputPopover> createState() => _GlassTextInputPopoverState();
+}
+
+class _GlassTextInputPopoverState extends State<GlassTextInputPopover> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialValue,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (widget.onConfirm(_controller.text)) {
+      widget.close();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GlassDialogBody(
+      title: widget.title,
+      onCancel: widget.close,
+      onConfirm: _submit,
+      confirmText: widget.confirmText,
+      leadingAction: widget.leadingAction,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.description case final description?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  description,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: theme.colorScheme.outline,
+                  ),
+                ),
+              ),
+            GlassTextField(
+              controller: _controller,
+              labelText: widget.labelText,
+              hintText: widget.hintText,
+              maxLines: widget.maxLines,
+              minLines: widget.minLines,
+              maxLength: widget.maxLength,
+              keyboardType: widget.keyboardType,
+              inputFormatters: widget.inputFormatters,
+              autofocus: widget.autofocus,
+              suffixIcon: widget.suffixIcon,
+              suffixText: widget.suffixText,
+              onChanged: widget.onChanged,
+              onSubmitted: (_) => _submit(),
+            ),
+          ],
         ),
       ),
     );

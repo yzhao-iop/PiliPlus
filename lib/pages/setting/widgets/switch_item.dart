@@ -1,9 +1,11 @@
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/glass_switch.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart' hide ListTile;
 
 class SetSwitchItem extends StatefulWidget {
@@ -15,6 +17,16 @@ class SetSwitchItem extends StatefulWidget {
   final bool needReboot;
   final Widget? leading;
   final void Function(BuildContext context)? onTap;
+
+  /// With the glass effect on, the row expands this into a glass popover
+  /// instead of opening a dialog through [onTap].
+  final Widget Function(
+    BuildContext context,
+    VoidCallback close,
+    VoidCallback setState,
+  )?
+  popoverBuilder;
+
   final EdgeInsetsGeometry? contentPadding;
   final TextStyle? titleStyle;
   final bool isSplit;
@@ -29,6 +41,7 @@ class SetSwitchItem extends StatefulWidget {
     this.needReboot = false,
     this.leading,
     this.onTap,
+    this.popoverBuilder,
     this.contentPadding,
     this.titleStyle,
     this.isSplit = false,
@@ -39,6 +52,7 @@ class SetSwitchItem extends StatefulWidget {
 }
 
 class _SetSwitchItemState extends State<SetSwitchItem> {
+  final _popoverController = GlassPopoverController();
   late bool val;
 
   void _setVal() {
@@ -98,10 +112,14 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
       semanticLabel: widget.title,
     );
 
-    Widget child(Widget? trailing) => ListTile(
+    Widget child(Widget? trailing, {bool popover = false}) => ListTile(
       contentPadding: widget.contentPadding,
       enabled: widget.onTap == null ? true : val,
-      onTap: widget.onTap == null ? switchChange : () => widget.onTap!(context),
+      onTap: widget.onTap == null
+          ? switchChange
+          : popover
+          ? _popoverController.open
+          : () => widget.onTap!(context),
       title: Text(widget.title, style: titleStyle),
       subtitle: widget.subtitle != null
           ? Text(widget.subtitle!, style: subTitleStyle)
@@ -110,10 +128,47 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
       trailing: trailing,
     );
 
+    // A row whose tap edits a value expands the field out of itself, so a
+    // switch that carries a setting opens with the same morph as the menus.
+    Widget withPopover(
+      Widget Function({required bool popover}) tileBuilder,
+    ) {
+      final popoverBuilder = widget.popoverBuilder;
+      if (popoverBuilder == null) {
+        return tileBuilder(popover: false);
+      }
+      return ValueListenableBuilder<int>(
+        valueListenable: GlassEffect.revision,
+        builder: (context, _, _) {
+          final active = GlassEffect.isActive;
+          final tile = tileBuilder(popover: active);
+          if (!active) {
+            return tile;
+          }
+          return GlassPopover(
+            trigger: tile,
+            controller: _popoverController,
+            contentBuilder: (context, close) =>
+                popoverBuilder(context, close, refresh),
+            popoverWidth: GlassOverlayMetrics.popoverWidth,
+            popoverBorderRadius: GlassRadii.platter,
+            settings: glassOverlaySettings(context),
+            quality: GlassQuality.standard,
+            morphSpeed: MorphSpeed.fast,
+            blurRampDuration: Duration.zero,
+          );
+        },
+      );
+    }
+
     if (widget.isSplit) {
       return Row(
         children: [
-          Expanded(child: child(null)),
+          Expanded(
+            child: withPopover(
+              ({required popover}) => child(null, popover: popover),
+            ),
+          ),
           SizedBox(
             height: 25,
             child: VerticalDivider(
@@ -129,6 +184,14 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
       );
     }
 
-    return child(switchBtn);
+    return withPopover(
+      ({required popover}) => child(switchBtn, popover: popover),
+    );
+  }
+
+  void refresh() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 }

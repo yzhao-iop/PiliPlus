@@ -5,6 +5,7 @@ import 'package:PiliPlus/models/dynamics/result.dart'
     show DynamicsDataModel, ItemModulesModel;
 import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -25,6 +26,15 @@ List<SettingsModel> get dynSettings => [
       setKey: SettingBoxKey.checkDynamic,
       onChanged: (value) => Get.find<MainController>().checkDynamic = value,
       onTap: _showDynDialog,
+      popoverBuilder: (context, close, setState) => GlassTextInputPopover(
+        title: '检查周期',
+        close: close,
+        initialValue: Pref.dynamicPeriod.toString(),
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        suffixText: 'min',
+        onConfirm: _saveDynPeriod,
+      ),
     ),
   ),
   SwitchModel(
@@ -89,16 +99,18 @@ void _showDynDialog(BuildContext context) {
     keyboardType: TextInputType.number,
     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
     suffixText: 'min',
-    onConfirm: (value) {
-      try {
-        final val = int.parse(value);
-        GStorage.setting.put(SettingBoxKey.dynamicPeriod, val);
-        Get.find<MainController>().dynamicPeriod = val * 60 * 1000;
-        return true;
-      } catch (e) {
-        SmartDialog.showToast(e.toString());
-        return false;
-      }
-    },
+    onConfirm: _saveDynPeriod,
   );
+}
+
+bool _saveDynPeriod(String value) {
+  try {
+    final val = int.parse(value);
+    GStorage.setting.put(SettingBoxKey.dynamicPeriod, val);
+    Get.find<MainController>().dynamicPeriod = val * 60 * 1000;
+    return true;
+  } catch (e) {
+    SmartDialog.showToast(e.toString());
+    return false;
+  }
 }

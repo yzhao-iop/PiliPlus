@@ -40,6 +40,15 @@ List<SettingsModel> get replySettings => [
       style: theme.textTheme.titleSmall,
     ),
     onTap: _showReplyLengthDialog,
+    popoverBuilder: (context, close, setState) => GlassTextInputPopover(
+      title: '评论折叠行数',
+      close: close,
+      initialValue: ReplyItemGrpc.replyLengthLimit.toString(),
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      suffixText: '行',
+      onConfirm: (value) => _saveReplyLength(value, setState),
+    ),
   ),
   const SwitchModel(
     title: '记录评论',
@@ -72,11 +81,35 @@ List<SettingsModel> get replySettings => [
     defaultVal: false,
     onChanged: (value) => ReplyGrpc.antiGoodsReply = value,
   ),
-  const NormalModel(
+  NormalModel(
     title: '屏蔽评论@数量',
     getSubtitle: _replyAtBlockSubtitle,
-    leading: Icon(Icons.pin_outlined),
+    leading: const Icon(Icons.pin_outlined),
     onTap: _showReplyAtBlockDialog,
+    popoverBuilder: (context, close, setState) => GlassTextInputPopover(
+      title: '屏蔽@的数量',
+      close: close,
+      initialValue: Pref.blockReplyAtCount?.toString(),
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      leadingAction: TextButton(
+        onPressed: () {
+          _applyReplyAtBlock(null, setState);
+          close();
+        },
+        child: const Text('禁用'),
+      ),
+      onConfirm: (value) {
+        try {
+          final count = int.parse(value);
+          _applyReplyAtBlock(count > 0 ? count : null, setState);
+          return true;
+        } catch (e) {
+          SmartDialog.showToast(e.toString());
+          return false;
+        }
+      },
+    ),
   ),
   const SwitchModel(
     title: '屏蔽只包含@的评论',
@@ -160,20 +193,22 @@ void _showReplyLengthDialog(BuildContext context, VoidCallback setState) {
     keyboardType: TextInputType.number,
     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
     suffixText: '行',
-    onConfirm: (value) {
-      try {
-        final val = int.parse(value);
-        ReplyItemGrpc.replyLengthLimit = val == 0 ? null : val;
-        GStorage.setting
-            .put(SettingBoxKey.replyLengthLimit, val)
-            .whenComplete(setState);
-        return true;
-      } catch (e) {
-        SmartDialog.showToast(e.toString());
-        return false;
-      }
-    },
+    onConfirm: (value) => _saveReplyLength(value, setState),
   );
+}
+
+bool _saveReplyLength(String value, VoidCallback setState) {
+  try {
+    final val = int.parse(value);
+    ReplyItemGrpc.replyLengthLimit = val == 0 ? null : val;
+    GStorage.setting
+        .put(SettingBoxKey.replyLengthLimit, val)
+        .whenComplete(setState);
+    return true;
+  } catch (e) {
+    SmartDialog.showToast(e.toString());
+    return false;
+  }
 }
 
 String _replyAtBlockSubtitle() {
@@ -184,17 +219,17 @@ String _replyAtBlockSubtitle() {
   return '屏蔽$blockReplyAtCount个@及以上的评论';
 }
 
+void _applyReplyAtBlock(int? value, VoidCallback setState) {
+  ReplyGrpc.blockReplyAtCount = value;
+  GStorage.setting
+      .put(SettingBoxKey.blockReplyAtCount, value)
+      .whenComplete(setState);
+}
+
 Future<void> _showReplyAtBlockDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  void apply([int? value]) {
-    ReplyGrpc.blockReplyAtCount = value;
-    GStorage.setting
-        .put(SettingBoxKey.blockReplyAtCount, value)
-        .whenComplete(setState);
-  }
-
   await showGlassInputDialog(
     context: context,
     title: '屏蔽@的数量',
@@ -202,11 +237,11 @@ Future<void> _showReplyAtBlockDialog(
     keyboardType: TextInputType.number,
     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
     leadingActionText: '禁用',
-    onLeadingAction: apply,
+    onLeadingAction: () => _applyReplyAtBlock(null, setState),
     onConfirm: (value) {
       try {
         final count = int.parse(value);
-        apply(count > 0 ? count : null);
+        _applyReplyAtBlock(count > 0 ? count : null, setState);
         return true;
       } catch (e) {
         SmartDialog.showToast(e.toString());

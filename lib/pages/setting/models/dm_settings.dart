@@ -3,6 +3,7 @@ import 'dart:math' show max;
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -39,6 +40,10 @@ List<SettingsModel> get dmSettings => [
       style: theme.textTheme.titleSmall,
     ),
     onTap: _showDmHeightDialog,
+    popoverBuilder: (context, close, setState) => _dmHeightPopover(
+      close: close,
+      onConfirm: (value) => _saveDmHeight(value, setState),
+    ),
   ),
   const SwitchModel(
     title: '显示会员彩色弹幕',
@@ -62,17 +67,33 @@ void _showDmHeightDialog(BuildContext context, VoidCallback setState) {
     initialValue: Pref.danmakuLineHeight.toString(),
     keyboardType: const TextInputType.numberWithOptions(decimal: true),
     inputFormatters: FilteringText.decimal,
-    onConfirm: (value) {
-      try {
-        final val = max(1.0, double.parse(value).toPrecision(1));
-        GStorage.setting
-            .put(SettingBoxKey.danmakuLineHeight, val)
-            .whenComplete(setState);
-        return true;
-      } catch (e) {
-        SmartDialog.showToast(e.toString());
-        return false;
-      }
-    },
+    onConfirm: (value) => _saveDmHeight(value, setState),
   );
+}
+
+GlassTextInputPopover _dmHeightPopover({
+  required VoidCallback close,
+  required bool Function(String value) onConfirm,
+}) {
+  return GlassTextInputPopover(
+    title: '弹幕行高',
+    close: close,
+    initialValue: Pref.danmakuLineHeight.toString(),
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    inputFormatters: FilteringText.decimal,
+    onConfirm: onConfirm,
+  );
+}
+
+bool _saveDmHeight(String value, VoidCallback setState) {
+  try {
+    final val = max(1.0, double.parse(value).toPrecision(1));
+    GStorage.setting
+        .put(SettingBoxKey.danmakuLineHeight, val)
+        .whenComplete(setState);
+    return true;
+  } catch (e) {
+    SmartDialog.showToast(e.toString());
+    return false;
+  }
 }

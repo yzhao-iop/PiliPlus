@@ -63,12 +63,25 @@ List<SettingsModel> get videoSettings => [
     getSubtitle: () =>
         '当前使用：${VideoUtils.cdnService.desc}，部分 CDN 可能失效，如无法播放请尝试切换',
     onTap: _showCDNDialog,
+    popoverBuilder: (context, close, setState) => CdnSelectPopover(
+      close: close,
+      onSelected: (res) => _applyCdn(res, setState),
+    ),
   ),
   NormalModel(
     title: '直播 CDN 设置',
     leading: const Icon(MdiIcons.cloudPlusOutline),
     getSubtitle: () => '当前使用：${Pref.liveCdnUrl ?? "默认"}',
     onTap: _showLiveCDNDialog,
+    popoverBuilder: (context, close, setState) => GlassTextInputPopover(
+      title: '输入CDN host',
+      close: close,
+      initialValue: Pref.liveCdnUrl ?? '',
+      onConfirm: (value) {
+        _saveLiveCdn(value, setState);
+        return true;
+      },
+    ),
   ),
   const SwitchModel(
     title: 'CDN 测速',
@@ -235,6 +248,14 @@ List<SettingsModel> get videoSettings => [
     getSubtitle: () =>
         '当前：${Pref.bufferSize}MB。点播视频的前向和后向缓冲区大小（此选项即mpv的--demuxer-max-bytes，--demuxer-max-back-bytes）。直播流请设置下方的直播缓冲大小',
     onTap: _showBufferSizeDialog,
+    popoverBuilder: (context, close, setState) => _decimalPopover(
+      key: SettingBoxKey.bufferSize,
+      defVal: Pref.bufferSize,
+      title: '缓冲大小',
+      suffix: 'MB',
+      close: close,
+      setState: setState,
+    ),
   ),
   NormalModel(
     title: '缓冲时长',
@@ -242,6 +263,14 @@ List<SettingsModel> get videoSettings => [
     getSubtitle: () =>
         '当前：${Pref.bufferSec}s。点播视频的实际缓冲为大小与时长二者的最小值（此选项即mpv的--cache-secs）。直播流该选项无效，请设置下方的直播缓冲时长',
     onTap: _showBufferSecDialog,
+    popoverBuilder: (context, close, setState) => _decimalPopover(
+      key: SettingBoxKey.bufferSec,
+      defVal: Pref.bufferSec,
+      title: '缓冲时长',
+      suffix: 's',
+      close: close,
+      setState: setState,
+    ),
   ),
   NormalModel(
     title: '直播缓冲大小',
@@ -249,6 +278,14 @@ List<SettingsModel> get videoSettings => [
     getSubtitle: () =>
         '当前：${Pref.liveBufferSize > 0 ? '${Pref.liveBufferSize}MB' : '跟随缓冲大小（${(Pref.bufferSize * 2).toStringAsFixed(0)}MB）'}。仅对直播流生效，小于等于0时使用缓冲大小的2倍（此选项即mpv的--demuxer-max-bytes）',
     onTap: _showLiveBufferSizeDialog,
+    popoverBuilder: (context, close, setState) => _decimalPopover(
+      key: SettingBoxKey.liveBufferSize,
+      defVal: Pref.liveBufferSize,
+      title: '直播缓冲大小',
+      suffix: 'MB',
+      close: close,
+      setState: setState,
+    ),
   ),
   NormalModel(
     title: '直播缓冲时长',
@@ -256,12 +293,28 @@ List<SettingsModel> get videoSettings => [
     getSubtitle: () =>
         '当前：${Pref.liveBufferSec > 0 ? '${Pref.liveBufferSec}s' : '不限制'}。仅对直播流生效，大于0时可限制直播缓冲时长以降低延迟（此选项即mpv的--cache-secs）',
     onTap: _showLiveBufferSecDialog,
+    popoverBuilder: (context, close, setState) => _decimalPopover(
+      key: SettingBoxKey.liveBufferSec,
+      defVal: Pref.liveBufferSec,
+      title: '直播缓冲时长',
+      suffix: 's',
+      close: close,
+      setState: setState,
+    ),
   ),
   NormalModel(
     title: '自动同步',
     leading: const Icon(Icons.sync_rounded),
     getSubtitle: () => '当前：${Pref.autosync}（此项即mpv的--autosync）',
     onTap: _showAutoSyncDialog,
+    popoverBuilder: (context, close, setState) => GlassTextInputPopover(
+      title: '自动同步',
+      close: close,
+      initialValue: Pref.autosync.toString(),
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      onConfirm: (value) => _saveAutoSync(value, setState),
+    ),
   ),
   SelectModel<String>(
     title: '视频同步',
@@ -310,40 +363,45 @@ List<SettingsModel> get videoSettings => [
   ),
 ];
 
+Future<void> _applyCdn(CDNService res, VoidCallback setState) async {
+  VideoUtils.cdnService = res;
+  await GStorage.setting.put(SettingBoxKey.CDNService, res.name);
+  setState();
+}
+
 Future<void> _showCDNDialog(BuildContext context, VoidCallback setState) async {
   final res = await showDialog<CDNService>(
     context: context,
     builder: (context) => const CdnSelectDialog(),
   );
-  if (res != null) {
-    VideoUtils.cdnService = res;
-    await GStorage.setting.put(SettingBoxKey.CDNService, res.name);
-    setState();
+  if (res != null) await _applyCdn(res, setState);
+}
+
+Future<void> _saveLiveCdn(String value, VoidCallback setState) async {
+  String? res = value;
+  if (res.isEmpty) {
+    res = null;
+    await GStorage.setting.delete(SettingBoxKey.liveCdnUrl);
+  } else {
+    if (!res.startsWith('http')) {
+      res = 'https://$res';
+    }
+    await GStorage.setting.put(SettingBoxKey.liveCdnUrl, res);
   }
+  VideoUtils.liveCdnUrl = res;
+  setState();
 }
 
 Future<void> _showLiveCDNDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  String? res = await showGlassInputDialog(
+  final res = await showGlassInputDialog(
     context: context,
     title: '输入CDN host',
     initialValue: Pref.liveCdnUrl ?? '',
   );
-  if (res != null) {
-    if (res.isEmpty) {
-      res = null;
-      await GStorage.setting.delete(SettingBoxKey.liveCdnUrl);
-    } else {
-      if (!res.startsWith('http')) {
-        res = 'https://$res';
-      }
-      await GStorage.setting.put(SettingBoxKey.liveCdnUrl, res);
-    }
-    VideoUtils.liveCdnUrl = res;
-    setState();
-  }
+  if (res != null) await _saveLiveCdn(res, setState);
 }
 
 Future<void> _showCodecsDialog(
@@ -441,19 +499,31 @@ void _showAutoSyncDialog(BuildContext context, VoidCallback setState) {
     initialValue: Pref.autosync.toString(),
     keyboardType: TextInputType.number,
     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-    onConfirm: (value) {
-      try {
-        int.parse(value);
-      } catch (e) {
-        SmartDialog.showToast(e.toString());
-        return false;
-      }
-      GStorage.setting
-          .put(SettingBoxKey.autosync, value)
-          .whenComplete(setState);
-      return true;
-    },
+    onConfirm: (value) => _saveAutoSync(value, setState),
   );
+}
+
+bool _saveAutoSync(String value, VoidCallback setState) {
+  try {
+    int.parse(value);
+  } catch (e) {
+    SmartDialog.showToast(e.toString());
+    return false;
+  }
+  GStorage.setting.put(SettingBoxKey.autosync, value).whenComplete(setState);
+  return true;
+}
+
+bool _saveDecimal(String key, String value, VoidCallback setState) {
+  final double val;
+  try {
+    val = double.parse(value);
+  } catch (e) {
+    SmartDialog.showToast(e.toString());
+    return false;
+  }
+  GStorage.setting.put(key, val).whenComplete(setState);
+  return true;
 }
 
 void _showDecimalDialog(
@@ -471,17 +541,26 @@ void _showDecimalDialog(
     keyboardType: const TextInputType.numberWithOptions(decimal: true),
     inputFormatters: FilteringText.decimal,
     suffixText: suffix,
-    onConfirm: (value) {
-      final double val;
-      try {
-        val = double.parse(value);
-      } catch (e) {
-        SmartDialog.showToast(e.toString());
-        return false;
-      }
-      GStorage.setting.put(key, val).whenComplete(setState);
-      return true;
-    },
+    onConfirm: (value) => _saveDecimal(key, value, setState),
+  );
+}
+
+GlassTextInputPopover _decimalPopover({
+  required String key,
+  required double defVal,
+  required String title,
+  required String? suffix,
+  required VoidCallback close,
+  required VoidCallback setState,
+}) {
+  return GlassTextInputPopover(
+    title: title,
+    close: close,
+    initialValue: (GStorage.setting.get(key) ?? defVal).toString(),
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    inputFormatters: FilteringText.decimal,
+    suffixText: suffix,
+    onConfirm: (value) => _saveDecimal(key, value, setState),
   );
 }
 

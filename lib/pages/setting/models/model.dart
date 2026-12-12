@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/pages/setting/widgets/normal_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/popup_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
@@ -59,6 +60,7 @@ class SplitModel extends SettingsModel {
     needReboot: switchModel.needReboot,
     leading: normalModel.leading,
     onTap: switchModel.onTap,
+    popoverBuilder: switchModel.popoverBuilder,
     contentPadding: contentPadding,
     titleStyle: titleStyle,
     isSplit: true,
@@ -256,6 +258,15 @@ class SwitchModel extends SettingsModel {
   final bool needReboot;
   final void Function(BuildContext context)? onTap;
 
+  /// With the glass effect on, the row expands this into a glass popover
+  /// instead of opening a dialog through [onTap].
+  final Widget Function(
+    BuildContext context,
+    VoidCallback close,
+    VoidCallback setState,
+  )?
+  popoverBuilder;
+
   const SwitchModel({
     super.subtitle,
     super.leading,
@@ -267,6 +278,7 @@ class SwitchModel extends SettingsModel {
     this.onChanged,
     this.needReboot = false,
     this.onTap,
+    this.popoverBuilder,
   });
 
   const SwitchModel.split({
@@ -275,6 +287,7 @@ class SwitchModel extends SettingsModel {
     this.needReboot = false,
     this.onChanged,
     this.onTap,
+    this.popoverBuilder,
   }) : title = null;
 
   @override
@@ -292,6 +305,7 @@ class SwitchModel extends SettingsModel {
     needReboot: needReboot,
     leading: leading,
     onTap: onTap,
+    popoverBuilder: popoverBuilder,
     contentPadding: contentPadding,
     titleStyle: titleStyle,
   );
@@ -304,6 +318,21 @@ SettingsModel getBanWordModel({
   String? banScope,
 }) {
   String banWord = GStorage.setting.get(key, defaultValue: '');
+  bool save(String value, VoidCallback setState) {
+    try {
+      final regex = RegExp(value, caseSensitive: false);
+      banWord = value;
+      setState();
+      onChanged(regex);
+      SmartDialog.showToast('已保存');
+      GStorage.setting.put(key, banWord);
+      return true;
+    } catch (e) {
+      SmartDialog.showToast(e.toString());
+      return false;
+    }
+  }
+
   return NormalModel(
     leading: const Icon(Icons.filter_alt_outlined),
     title: title,
@@ -323,22 +352,19 @@ SettingsModel getBanWordModel({
         minLines: 1,
         maxLines: 4,
         confirmText: '保存',
-        onConfirm: (value) {
-          try {
-            final regex = RegExp(value, caseSensitive: false);
-            banWord = value;
-            setState();
-            onChanged(regex);
-            SmartDialog.showToast('已保存');
-            GStorage.setting.put(key, banWord);
-            return true;
-          } catch (e) {
-            SmartDialog.showToast(e.toString());
-            return false;
-          }
-        },
+        onConfirm: (value) => save(value, setState),
       );
     },
+    popoverBuilder: (context, close, setState) => GlassTextInputPopover(
+      title: title,
+      close: close,
+      description: '使用|隔开，如：尝试|测试',
+      initialValue: banWord,
+      minLines: 1,
+      maxLines: 4,
+      confirmText: '保存',
+      onConfirm: (value) => save(value, setState),
+    ),
   );
 }
 
