@@ -1,84 +1,63 @@
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
-import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
-import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
     show IMSettingType, Setting;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/whisper_block/view.dart';
 import 'package:PiliPlus/pages/whisper_settings/controller.dart';
+import 'package:PiliPlus/pages/whisper_settings/dialog.dart';
 import 'package:PiliPlus/pages/whisper_settings/widgets/item.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/protobuf.dart' show PbMap;
 
-class WhisperSettingsPage extends StatefulWidget {
-  const WhisperSettingsPage({
+/// The rows of one IM settings page, shared by the page and its dialog.
+///
+/// [glass] switches the rows to [SettingOverlayRow] metrics so the dialog
+/// reads like the other glass overlays; the page keeps the Material list.
+class WhisperSettingsBody extends StatelessWidget {
+  const WhisperSettingsBody({
     super.key,
-    required this.imSettingType,
+    required this.controller,
     this.onUpdate,
+    this.glass = false,
   });
 
-  final IMSettingType imSettingType;
+  final WhisperSettingsController controller;
   final ValueChanged<Map<int, Setting>>? onUpdate;
+  final bool glass;
 
-  @override
-  State<WhisperSettingsPage> createState() => _WhisperSettingsPageState();
-}
-
-class _WhisperSettingsPageState extends State<WhisperSettingsPage> {
-  late final WhisperSettingsController _controller;
-  @override
-  void initState() {
-    super.initState();
-    _controller = Get.put(
-      WhisperSettingsController(imSettingType: widget.imSettingType),
-      tag: widget.imSettingType.name,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    return SimpleScaffold(
-      appBar: AppBar(
-        title: Obx(() => Text(_controller.title.value)),
-      ),
-      body: Obx(() => _buildBody(theme, _controller.loadingState.value)),
-    );
-  }
-
-  Future<bool> onSet(
+  Future<bool> _onSet(
     int key,
     PbMap<int, Setting> response,
     Setting item,
   ) async {
     final settings = {key: item};
-    final res = await _controller.onSet(settings);
+    final res = await controller.onSet(settings);
     if (res) {
-      widget.onUpdate?.call(settings);
+      onUpdate?.call(settings);
     }
     return res;
   }
 
-  void onRedirect(
+  void _onRedirect(
+    BuildContext context,
     ThemeData theme,
     int key,
     PbMap<int, Setting> response,
     Setting item,
   ) {
     if (item.redirect.settingPage.hasParentSettingType()) {
-      Get.to(
-        WhisperSettingsPage(
-          imSettingType: item.redirect.settingPage.parentSettingType,
-          onUpdate: (value) {
-            _controller.loadingState
-              ..value.data[key]?.redirect.settingPage.subSettings.addAll(value)
-              ..refresh();
-          },
-        ),
-        preventDuplicates: false,
+      showWhisperSettingsDialog(
+        context,
+        imSettingType: item.redirect.settingPage.parentSettingType,
+        onUpdate: (value) {
+          controller.loadingState
+            ..value.data[key]?.redirect.settingPage.subSettings.addAll(value)
+            ..refresh();
+        },
       );
     } else if (item.redirect.hasWindowSelect()) {
       String? selected;
@@ -101,15 +80,15 @@ class _WhisperSettingsPageState extends State<WhisperSettingsPage> {
                     }
                     item.redirect.selectedSummary = e.text;
                     e.selected = true;
-                    _controller.loadingState.refresh();
+                    controller.loadingState.refresh();
                     final settings = {key: item};
-                    final res = await _controller.onSet(settings);
+                    final res = await controller.onSet(settings);
                     if (!res) {
                       for (final j in item.redirect.windowSelect.item) {
                         j.selected = j.text == selected;
                       }
                       item.redirect.selectedSummary = selected!;
-                      _controller.loadingState.refresh();
+                      controller.loadingState.refresh();
                     }
                   }
                 },
@@ -150,6 +129,12 @@ class _WhisperSettingsPageState extends State<WhisperSettingsPage> {
     }
   }
 
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Obx(() => _buildBody(theme, controller.loadingState.value));
+  }
+
   Widget _buildBody(
     ThemeData theme,
     LoadingState<PbMap<int, Setting>> loadingState,
@@ -165,28 +150,36 @@ class _WhisperSettingsPageState extends State<WhisperSettingsPage> {
         return Builder(
           builder: (context) {
             final keys = response.keys.toList()..sort();
-            return ListView.separated(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.viewPaddingOf(context).bottom + 100,
-              ),
-              itemCount: keys.length,
-              itemBuilder: (context, index) {
-                final key = keys[index];
-                final item = response[key]!;
-                return ImSettingsItem(
-                  item: item,
-                  onSet: () => onSet(key, response, item),
-                  onRedirect: () => onRedirect(theme, key, response, item),
-                );
-              },
-              separatorBuilder: (context, index) => divider,
+            final rows = [
+              for (final key in keys)
+                ImSettingsItem(
+                  key: ValueKey(key),
+                  item: response[key]!,
+                  glass: glass,
+                  onSet: () => _onSet(key, response, response[key]!),
+                  onRedirect: () =>
+                      _onRedirect(context, theme, key, response, response[key]!),
+                ),
+            ];
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: glass
+                  ? rows
+                  : [
+                      for (var i = 0; i < rows.length; i++) ...[
+                        if (i > 0) divider,
+                        rows[i],
+                      ],
+                    ],
             );
           },
         );
       case Error(:final errMsg):
-        return scrollErrorWidget(
+        return HttpError(
+          isSliver: false,
+          safeArea: false,
           errMsg: errMsg,
-          onReload: _controller.onReload,
+          onReload: controller.onReload,
         );
     }
   }

@@ -12,7 +12,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/msg/msg_at/item.dart';
 import 'package:PiliPlus/pages/msg_feed_top/at_me/controller.dart';
-import 'package:PiliPlus/pages/whisper_settings/view.dart';
+import 'package:PiliPlus/pages/whisper_settings/dialog.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -37,10 +37,9 @@ class _AtMePageState extends State<AtMePage> {
         title: const Text('@我的'),
         actions: [
           IconButton(
-            onPressed: () => Get.to(
-              const WhisperSettingsPage(
-                imSettingType: IMSettingType.SETTING_TYPE_OLD_AT_ME,
-              ),
+            onPressed: () => showWhisperSettingsDialog(
+              context,
+              imSettingType: IMSettingType.SETTING_TYPE_OLD_AT_ME,
             ),
             icon: Icon(
               size: 20,
