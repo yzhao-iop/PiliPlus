@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show platformClampingPhysics;
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -17,6 +19,7 @@ import 'package:canvas_danmaku/models/danmaku_content_item.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 class SendDanmakuPanel extends CommonTextPubPage {
@@ -137,21 +140,46 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildInputView(),
+        buildPanelContainer(Colors.transparent),
+      ],
+    );
     return ViewSafeArea(
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 450),
-          decoration: BoxDecoration(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-            color: theme.colorScheme.surface,
+        child: GlassAdaptive(
+          material: (context) => Container(
+            constraints: const BoxConstraints(maxWidth: 450),
+            decoration: BoxDecoration(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(12),
+              ),
+              color: theme.colorScheme.surface,
+            ),
+            child: content,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildInputView(),
-              buildPanelContainer(Colors.transparent),
-            ],
+          // The panel sits on the bottom edge, so only its top corners take
+          // the sheet radius; the transparent Material keeps the field and
+          // the row splashes above the glass.
+          glass: (context) => ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 450),
+            child: GlassContainer(
+              useOwnLayer: true,
+              quality: GlassQuality.standard,
+              settings: glassOverlaySettings(context),
+              shape: const LiquidVerticalRoundedSuperellipse(
+                topRadius: GlassRadii.platter,
+                bottomRadius: 0,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Material(
+                type: MaterialType.transparency,
+                child: content,
+              ),
+            ),
           ),
         ),
       ),

@@ -27,11 +27,12 @@ class GlassAdaptive extends StatelessWidget {
 
 /// The body every glass dialog and settings popover shares.
 ///
-/// The title is the 16sp `titleMedium` the settings rows use, the content is
-/// separated from it by the same 8dp gap a `GlassMenuItem` uses, and the
-/// 取消/确定 pair is right aligned. A dialog that used to be a second-level
-/// settings page therefore reads exactly like the popover it replaces, while
-/// a plain alert can drop the pair and pass its own [actions].
+/// The title is the 16sp `titleMedium` the settings rows use and sits 20dp
+/// below the platter's top edge, so it does not look pinned to the corner;
+/// the content follows after 6dp and the 取消/确定 pair is right aligned. A
+/// dialog that used to be a second-level settings page therefore reads exactly
+/// like the popover it replaces, while a plain alert can drop the pair and pass
+/// its own [actions].
 class GlassDialogBody extends StatelessWidget {
   const GlassDialogBody({
     super.key,
@@ -83,7 +84,7 @@ class GlassDialogBody extends StatelessWidget {
     final hasDefaultActions =
         leadingAction != null || onCancel != null || onConfirm != null;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+      padding: const EdgeInsets.fromLTRB(12, 20, 12, 6),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -111,7 +112,7 @@ class GlassDialogBody extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           child,
           if (actions case final actions?) ...[
             const SizedBox(height: 4),

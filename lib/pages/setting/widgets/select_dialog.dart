@@ -133,8 +133,8 @@ class _CdnSelectDialogState extends State<CdnSelectDialog> {
       _dio =
           Dio(
               BaseOptions(
-                connectTimeout: const Duration(seconds: 15),
-                receiveTimeout: const Duration(seconds: 15),
+                connectTimeout: const Duration(seconds: 5),
+                receiveTimeout: const Duration(seconds: 5),
               ),
             )
             ..options.headers = {
@@ -210,7 +210,10 @@ class _CdnSelectDialogState extends State<CdnSelectDialog> {
   late final Dio _dio;
 
   Future<void> _measureDownloadSpeed(String url, int index) async {
-    const maxSize = 8 * 1024 * 1024;
+    // Enough to rank the CDNs without pulling tens of megabytes away from the
+    // video that is still buffering behind this dialog.
+    const maxSize = 2 * 1024 * 1024;
+    const timeout = 5000000;
     int downloaded = 0;
 
     final cancelToken = _tokens[index];
@@ -233,7 +236,7 @@ class _CdnSelectDialogState extends State<CdnSelectDialog> {
 
         downloaded = count;
 
-        if (duration > 15000000) {
+        if (duration > timeout) {
           onClose();
           if (downloaded > 0) {
             _updateSpeedResult(index, downloaded, duration);

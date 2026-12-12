@@ -2,6 +2,7 @@ import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/rcmd_source.dart';
 import 'package:PiliPlus/pages/rcmd/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/utils/recommend_filter.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -18,6 +19,20 @@ List<SettingsModel> get recommendSettings => [
     getSubtitle: () => Pref.rcmdSource.label,
     leading: const Icon(Icons.swap_horiz_outlined),
     onTap: _showRcmdSourceDialog,
+    popoverBuilder: (context, close, setState) =>
+        GlassSingleSelectPopover<RcmdSource>(
+          title: '首页推荐来源',
+          value: Pref.rcmdSource,
+          values: [for (final value in RcmdSource.values) (value, value.label)],
+          close: close,
+          onSelected: (value) => _switchRcmdSource(value, setState),
+          subtitleBuilder: (context, value) => value == .desktop
+              ? const Text(
+                  '沿用公开的网页推荐接口，按哔哩哔哩官方 Windows 客户端'
+                  '首页实际发送的参数组合请求，不涉及私有接口与设备指纹',
+                )
+              : null,
+        ),
   ),
   SwitchModel(
     title: '保留首页推荐刷新',
