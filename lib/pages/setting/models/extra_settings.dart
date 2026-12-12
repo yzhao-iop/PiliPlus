@@ -16,6 +16,7 @@ import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
@@ -117,6 +118,15 @@ List<SettingsModel> get extraSettings => [
     getSubtitle: () =>
         '当前指示器高度: ${Pref.refreshDisplacement}, 刷新滑动距离: $refreshDragExtent',
     onTap: _showRefreshDialog,
+    popoverBuilder: (context, close, setState) => GlassSliderPopover(
+      title: '刷新指示器高度',
+      value: Pref.refreshDisplacement,
+      min: 10,
+      max: 100,
+      divisions: 9,
+      close: close,
+      onDone: (res) => _applyRefreshDisplacement(res, setState),
+    ),
   ),
   const SwitchModel(
     title: '显示热门推荐',
@@ -245,17 +255,38 @@ List<SettingsModel> get extraSettings => [
     defaultVal: false,
     needReboot: true,
   ),
-  const NormalModel(
+  NormalModel(
     title: '连接重试次数',
     subtitle: '为0时禁用',
-    leading: Icon(Icons.repeat),
+    leading: const Icon(Icons.repeat),
     onTap: _showReplyCountDialog,
+    popoverBuilder: (context, close, setState) => GlassSliderPopover(
+      title: '连接重试次数',
+      value: Pref.retryCount.toDouble(),
+      min: 0,
+      max: 8,
+      divisions: 8,
+      precise: 0,
+      close: close,
+      onDone: (res) => _applyReplyCount(res, setState),
+    ),
   ),
-  const NormalModel(
+  NormalModel(
     title: '连接重试间隔',
     subtitle: '实际间隔 = 间隔 * 第x次重试',
-    leading: Icon(Icons.more_time_outlined),
+    leading: const Icon(Icons.more_time_outlined),
     onTap: _showReplyDelayDialog,
+    popoverBuilder: (context, close, setState) => GlassSliderPopover(
+      title: '连接重试间隔',
+      value: Pref.retryDelay.toDouble(),
+      min: 0,
+      max: 1000,
+      divisions: 10,
+      precise: 0,
+      suffix: 'ms',
+      close: close,
+      onDone: (res) => _applyReplyDelay(res, setState),
+    ),
   ),
   const SplitModel(
     normalModel: NormalModel.split(
@@ -509,6 +540,18 @@ void _showTouchSlopDialog(BuildContext context, VoidCallback setState) {
   );
 }
 
+Future<void> _applyRefreshDisplacement(
+  double res,
+  VoidCallback setState,
+) async {
+  displacement = res;
+  await GStorage.setting.put(SettingBoxKey.refreshDisplacement, res);
+  if (WidgetsBinding.instance.rootElement case final context?) {
+    context.visitChildElements(_visitor);
+  }
+  setState();
+}
+
 Future<void> _showRefreshDialog(
   BuildContext context,
   VoidCallback setState,
@@ -524,12 +567,7 @@ Future<void> _showRefreshDialog(
     ),
   );
   if (res != null) {
-    displacement = res;
-    await GStorage.setting.put(SettingBoxKey.refreshDisplacement, res);
-    if (WidgetsBinding.instance.rootElement case final context?) {
-      context.visitChildElements(_visitor);
-    }
-    setState();
+    await _applyRefreshDisplacement(res, setState);
   }
 }
 
@@ -588,6 +626,12 @@ Future<void> _showFavDialog(BuildContext context) async {
   }
 }
 
+Future<void> _applyReplyCount(double res, VoidCallback setState) async {
+  await GStorage.setting.put(SettingBoxKey.retryCount, res.toInt());
+  setState();
+  SmartDialog.showToast('重启生效');
+}
+
 Future<void> _showReplyCountDialog(
   BuildContext context,
   VoidCallback setState,
@@ -604,10 +648,14 @@ Future<void> _showReplyCountDialog(
     ),
   );
   if (res != null) {
-    await GStorage.setting.put(SettingBoxKey.retryCount, res.toInt());
-    setState();
-    SmartDialog.showToast('重启生效');
+    await _applyReplyCount(res, setState);
   }
+}
+
+Future<void> _applyReplyDelay(double res, VoidCallback setState) async {
+  await GStorage.setting.put(SettingBoxKey.retryDelay, res.toInt());
+  setState();
+  SmartDialog.showToast('重启生效');
 }
 
 Future<void> _showReplyDelayDialog(
@@ -627,9 +675,7 @@ Future<void> _showReplyDelayDialog(
     ),
   );
   if (res != null) {
-    await GStorage.setting.put(SettingBoxKey.retryDelay, res.toInt());
-    setState();
-    SmartDialog.showToast('重启生效');
+    await _applyReplyDelay(res, setState);
   }
 }
 

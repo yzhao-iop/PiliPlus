@@ -1,4 +1,6 @@
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart' hide ListTile;
 
 class NormalItem extends StatefulWidget {
@@ -9,6 +11,17 @@ class NormalItem extends StatefulWidget {
   final Widget? leading;
   final Widget Function(ThemeData theme)? getTrailing;
   final void Function(BuildContext context, VoidCallback setState)? onTap;
+
+  /// With the glass effect on, the row expands this into a glass popover
+  /// instead of opening a dialog through [onTap]; [close] dismisses it and
+  /// [setState] refreshes the row.
+  final Widget Function(
+    BuildContext context,
+    VoidCallback close,
+    VoidCallback setState,
+  )?
+  popoverBuilder;
+
   final EdgeInsetsGeometry? contentPadding;
   final TextStyle? titleStyle;
 
@@ -20,6 +33,7 @@ class NormalItem extends StatefulWidget {
     this.leading,
     this.getTrailing,
     this.onTap,
+    this.popoverBuilder,
     this.contentPadding,
     this.titleStyle,
     super.key,
@@ -30,9 +44,10 @@ class NormalItem extends StatefulWidget {
 }
 
 class _NormalItemState extends State<NormalItem> {
-  @override
-  Widget build(BuildContext context) {
-    late final theme = Theme.of(context);
+  final _popoverController = GlassPopoverController();
+
+  Widget _buildTile(BuildContext context, {required bool popover}) {
+    final theme = Theme.of(context);
     Widget? subtitle;
     if ((widget.subtitle ?? widget.getSubtitle?.call()) case final text?) {
       subtitle = Text(
@@ -44,7 +59,9 @@ class _NormalItemState extends State<NormalItem> {
     }
     return ListTile(
       contentPadding: widget.contentPadding,
-      onTap: widget.onTap == null
+      onTap: popover
+          ? _popoverController.open
+          : widget.onTap == null
           ? null
           : () => widget.onTap!(context, refresh),
       title: Text(
@@ -54,6 +71,36 @@ class _NormalItemState extends State<NormalItem> {
       subtitle: subtitle,
       leading: widget.leading,
       trailing: widget.getTrailing?.call(theme),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final builder = widget.popoverBuilder;
+    if (builder == null) {
+      return _buildTile(context, popover: false);
+    }
+    // A row that picks a value expands its control out of itself, so the
+    // slider and multi-select pickers open with the same morph as the menus.
+    return ValueListenableBuilder<int>(
+      valueListenable: GlassEffect.revision,
+      builder: (context, _, _) {
+        final active = GlassEffect.isActive;
+        final tile = _buildTile(context, popover: active);
+        if (!active) {
+          return tile;
+        }
+        return GlassPopover(
+          trigger: tile,
+          controller: _popoverController,
+          contentBuilder: (context, close) => builder(context, close, refresh),
+          popoverWidth: 320,
+          popoverBorderRadius: GlassRadii.platter,
+          settings: glassOverlaySettings(context),
+          quality: GlassQuality.standard,
+          morphSpeed: MorphSpeed.fast,
+        );
+      },
     );
   }
 

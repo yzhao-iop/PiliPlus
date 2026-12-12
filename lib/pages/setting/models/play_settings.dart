@@ -10,6 +10,7 @@ import 'package:PiliPlus/models/common/video/subtitle_pref_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/pages/fullscreen_sc.dart';
 import 'package:PiliPlus/pages/setting/widgets/glass_select_menu.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliPlus/plugin/pl_player/models/bottom_progress_behavior.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
@@ -42,6 +43,20 @@ List<SettingsModel> get playSettings => [
       leading: const Icon(MdiIcons.angleAcute),
       title: '倾斜角度阈值',
       getSubtitle: () => '当前:「${Pref.angleDegrees}°」',
+      popoverBuilder: (context, close, setState) => GlassSliderPopover(
+        title: '倾斜角度阈值',
+        value: Pref.angleDegrees.toDouble(),
+        min: 10,
+        max: 90,
+        divisions: 90,
+        precise: 0,
+        suffix: '°',
+        close: close,
+        onDone: (res) async {
+          await GStorage.setting.put(SettingBoxKey.angleDegrees, res.toInt());
+          setState();
+        },
+      ),
     ),
   if (kDebugMode || Platform.isAndroid)
     NormalModel(
@@ -226,6 +241,19 @@ List<SettingsModel> get playSettings => [
       leading: const Icon(Icons.volume_up),
       getSubtitle: () => '当前:「${Pref.playerVolume.toStringAsFixed(0)}%」',
       onTap: showPlayerVolumeDialog,
+      popoverBuilder: (context, close, setState) => GlassSliderPopover(
+        title: '播放器音量',
+        value: Pref.playerVolume,
+        min: kMinVolume,
+        max: kMaxVolume,
+        divisions: 40,
+        precise: 0,
+        suffix: '%',
+        close: close,
+        onDone: (value) => GStorage.setting
+            .put(SettingBoxKey.playerVolume, value)
+            .whenComplete(setState),
+      ),
     )
   else
     NormalModel(
@@ -233,6 +261,25 @@ List<SettingsModel> get playSettings => [
       leading: const Icon(Icons.volume_up),
       getSubtitle: () => '当前:「${(Pref.maxVolume * 100).toStringAsFixed(0)}%」',
       onTap: _showMaxVolumeDialog,
+      popoverBuilder: (context, close, setState) => GlassSliderPopover(
+        title: '最高音量',
+        value: Pref.maxVolume * 100,
+        min: kMinVolume,
+        max: kMaxVolume,
+        divisions: 40,
+        precise: 0,
+        suffix: '%',
+        close: close,
+        onDone: (rawValue) {
+          final maxVolume = (rawValue / 100).toPrecision(2);
+          if (Pref.desktopVolume > maxVolume) {
+            GStorage.setting.put(SettingBoxKey.desktopVolume, maxVolume);
+          }
+          GStorage.setting
+              .put(SettingBoxKey.maxVolume, maxVolume)
+              .whenComplete(setState);
+        },
+      ),
     ),
   getVideoFilterSelectModel(
     title: '双击快进/快退时长',

@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/grpc/reply.dart';
 import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -102,6 +103,19 @@ List<SettingsModel> get replySettings => [
     getSubtitle: () => '当前：「${Pref.foldDepth}」，0为不折叠',
     leading: const Icon(Icons.compress),
     onTap: _showReplyDepthDialog,
+    popoverBuilder: (context, close, setState) => GlassSliderPopover(
+      title: '线程式评论折叠阈值',
+      value: Pref.foldDepth.toDouble(),
+      min: 0,
+      max: 18,
+      divisions: 19,
+      precise: 0,
+      close: close,
+      onDone: (res) {
+        GStorage.setting.put(SettingBoxKey.foldDepth, res.toInt());
+        setState();
+      },
+    ),
   ),
   SwitchModel(
     title: '评论区搜索关键词',

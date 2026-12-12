@@ -31,6 +31,7 @@ import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
 import 'package:PiliPlus/pages/setting/widgets/dual_slider_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/glass_select_menu.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/pages/setting/widgets/multi_select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/ordered_multi_select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
@@ -178,6 +179,26 @@ List<SettingsModel> get styleSettings => [
     getSubtitle: () =>
         '当前: 主页${Pref.recommendCardWidth.toInt()}dp 其他${Pref.smallCardWidth.toInt()}dp，屏幕宽度:${MediaQuery.widthOf(Get.context!).toPrecision(2)}dp。宽度越小列数越多。',
     onTap: _showCardWidthDialog,
+    popoverBuilder: (context, close, setState) => GlassDualSliderPopover(
+      title: '列表最大列宽度（默认240dp）',
+      description1: '主页推荐流',
+      description2: '其他',
+      value1: Pref.recommendCardWidth,
+      value2: Pref.smallCardWidth,
+      min: 150,
+      max: 500,
+      divisions: 35,
+      suffix: 'dp',
+      close: close,
+      onDone: (value1, value2) async {
+        await GStorage.setting.putAll({
+          SettingBoxKey.recommendCardWidth: value1,
+          SettingBoxKey.smallCardWidth: value2,
+        });
+        SmartDialog.showToast('重启生效');
+        setState();
+      },
+    ),
   ),
   const SwitchModel(
     title: '播放页移除安全边距',
@@ -245,6 +266,26 @@ List<SettingsModel> get styleSettings => [
     leading: const Icon(MdiIcons.bellCogOutline),
     getSubtitle: () =>
         '当前消息类型：${Pref.msgUnReadTypeV2.map((item) => item.title).join('、')}',
+    popoverBuilder: (context, close, setState) =>
+        GlassMultiSelectPopover<MsgUnReadType>(
+          title: '消息未读类型',
+          initValues: Pref.msgUnReadTypeV2,
+          values: {for (final i in MsgUnReadType.values) i: i.title},
+          close: close,
+          onDone: (res) async {
+            final mainController = Get.find<MainController>()
+              ..msgUnReadTypes = res;
+            if (mainController.msgBadgeMode != DynamicBadgeMode.hidden) {
+              mainController.queryUnreadMsg();
+            }
+            await GStorage.setting.put(
+              SettingBoxKey.msgUnReadTypeV2,
+              res.map((item) => item.index).toList()..sort(),
+            );
+            SmartDialog.showToast('设置成功');
+            setState();
+          },
+        ),
   ),
   PopupModel(
     title: '顶/底栏收起类型',
@@ -290,12 +331,22 @@ List<SettingsModel> get styleSettings => [
   NormalModel(
     onTap: (context, setState) => _showQualityDialog(
       context: context,
-      title: const Text('图片质量'),
+      title: '图片质量',
       initValue: Pref.picQuality,
-      onChanged: (picQuality) async {
-        GlobalData().imgQuality = picQuality;
-        await GStorage.setting.put(SettingBoxKey.defaultPicQa, picQuality);
-        setState();
+      onChanged: (picQuality) => _applyPicQuality(picQuality, setState),
+    ),
+    popoverBuilder: (context, close, setState) => GlassSliderPopover(
+      title: '图片质量',
+      value: Pref.picQuality.toDouble(),
+      min: 10,
+      max: 100,
+      divisions: 9,
+      suffix: '%',
+      precise: 0,
+      close: close,
+      onDone: (result) {
+        SmartDialog.showToast('设置成功');
+        _applyPicQuality(result.toInt(), setState);
       },
     ),
     title: '图片质量',
@@ -309,11 +360,22 @@ List<SettingsModel> get styleSettings => [
   NormalModel(
     onTap: (context, setState) => _showQualityDialog(
       context: context,
-      title: const Text('查看大图质量'),
+      title: '查看大图质量',
       initValue: Pref.previewQ,
-      onChanged: (picQuality) async {
-        await GStorage.setting.put(SettingBoxKey.previewQuality, picQuality);
-        setState();
+      onChanged: (picQuality) => _applyPreviewQuality(picQuality, setState),
+    ),
+    popoverBuilder: (context, close, setState) => GlassSliderPopover(
+      title: '查看大图质量',
+      value: Pref.previewQ.toDouble(),
+      min: 10,
+      max: 100,
+      divisions: 9,
+      suffix: '%',
+      precise: 0,
+      close: close,
+      onDone: (result) {
+        SmartDialog.showToast('设置成功');
+        _applyPreviewQuality(result.toInt(), setState);
       },
     ),
     title: '查看大图质量',
@@ -347,6 +409,20 @@ List<SettingsModel> get styleSettings => [
       style: theme.textTheme.titleSmall,
     ),
     onTap: _showToastDialog,
+    popoverBuilder: (context, close, setState) => GlassSliderPopover(
+      title: 'Toast不透明度',
+      value: CustomToast.toastOpacity,
+      min: 0,
+      max: 1,
+      divisions: 10,
+      close: close,
+      onDone: (res) async {
+        CustomToast.toastOpacity = res;
+        await GStorage.setting.put(SettingBoxKey.defaultToastOp, res);
+        SmartDialog.showToast('设置成功');
+        setState();
+      },
+    ),
   ),
   PopupModel(
     leading: const Icon(Icons.flashlight_on_outlined),
@@ -396,6 +472,21 @@ List<SettingsModel> get styleSettings => [
     leading: const Icon(Icons.person_outline),
     getSubtitle: () =>
         '当前显示：${Pref.mineTabs.map((item) => item.label).join('、')}',
+    popoverBuilder: (context, close, setState) =>
+        GlassOrderedMultiSelectPopover<MineTabType>(
+          title: '我的页卡片',
+          initValues: Pref.mineTabs,
+          values: {for (final i in MineTabType.values) i: i.label},
+          close: close,
+          onDone: (res) async {
+            await GStorage.setting.put(
+              SettingBoxKey.mineTabs,
+              res.map((item) => item.index).toList(),
+            );
+            SmartDialog.showToast('重启生效');
+            setState();
+          },
+        ),
   ),
   PopupModel(
     leading: const Icon(Icons.home_outlined),
@@ -456,9 +547,23 @@ List<SettingsModel> get styleSettings => [
     ),
 ];
 
+Future<void> _applyPicQuality(int picQuality, VoidCallback setState) async {
+  GlobalData().imgQuality = picQuality;
+  await GStorage.setting.put(SettingBoxKey.defaultPicQa, picQuality);
+  setState();
+}
+
+Future<void> _applyPreviewQuality(
+  int picQuality,
+  VoidCallback setState,
+) async {
+  await GStorage.setting.put(SettingBoxKey.previewQuality, picQuality);
+  setState();
+}
+
 void _showQualityDialog({
   required BuildContext context,
-  required Widget title,
+  required String title,
   required int initValue,
   required ValueChanged<int> onChanged,
 }) {
@@ -466,7 +571,7 @@ void _showQualityDialog({
     context: context,
     builder: (context) => SliderDialog(
       value: initValue.toDouble(),
-      title: title,
+      title: Text(title),
       min: 10,
       max: 100,
       divisions: 9,

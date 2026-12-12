@@ -7,6 +7,7 @@ import 'package:PiliPlus/models/common/video/cdn_type.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/widgets/glass_select_menu.dart';
+import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/pages/setting/widgets/ordered_multi_select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/plugin/pl_player/models/audio_output_type.dart';
@@ -132,6 +133,21 @@ List<SettingsModel> get videoSettings => [
     getSubtitle: () =>
         '首选解码格式：${(Pref.preferCodecs.map((i) => i.name).join(","))}，请根据设备支持情况与需求调整',
     onTap: _showCodecsDialog,
+    popoverBuilder: (context, close, setState) =>
+        GlassOrderedMultiSelectPopover<VideoDecodeFormatType>(
+          title: '首选解码格式',
+          initValues: Pref.preferCodecs,
+          values: {for (final e in VideoDecodeFormatType.values) e: e.name},
+          close: close,
+          onDone: (res) async {
+            if (res.isEmpty) return;
+            await GStorage.setting.put(
+              SettingBoxKey.preferCodecs,
+              res.map((i) => i.name).toList(),
+            );
+            setState();
+          },
+        ),
   ),
   NormalModel(
     title: '蜂窝网络首选解码格式',
@@ -139,6 +155,21 @@ List<SettingsModel> get videoSettings => [
     getSubtitle: () =>
         '首选解码格式：${(Pref.preferCodecsCellular.map((i) => i.name).join(","))}，请根据设备支持情况与需求调整',
     onTap: _showCellularCodecsDialog,
+    popoverBuilder: (context, close, setState) =>
+        GlassOrderedMultiSelectPopover<VideoDecodeFormatType>(
+          title: '蜂窝网络首选解码格式',
+          initValues: Pref.preferCodecsCellular,
+          values: {for (final e in VideoDecodeFormatType.values) e: e.name},
+          close: close,
+          onDone: (res) async {
+            if (res.isEmpty) return;
+            await GStorage.setting.put(
+              SettingBoxKey.preferCodecsCellular,
+              res.map((i) => i.name).toList(),
+            );
+            setState();
+          },
+        ),
   ),
   if (kDebugMode || Platform.isAndroid)
     NormalModel(
@@ -146,6 +177,18 @@ List<SettingsModel> get videoSettings => [
       leading: const Icon(Icons.speaker_outlined),
       getSubtitle: () => '当前：${Pref.audioOutput}',
       onTap: _showAudioOutputDialog,
+      popoverBuilder: (context, close, setState) =>
+          GlassOrderedMultiSelectPopover<String>(
+            title: '音频输出设备',
+            initValues: Pref.audioOutput.split(','),
+            values: {for (final e in AudioOutput.values) e.name: e.label},
+            close: close,
+            onDone: (res) async {
+              if (res.isEmpty) return;
+              await GStorage.setting.put(SettingBoxKey.audioOutput, res.join(','));
+              setState();
+            },
+          ),
     ),
   NormalModel(
     title: '缓冲大小',
@@ -192,6 +235,23 @@ List<SettingsModel> get videoSettings => [
     leading: const Icon(Icons.memory_outlined),
     getSubtitle: () => '当前：${Pref.hardwareDecoding}（此项即mpv的--hwdec）',
     onTap: _showHwDecDialog,
+    popoverBuilder: (context, close, setState) =>
+        GlassOrderedMultiSelectPopover<String>(
+          title: '硬解模式',
+          initValues: Pref.hardwareDecoding.split(','),
+          values: {
+            for (final e in HwDecType.values) e.hwdec: '${e.hwdec}\n${e.desc}',
+          },
+          close: close,
+          onDone: (res) async {
+            if (res.isEmpty) return;
+            await GStorage.setting.put(
+              SettingBoxKey.hardwareDecoding,
+              res.join(','),
+            );
+            setState();
+          },
+        ),
   ),
 ];
 

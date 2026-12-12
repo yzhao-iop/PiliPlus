@@ -114,6 +114,16 @@ class NormalModel extends SettingsModel {
   final Widget Function(ThemeData theme)? getTrailing;
   final void Function(BuildContext context, VoidCallback setState)? onTap;
 
+  /// With the glass effect on, the row expands this into a glass popover
+  /// instead of opening a dialog through [onTap]; [close] dismisses it and
+  /// [setState] refreshes the row.
+  final Widget Function(
+    BuildContext context,
+    VoidCallback close,
+    VoidCallback setState,
+  )?
+  popoverBuilder;
+
   const NormalModel({
     super.subtitle,
     super.leading,
@@ -124,6 +134,7 @@ class NormalModel extends SettingsModel {
     this.getSubtitle,
     this.getTrailing,
     this.onTap,
+    this.popoverBuilder,
   }) : assert(title != null || getTitle != null);
 
   const NormalModel.split({
@@ -152,6 +163,7 @@ class NormalModel extends SettingsModel {
     leading: leading,
     getTrailing: getTrailing,
     onTap: onTap,
+    popoverBuilder: popoverBuilder,
     contentPadding: contentPadding,
     titleStyle: titleStyle,
   );
