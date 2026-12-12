@@ -458,6 +458,31 @@ List<SettingsModel> get styleSettings => [
     title: '玻璃透明度',
     getSubtitle: () => '当前 ${(Pref.glassOpacity * 100).round()}%, 越低越透',
     onTap: _showGlassOpacityDialog,
+    popoverBuilder: (context, close, setState) => GlassSliderPopover(
+      title: '玻璃透明度',
+      value: Pref.glassOpacity,
+      min: .3,
+      max: 1,
+      divisions: 14,
+      precise: 2,
+      formatter: (value) => '${(value * 100).round()}%',
+      close: close,
+      // Preview while dragging: every glass surface rebuilds from the
+      // override, so the popover and the page behind it change together.
+      onChanged: (value) {
+        GlassEffect.previewOpacity = value;
+        GlassEffect.notifyChanged();
+      },
+      onDone: (res) => GStorage.setting
+          .put(SettingBoxKey.glassOpacity, res)
+          .whenComplete(setState),
+    ),
+    popoverOnClose: () {
+      if (GlassEffect.previewOpacity != null) {
+        GlassEffect.previewOpacity = null;
+        GlassEffect.notifyChanged();
+      }
+    },
   ),
   NormalModel(
     onTap: (context, setState) => Get.toNamed('/colorSetting'),

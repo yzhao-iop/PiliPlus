@@ -22,6 +22,10 @@ class NormalItem extends StatefulWidget {
   )?
   popoverBuilder;
 
+  /// Runs whenever the popover closes, however it was dismissed, so a control
+  /// that previews live can undo the preview when the user walks away.
+  final VoidCallback? popoverOnClose;
+
   final EdgeInsetsGeometry? contentPadding;
   final TextStyle? titleStyle;
 
@@ -34,6 +38,7 @@ class NormalItem extends StatefulWidget {
     this.getTrailing,
     this.onTap,
     this.popoverBuilder,
+    this.popoverOnClose,
     this.contentPadding,
     this.titleStyle,
     super.key,
@@ -94,6 +99,7 @@ class _NormalItemState extends State<NormalItem> {
           trigger: tile,
           controller: _popoverController,
           contentBuilder: (context, close) => builder(context, close, refresh),
+          onClose: widget.popoverOnClose,
           popoverWidth: 320,
           popoverBorderRadius: GlassRadii.platter,
           settings: glassOverlaySettings(context),

@@ -8,6 +8,7 @@ import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recogniz
     show deviceTouchSlop, touchSlopH;
 import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart'
     show ImageGridView, ImageModel;
 import 'package:PiliPlus/http/fav.dart';
@@ -70,6 +71,8 @@ List<SettingsModel> get extraSettings => [
       getSubtitle: () => '当前:「${AppIcon.label}」',
       leading: const Icon(Icons.apps_outlined),
       onTap: _showIconPicker,
+      popoverBuilder: (context, close, setState) =>
+          _AppIconPicker(close: close, onChanged: setState),
     ),
   ],
   SplitModel(
@@ -328,7 +331,7 @@ Future<void> _showIconPicker(
   if (!context.mounted) return;
   await showDialog<void>(
     context: context,
-    builder: (context) => const _AppIconDialog(),
+    builder: (context) => _AppIconPicker(onChanged: setState),
   );
   setState();
 }
@@ -336,14 +339,23 @@ Future<void> _showIconPicker(
 /// Picks the launcher icon and, for the glass variants, how much of the
 /// wallpaper shows through. Both apply the moment they change: switching an
 /// alias is a package-manager call, not a reinstall.
-class _AppIconDialog extends StatefulWidget {
-  const _AppIconDialog();
+///
+/// With the glass effect on the same picker expands out of its row instead,
+/// so the dialog and the popover share one implementation.
+class _AppIconPicker extends StatefulWidget {
+  const _AppIconPicker({this.close, this.onChanged});
+
+  /// When set, the picker is a popover body that closes through it.
+  final VoidCallback? close;
+
+  /// Refreshes the row's subtitle after a change.
+  final VoidCallback? onChanged;
 
   @override
-  State<_AppIconDialog> createState() => _AppIconDialogState();
+  State<_AppIconPicker> createState() => _AppIconPickerState();
 }
 
-class _AppIconDialogState extends State<_AppIconDialog> {
+class _AppIconPickerState extends State<_AppIconPicker> {
   String _variant = AppIcon.current;
   int _level = AppIcon.levels.contains(AppIcon.level)
       ? AppIcon.level
@@ -351,7 +363,9 @@ class _AppIconDialogState extends State<_AppIconDialog> {
 
   Future<void> _apply() async {
     await AppIcon.set(_variant, _level);
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    widget.onChanged?.call();
   }
 
   @override
@@ -359,89 +373,147 @@ class _AppIconDialogState extends State<_AppIconDialog> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final adjustable = AppIcon.isGlass(_variant);
-    return GlassAlertDialog(
-      clipBehavior: Clip.hardEdge,
-      title: const Text('应用图标'),
-      contentPadding: const EdgeInsets.only(top: 6, bottom: 4),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    final options = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final variant in AppIcon.variants)
+          _AppIconOption(
+            variant: variant,
+            level: _level,
+            selected: variant == _variant,
+            onTap: () {
+              setState(() => _variant = variant);
+              _apply();
+            },
+          ),
+        Divider(
+          height: 18,
+          indent: 16,
+          endIndent: 16,
+          color: scheme.outlineVariant.withValues(alpha: .5),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Text('壁纸透出', style: theme.textTheme.titleSmall),
+              const Spacer(),
+              Text(
+                adjustable ? '不透明度 $_level%' : '固定样式',
+                style: TextStyle(fontSize: 12, color: scheme.outline),
+              ),
+            ],
+          ),
+        ),
+        GlassSliderControl(
+          value: AppIcon.levels.indexOf(_level).toDouble(),
+          max: (AppIcon.levels.length - 1).toDouble(),
+          divisions: AppIcon.levels.length - 1,
+          label: '$_level%',
+          onChanged: adjustable
+              ? (value) =>
+                    setState(() => _level = AppIcon.levels[value.round()])
+              : null,
+          onChangeEnd: (_) => _apply(),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 16, right: 16, bottom: 6),
+          child: Text(
+            '拖动调整玻璃的不透明度, 松手后应用. 桌面图标是静态资源, 只能在预置档位之间切换.',
+            style: TextStyle(fontSize: 11, color: scheme.outline),
+          ),
+        ),
+      ],
+    );
+
+    final close = widget.close;
+    if (close == null) {
+      return GlassAlertDialog(
+        clipBehavior: Clip.hardEdge,
+        title: const Text('应用图标'),
+        contentPadding: const EdgeInsets.only(top: 6, bottom: 4),
+        content: SingleChildScrollView(child: options),
+        actions: [
+          TextButton(onPressed: () => Get.back(), child: const Text('完成')),
+        ],
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('应用图标', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 430),
+            child: SingleChildScrollView(child: options),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(onPressed: close, child: const Text('完成')),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AppIconOption extends StatelessWidget {
+  const _AppIconOption({
+    required this.variant,
+    required this.level,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String variant;
+  final int level;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(GlassRadii.card),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Row(
+          spacing: 12,
           children: [
-            RadioGroup<String>(
-              groupValue: _variant,
-              onChanged: (value) {
-                if (value == null) return;
-                setState(() => _variant = value);
-                _apply();
-              },
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final variant in AppIcon.variants)
-                    RadioListTile<String>(
-                      dense: true,
-                      value: variant,
-                      secondary: ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Image.asset(
-                          AppIcon.previewOf(variant, _level),
-                          width: 44,
-                          height: 44,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                      title: Text(AppIcon.labelOf(variant)),
-                      subtitle: Text(
-                        AppIcon.descriptionOf(variant),
-                        style: TextStyle(fontSize: 12, color: scheme.outline),
-                      ),
-                    ),
-                ],
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.asset(
+                AppIcon.previewOf(variant, level),
+                width: 42,
+                height: 42,
+                fit: BoxFit.cover,
               ),
             ),
-            Divider(
-              height: 18,
-              indent: 16,
-              endIndent: 16,
-              color: scheme.outlineVariant.withValues(alpha: .5),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('壁纸透出', style: theme.textTheme.titleSmall),
-                  const Spacer(),
                   Text(
-                    adjustable ? '不透明度 $_level%' : '固定样式',
-                    style: TextStyle(fontSize: 12, color: scheme.outline),
+                    AppIcon.labelOf(variant),
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  Text(
+                    AppIcon.descriptionOf(variant),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: theme.colorScheme.outline,
+                    ),
                   ),
                 ],
               ),
             ),
-            GlassSliderControl(
-              value: AppIcon.levels.indexOf(_level).toDouble(),
-              max: (AppIcon.levels.length - 1).toDouble(),
-              divisions: AppIcon.levels.length - 1,
-              label: '$_level%',
-              onChanged: adjustable
-                  ? (value) =>
-                        setState(() => _level = AppIcon.levels[value.round()])
-                  : null,
-              onChangeEnd: (_) => _apply(),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(left: 20, right: 20, bottom: 6),
-              child: Text(
-                '拖动调整玻璃的不透明度, 松手后应用. 桌面图标是静态资源, 只能在预置档位之间切换.',
-                style: TextStyle(fontSize: 11, color: scheme.outline),
-              ),
-            ),
+            GlassRadioMark(value: selected, size: 22),
           ],
         ),
       ),
-      actions: [
-        TextButton(onPressed: () => Get.back(), child: const Text('完成')),
-      ],
     );
   }
 }

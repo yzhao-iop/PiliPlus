@@ -124,6 +124,10 @@ class NormalModel extends SettingsModel {
   )?
   popoverBuilder;
 
+  /// Runs whenever the popover closes, however it was dismissed, so a control
+  /// that previews live can undo the preview when the user walks away.
+  final VoidCallback? popoverOnClose;
+
   const NormalModel({
     super.subtitle,
     super.leading,
@@ -135,6 +139,7 @@ class NormalModel extends SettingsModel {
     this.getTrailing,
     this.onTap,
     this.popoverBuilder,
+    this.popoverOnClose,
   }) : assert(title != null || getTitle != null);
 
   const NormalModel.split({
@@ -164,6 +169,7 @@ class NormalModel extends SettingsModel {
     getTrailing: getTrailing,
     onTap: onTap,
     popoverBuilder: popoverBuilder,
+    popoverOnClose: popoverOnClose,
     contentPadding: contentPadding,
     titleStyle: titleStyle,
   );
