@@ -14,7 +14,7 @@ Future<void> showWhisperSettingsDialog(
   required IMSettingType imSettingType,
   ValueChanged<Map<int, Setting>>? onUpdate,
 }) {
-  return showDialog(
+  return showGlassDialog(
     context: context,
     builder: (context) => WhisperSettingsDialog(
       imSettingType: imSettingType,

@@ -943,7 +943,7 @@ class HeaderControlState extends State<HeaderControl>
   }) {
     final hwdec = player.getProperty('hwdec-current');
     final volume = player.getProperty('volume');
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (context) {
         final state = player.state;
@@ -1315,7 +1315,7 @@ class HeaderControlState extends State<HeaderControl>
   }
 
   void onExportSubtitle() {
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (context) {
         SubtitleFormat format = .vtt;
@@ -2411,7 +2411,7 @@ class _CdnSettingTileState extends State<_CdnSettingTile> {
 
   Future<void> _showDialog() async {
     widget.onTestStart();
-    final result = await showDialog<CDNService>(
+    final result = await showGlassDialog<CDNService>(
       context: context,
       builder: (context) => CdnSelectDialog(sample: widget.sample),
     );

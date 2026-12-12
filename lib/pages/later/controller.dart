@@ -48,7 +48,7 @@ mixin BaseLaterController
 
   // single
   void toViewDel(BuildContext context, int index, int aid) {
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (context) => GlassAlertDialog(
         title: const Text('提示'),

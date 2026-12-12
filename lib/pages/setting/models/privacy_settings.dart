@@ -27,7 +27,7 @@ List<SettingsModel> get privacySettings => [
   ),
   NormalModel(
     onTap: (context, setState) {
-      showDialog(
+      showGlassDialog(
         context: context,
         builder: (context) => GlassAdaptive(
           material: (context) => GlassAlertDialog(
@@ -105,7 +105,7 @@ void _showBuvidDialog(BuildContext context, VoidCallback setState) {
       (i) => (i, TextEditingController(text: i.buvid)),
     ),
   ];
-  showDialog<bool>(
+  showGlassDialog<bool>(
     context: context,
     builder: (context) {
       final theme = Theme.of(context);

@@ -61,7 +61,7 @@ class WhisperSettingsBody extends StatelessWidget {
       );
     } else if (item.redirect.hasWindowSelect()) {
       String? selected;
-      showDialog(
+      showGlassDialog(
         context: context,
         builder: (context) => GlassSimpleDialog(
           clipBehavior: Clip.hardEdge,

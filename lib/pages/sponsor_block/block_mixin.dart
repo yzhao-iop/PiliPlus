@@ -294,7 +294,7 @@ mixin BlockMixin on GetxController {
       _showBlockToast('该片段不支持投票');
       return;
     }
-    showDialog(
+    showGlassDialog(
       context: Get.context!,
       builder: (context) => GlassSimpleDialog(
         clipBehavior: .hardEdge,
@@ -332,7 +332,7 @@ mixin BlockMixin on GetxController {
   ).then((i) => SmartDialog.showToast(i.isSuccess ? '投票成功' : '投票失败: $i'));
 
   void _showCategoryDialog(SegmentModel segment) {
-    showDialog(
+    showGlassDialog(
       context: Get.context!,
       builder: (context) => GlassAdaptive(
         material: (context) => GlassSimpleDialog(
@@ -425,7 +425,7 @@ mixin BlockMixin on GetxController {
   }
 
   void showSBDetail() {
-    showDialog(
+    showGlassDialog(
       context: Get.context!,
       builder: (context) => GlassAdaptive(
         material: (context) => GlassSimpleDialog(

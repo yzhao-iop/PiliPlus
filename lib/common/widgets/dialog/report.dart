@@ -106,7 +106,7 @@ Future<void> autoWrapReportDialog(
     runReport();
   }
 
-  return showDialog(
+  return showGlassDialog(
     context: context,
     builder: (context) => GlassAdaptive(
       material: (context) => GlassAlertDialog(

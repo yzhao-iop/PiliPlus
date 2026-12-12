@@ -444,7 +444,7 @@ document.styleSheets[0].insertRule('#app__display-area > div.control-panel {disp
                 },
                 onDownloadStartRequest: Platform.isAndroid
                     ? (controller, request) {
-                        showDialog(
+                        showGlassDialog(
                           context: context,
                           builder: (context) {
                             String suggestedFilename = request.suggestedFilename

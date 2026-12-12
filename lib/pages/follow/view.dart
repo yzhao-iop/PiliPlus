@@ -228,7 +228,7 @@ class _FollowPageState extends State<FollowPage>
   }
 
   void _onHandleTag(int index, MemberTagItemModel item) {
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (_) => GlassSimpleDialog(
         clipBehavior: Clip.hardEdge,

@@ -176,7 +176,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
           _item(
             title: '性别',
             text: _sex(response.sex!),
-            onTap: () => showDialog(
+            onTap: () => showGlassDialog(
               context: context,
               builder: (context_) => _sexDialog(response.sex!),
             ),

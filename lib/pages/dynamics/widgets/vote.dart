@@ -160,7 +160,7 @@ class _VotePanelState extends State<VotePanel> {
               return GestureDetector(
                 behavior: .opaque,
                 onTap: () {
-                  showDialog(
+                  showGlassDialog(
                     context: context,
                     builder: (context) {
                       final colorScheme = ColorScheme.of(context);

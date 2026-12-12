@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart';
 import 'package:PiliPlus/models/common/audio_normalization.dart';
@@ -500,7 +501,7 @@ Future<void> _showAngleDegreesDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<double>(
+  final res = await showGlassDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
       title: const Text('倾斜角度阈值'),
@@ -565,7 +566,7 @@ Future<void> showVolumeDialog(
   required double value,
   required ValueChanged<double> onChanged,
 }) async {
-  final res = await showDialog<double>(
+  final res = await showGlassDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
       title: title,

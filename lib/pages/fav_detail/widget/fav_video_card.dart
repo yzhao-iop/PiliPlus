@@ -219,7 +219,7 @@ class FavVideoCardH extends StatelessWidget {
                 icon: const Icon(Icons.clear),
                 tooltip: '取消收藏',
                 iconColor: colorScheme.outline,
-                onPressed: () => showDialog(
+                onPressed: () => showGlassDialog(
                   context: context,
                   builder: (context) => GlassAlertDialog(
                     title: const Text('提示'),

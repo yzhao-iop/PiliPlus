@@ -2071,7 +2071,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
     WebpPreset preset = WebpPreset.def;
 
     final success =
-        await showDialog<bool>(
+        await showGlassDialog<bool>(
           context: context,
           builder: (context) => GlassAlertDialog(
             title: const Text('动态截图'),

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -70,7 +71,7 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
     BuildContext context,
     VoidCallback setState,
   ) async {
-    final res = await showDialog<double>(
+    final res = await showGlassDialog<double>(
       context: context,
       builder: (context) => SliderDialog(
         title: const Text('玻璃透明度'),

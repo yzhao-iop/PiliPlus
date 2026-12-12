@@ -189,7 +189,7 @@ class _CreateFavPageState extends State<CreateFavPage> {
 
   void _onEditCover(BuildContext context) {
     if (_cover?.isNotEmpty == true) {
-      showDialog(
+      showGlassDialog(
         context: context,
         builder: (_) => GlassSimpleDialog(
           clipBehavior: Clip.hardEdge,

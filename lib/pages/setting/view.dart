@@ -235,7 +235,7 @@ class _SettingPageState extends State<SettingPage> {
   }
 
   Future<void> _logoutDialog(BuildContext context) async {
-    final result = await showDialog<Set<LoginAccount>>(
+    final result = await showGlassDialog<Set<LoginAccount>>(
       context: context,
       builder: (context) => MultiSelectDialog<LoginAccount>(
         title: '选择要登出的账号uid',
@@ -247,7 +247,7 @@ class _SettingPageState extends State<SettingPage> {
     );
     if (!context.mounted || result == null || result.isEmpty) return;
 
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (context) {
         return GlassAdaptive(

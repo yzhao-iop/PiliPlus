@@ -348,7 +348,7 @@ Future<void> _showIconPicker(
 ) async {
   await AppIcon.load();
   if (!context.mounted) return;
-  await showDialog<void>(
+  await showGlassDialog<void>(
     context: context,
     builder: (context) => _AppIconPicker(onChanged: setState),
   );
@@ -556,7 +556,7 @@ class _AppIconOption extends StatelessWidget {
 }
 
 void _showDownPathDialog(BuildContext context, VoidCallback setState) {
-  showDialog(
+  showGlassDialog(
     context: context,
     builder: (context) => GlassSimpleDialog(
       clipBehavior: Clip.hardEdge,
@@ -649,7 +649,7 @@ Future<void> _showRefreshDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<double>(
+  final res = await showGlassDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
       title: const Text('刷新指示器高度'),
@@ -683,7 +683,7 @@ Future<void> _showFavDialog(BuildContext context) async {
       }
       final quickFavId = Pref.quickFavId;
       if (!context.mounted) return;
-      showDialog(
+      showGlassDialog(
         context: context,
         builder: (context) => GlassAdaptive(
           material: (context) => GlassAlertDialog(
@@ -763,7 +763,7 @@ Future<void> _showReplyCountDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<double>(
+  final res = await showGlassDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
       title: const Text('连接重试次数'),
@@ -789,7 +789,7 @@ Future<void> _showReplyDelayDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<double>(
+  final res = await showGlassDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
       title: const Text('连接重试间隔'),
@@ -818,7 +818,7 @@ void _showProxyDialog(BuildContext context) {
     GStorage.setting.put(SettingBoxKey.systemProxyPort, portController.text);
   }
 
-  showDialog(
+  showGlassDialog(
     context: context,
     builder: (context) => GlassAdaptive(
       material: (context) => GlassAlertDialog(

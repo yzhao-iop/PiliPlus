@@ -130,7 +130,7 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
 
   Widget _itemWidget(ThemeData theme, int index, PgcReviewItemModel item) {
     final author = item.author!;
-    void showMore() => showDialog(
+    void showMore() => showGlassDialog(
       context: context,
       builder: (context) => GlassSimpleDialog(
         clipBehavior: Clip.hardEdge,

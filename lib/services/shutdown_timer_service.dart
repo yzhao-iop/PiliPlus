@@ -184,7 +184,7 @@ class ShutdownTimerService {
     final hourController = FixedExtentScrollController(initialItem: hour);
     final minuteController = FixedExtentScrollController(initialItem: minute);
 
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (context) => GlassAlertDialog(
         contentPadding: const .fromLTRB(20, 6, 20, 0),

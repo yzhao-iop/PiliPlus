@@ -98,7 +98,7 @@ class _MemberOpusState extends State<MemberOpus>
                 ),
                 child: GlassExtendedFab(
                   tooltip: '筛选',
-                  onPressed: () => showDialog(
+                  onPressed: () => showGlassDialog(
                     context: context,
                     builder: (context) => GlassAdaptive(
                       material: (context) => GlassSimpleDialog(

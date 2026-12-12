@@ -117,7 +117,7 @@ class _PgcReviewPageState extends State<PgcReviewPage>
         ),
         child: GlassFab(
           tooltip: '写影评',
-          onPressed: () => showDialog(
+          onPressed: () => showGlassDialog(
             context: context,
             builder: (context) => GlassSimpleDialog(
               clipBehavior: Clip.hardEdge,

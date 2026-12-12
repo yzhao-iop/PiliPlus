@@ -209,7 +209,7 @@ class VideoPopupMenu extends StatelessWidget {
                           );
                         }
 
-                        showDialog(
+                        showGlassDialog(
                           context: context,
                           builder: (context) {
                             return GlassSimpleDialog(
@@ -267,7 +267,7 @@ class VideoPopupMenu extends StatelessWidget {
                           },
                         );
                       } else {
-                        showDialog(
+                        showGlassDialog(
                           context: context,
                           builder: (context) => GlassSimpleDialog(
                             contentPadding: const .all(24),
@@ -329,7 +329,7 @@ class VideoPopupMenu extends StatelessWidget {
                   _VideoCustomAction(
                     '拉黑：${videoItem.owner.name}',
                     const Icon(MdiIcons.cancel, size: 16),
-                    () => showDialog(
+                    () => showGlassDialog(
                       context: context,
                       builder: (context) {
                         return GlassAlertDialog(

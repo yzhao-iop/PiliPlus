@@ -132,7 +132,7 @@ class PostPanel extends CommonSlidePage {
                   ],
                 );
                 if (PlatformUtils.isDesktop || MediaQuery.isTabletOf(context)) {
-                  res = await showDialog<String>(
+                  res = await showGlassDialog<String>(
                     context: context,
                     builder: (context) => GlassAdaptive(
                       material: (context) => GlassAlertDialog(
@@ -338,7 +338,7 @@ class _PostPanelState extends State<PostPanel>
               ),
               child: GlassFab(
                 tooltip: '提交',
-                onPressed: () => showDialog(
+                onPressed: () => showGlassDialog(
                   context: context,
                   builder: (context) => GlassAlertDialog(
                     title: const Text('确定无误再提交'),

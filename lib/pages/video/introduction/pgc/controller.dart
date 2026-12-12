@@ -152,7 +152,7 @@ class PgcIntroController extends CommonIntroController {
   void actionShareVideo(BuildContext context) {
     String videoUrl =
         '${HttpString.baseUrl}/bangumi/play/ep$epId${videoDetailCtr.playedTimePos(false)}';
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (_) => GlassSimpleDialog(
         clipBehavior: Clip.hardEdge,

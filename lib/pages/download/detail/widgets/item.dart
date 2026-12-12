@@ -54,7 +54,7 @@ class DetailItem extends StatelessWidget {
   final bool? checked;
   final ValueChanged<BiliDownloadEntryInfo>? onSelect;
 
-  void showSegmentsDetail(BuildContext context) => showDialog(
+  void showSegmentsDetail(BuildContext context) => showGlassDialog(
     context: context,
     builder: (context) => GlassAdaptive(
       material: (context) => GlassSimpleDialog(
@@ -108,7 +108,7 @@ class DetailItem extends StatelessWidget {
     final canDel = onDelete != null;
     final enableMultiSelect = controller.enableMultiSelect.value;
     void onLongPress() => canDel && !enableMultiSelect
-        ? showDialog(
+        ? showGlassDialog(
             context: context,
             builder: (context) => GlassSimpleDialog(
               clipBehavior: Clip.hardEdge,

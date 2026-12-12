@@ -620,7 +620,7 @@ class AudioController extends GetxController
     final audioUrl = isUgc
         ? '${HttpString.baseUrl}/video/${IdUtils.av2bv(oid.toInt())}'
         : '${HttpString.baseUrl}/audio/au$oid';
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (_) => GlassSimpleDialog(
         clipBehavior: Clip.hardEdge,

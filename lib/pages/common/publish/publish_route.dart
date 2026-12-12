@@ -13,14 +13,16 @@ class PublishRoute<T> extends PopupRoute<T> {
     this._transitionBuilder,
     super.settings,
   }) : transitionDuration =
-           transitionDuration ??
            // While glass is on, the rise sits on the same clock as the
-           // popovers and modal sheets; the stock route keeps its own timing.
+           // popovers, dialogs and modal sheets, and a caller's own 120-400 ms
+           // fade would put a second tempo back into the app; the stock route
+           // keeps whatever timing the caller asked for.
            (GlassEffect.isActive
                ? GlassMotion.scaleDuration(GlassMotion.bottomRiseDuration)
-               : (PlatformUtils.isDesktop
-                     ? const Duration(milliseconds: 400)
-                     : const Duration(milliseconds: 500)));
+               : transitionDuration ??
+                     (PlatformUtils.isDesktop
+                         ? const Duration(milliseconds: 400)
+                         : const Duration(milliseconds: 500)));
 
   final RoutePageBuilder pageBuilder;
 
@@ -58,9 +60,6 @@ class PublishRoute<T> extends PopupRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (_transitionBuilder != null) {
-      return _transitionBuilder(context, animation, secondaryAnimation, child);
-    }
     // The rise shares the popovers' curve while glass is on; the stock route
     // is a linear slide.
     final Animation<double> curved = GlassEffect.isActive
@@ -70,6 +69,12 @@ class PublishRoute<T> extends PopupRoute<T> {
             reverseCurve: Curves.easeOutQuart.flipped,
           )
         : animation;
+    // A caller that supplies its own transition keeps its geometry — a
+    // right-side sheet still slides in from the right — but it rides the same
+    // curve as everything else.
+    if (_transitionBuilder != null) {
+      return _transitionBuilder(context, curved, secondaryAnimation, child);
+    }
     return SlideTransition(
       position: curved.drive(
         Tween<Offset>(

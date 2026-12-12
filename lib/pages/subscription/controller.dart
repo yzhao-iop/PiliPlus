@@ -30,7 +30,7 @@ class SubController extends CommonListController<SubData, SubItemModel> {
 
   // 取消订阅
   void cancelSub(SubItemModel subFolderItem) {
-    showDialog(
+    showGlassDialog(
       context: Get.context!,
       builder: (context) => GlassAlertDialog(
         title: const Text('提示'),

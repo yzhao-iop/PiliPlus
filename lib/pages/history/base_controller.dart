@@ -17,7 +17,7 @@ class HistoryBaseController extends GetxController {
 
   // 清空观看历史
   void onClearHistory(BuildContext context, VoidCallback onSuccess) {
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (context) => GlassAlertDialog(
         title: const Text('提示'),
@@ -53,7 +53,7 @@ class HistoryBaseController extends GetxController {
   // 暂停观看历史
   void onPauseHistory(BuildContext context) {
     final pauseStatus = !this.pauseStatus.value;
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (context) => GlassAlertDialog(
         title: const Text('提示'),

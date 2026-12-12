@@ -290,7 +290,7 @@ class _LoginPageState extends State<LoginPage> {
               onPressed: () {
                 //https://passport.bilibili.com/h5-app/passport/login/findPassword
                 //https://passport.bilibili.com/passport/findPassword
-                showDialog(
+                showGlassDialog(
                   context: context,
                   builder: (context) => GlassAdaptive(
                     material: (context) => GlassSimpleDialog(

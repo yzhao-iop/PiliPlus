@@ -49,7 +49,7 @@ Future<void> showMemberReportDialog(
     icon: const Icon(MdiIcons.web),
   );
 
-  return showDialog(
+  return showGlassDialog(
     context: context,
     builder: (context) {
       final theme = Theme.of(context);

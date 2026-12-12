@@ -24,7 +24,7 @@ Future<String?> showSponsorBlockServerPicker(
   required String current,
   bool allowDisable = false,
   TextStyle? titleStyle,
-}) => showDialog<String>(
+}) => showGlassDialog<String>(
   context: context,
   builder: (_) => _ServerPickerDialog(
     current: current,

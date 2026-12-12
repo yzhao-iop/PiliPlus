@@ -414,7 +414,7 @@ class AuthorPanel extends StatelessWidget {
                       );
                       if (res case Success(:final response)) {
                         if (context.mounted) {
-                          showDialog(
+                          showGlassDialog(
                             context: context,
                             builder: (context) {
                               final selection = response.upReplySelection;
@@ -514,7 +514,7 @@ class AuthorPanel extends StatelessWidget {
                         }
                       }
 
-                      showDialog(
+                      showGlassDialog(
                         context: context,
                         builder: (context) => GlassAdaptive(
                           material: (context) => GlassSimpleDialog(

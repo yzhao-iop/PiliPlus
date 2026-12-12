@@ -74,7 +74,7 @@ Future<void> importFromClipBoard<T>(
       );
       late TextSpanRenderer renderer;
       bool? isDarkMode;
-      executeImport = await showDialog<bool>(
+      executeImport = await showGlassDialog<bool>(
         context: context,
         builder: (context) {
           final colorScheme = ColorScheme.of(context);
@@ -156,7 +156,7 @@ void importFromInput<T>(
   late T json;
   String? forceErrorText;
 
-  showDialog(
+  showGlassDialog(
     context: context,
     builder: (context) => GlassAdaptive(
       material: (context) => GlassAlertDialog(
@@ -352,7 +352,7 @@ Future<void> _importAllDataFromArchive(BuildContext context) async {
     ),
   ];
 
-  final res = await showDialog<bool>(
+  final res = await showGlassDialog<bool>(
     context: context,
     builder: (context) => GlassAlertDialog(
       title: const Text('导入所有数据？'),
@@ -368,7 +368,7 @@ Future<void> _importAllDataFromArchive(BuildContext context) async {
       bytes,
       onWarning: (warning) async {
         if (!context.mounted) return false;
-        return await showDialog<bool>(
+        return await showGlassDialog<bool>(
               context: context,
               builder: (context) => GlassAlertDialog(
                 title: const Text('注意'),
@@ -389,7 +389,7 @@ Future<void> _importAllDataFromArchive(BuildContext context) async {
 
 Future<void> showDataImportExportDialog(BuildContext context) {
   final pageContext = context;
-  return showDialog(
+  return showGlassDialog(
     context: context,
     builder: (context) => GlassSimpleDialog(
       clipBehavior: .hardEdge,
@@ -420,7 +420,7 @@ Future<void> showImportExportDialog<T>(
   required ValueGetter<String> onExport,
   required FutureOr<void> Function(T json) onImport,
   required ValueGetter<String> localFileName,
-}) => showDialog(
+}) => showGlassDialog(
   context: context,
   builder: (context) {
     return GlassSimpleDialog(

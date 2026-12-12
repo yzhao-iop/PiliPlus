@@ -267,7 +267,7 @@ Commit Hash: ${BuildConfig.commitHash}''',
           ListTile(
             title: const Text('重置所有设置'),
             leading: const Icon(Icons.settings_backup_restore_outlined),
-            onTap: () => showDialog(
+            onTap: () => showGlassDialog(
               context: context,
               builder: (context) {
                 return GlassSimpleDialog(

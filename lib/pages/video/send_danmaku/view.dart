@@ -436,7 +436,7 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
   }
 
   void _showColorPicker() {
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (context) => GlassAlertDialog(
         clipBehavior: Clip.hardEdge,

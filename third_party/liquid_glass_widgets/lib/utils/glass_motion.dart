@@ -21,6 +21,13 @@ abstract final class GlassMotion {
   /// sheet, a composer and the popovers they sit beside all read as one app.
   static const Duration bottomRiseDuration = Duration(milliseconds: 380);
 
+  /// The base duration of a glass dialog — a platter that grows out of the
+  /// touch that opened it — before [durationScale] is applied.
+  ///
+  /// Matches the package's own confirmation-dialog route at
+  /// `MorphSpeed.normal`, so an alert and a menu read as one app.
+  static const Duration dialogRiseDuration = Duration(milliseconds: 360);
+
   /// [base] stretched by [durationScale], for motion that lives on a Flutter
   /// route rather than on a morph controller.
   ///

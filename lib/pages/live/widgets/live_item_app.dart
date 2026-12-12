@@ -98,7 +98,7 @@ class LiveCardVApp extends StatelessWidget {
                 );
 
                 final feedback = item.feedback!;
-                showDialog(
+                showGlassDialog(
                   context: context,
                   builder: (context) {
                     return GlassSimpleDialog(

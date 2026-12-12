@@ -570,7 +570,7 @@ void _showQualityDialog({
   required int initValue,
   required ValueChanged<int> onChanged,
 }) {
-  showDialog<double>(
+  showGlassDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
       value: initValue.toDouble(),
@@ -601,7 +601,7 @@ void _showUiScaleDialog(
     text: uiScale.toStringAsFixed(2),
   );
 
-  showDialog(
+  showGlassDialog(
     context: context,
     builder: (context) => GlassAdaptive(
       material: (context) => GlassAlertDialog(
@@ -802,7 +802,7 @@ void _showSpringDialog(BuildContext context, _) {
     springDescription[2] = damping.toString();
   }
 
-  showDialog(
+  showGlassDialog(
     context: context,
     builder: (context) => GlassAdaptive(
       material: (context) => GlassAlertDialog(
@@ -994,7 +994,7 @@ Future<void> _showCardWidthDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<(double, double)>(
+  final res = await showGlassDialog<(double, double)>(
     context: context,
     builder: (context) => DualSliderDialog(
       title: const Text('列表最大列宽度（默认240dp）'),
@@ -1042,7 +1042,7 @@ Future<void> _showMsgUnReadDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<Set<MsgUnReadType>>(
+  final res = await showGlassDialog<Set<MsgUnReadType>>(
     context: context,
     builder: (context) => MultiSelectDialog<MsgUnReadType>(
       title: '消息未读类型',
@@ -1069,7 +1069,7 @@ void _showReduceColorDialog(
   VoidCallback setState,
 ) {
   final reduceLuxColor = Pref.reduceLuxColor;
-  showDialog(
+  showGlassDialog(
     context: context,
     builder: (context) {
       void onColorChanged(Color? color) {
@@ -1140,7 +1140,7 @@ Future<void> _showToastDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<double>(
+  final res = await showGlassDialog<double>(
     context: context,
     builder: (context) => SliderDialog(
       title: const Text('Toast不透明度'),
@@ -1219,7 +1219,7 @@ Future<void> _showMineTabsDialog(
   BuildContext context,
   VoidCallback setState,
 ) async {
-  final res = await showDialog<List<MineTabType>>(
+  final res = await showGlassDialog<List<MineTabType>>(
     context: context,
     builder: (context) => OrderedMultiSelectDialog<MineTabType>(
       title: const Text('我的页卡片'),

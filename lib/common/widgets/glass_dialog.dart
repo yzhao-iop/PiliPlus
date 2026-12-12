@@ -1,9 +1,69 @@
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:flutter/gestures.dart' show GestureBinding, PointerDownEvent;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:liquid_glass_widgets/utils/glass_motion.dart';
 import 'package:material_ui/material_ui.dart';
 
 const double _glassDialogRadius = GlassRadii.platter;
+
+/// Drop-in [showDialog] that puts the dialog on the app's motion clock.
+///
+/// Material's dialog route enters and leaves on a fixed 150 ms fade that never
+/// reads [GlassMotion.durationScale], which left dialogs running on a second
+/// clock beside the popovers and the sheets. While the effect is on, only the
+/// route's duration and curve change: the barrier, theme capture, safe area
+/// and semantics stay Material's own, and `_GlassDialogEntrance` drives the
+/// platter's grow from the same animation.
+///
+/// With the effect off this is exactly [showDialog] — same route, same 150 ms
+/// Material fade — so the MD3 app is untouched.
+Future<T?> showGlassDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+  Color? barrierColor,
+  String? barrierLabel,
+  bool useSafeArea = true,
+  bool useRootNavigator = true,
+  RouteSettings? routeSettings,
+  Offset? anchorPoint,
+  TraversalEdgeBehavior? traversalEdgeBehavior,
+  bool fullscreenDialog = false,
+  bool? requestFocus,
+  AnimationStyle? animationStyle,
+}) {
+  return showDialog<T>(
+    context: context,
+    builder: builder,
+    barrierDismissible: barrierDismissible,
+    barrierColor: barrierColor,
+    barrierLabel: barrierLabel,
+    useSafeArea: useSafeArea,
+    useRootNavigator: useRootNavigator,
+    routeSettings: routeSettings,
+    anchorPoint: anchorPoint,
+    traversalEdgeBehavior: traversalEdgeBehavior,
+    fullscreenDialog: fullscreenDialog,
+    requestFocus: requestFocus,
+    // A caller that already picked a style keeps it; otherwise the glass
+    // clock applies while the effect is on and Material's own timing stays
+    // when it is off.
+    animationStyle:
+        animationStyle ?? (GlassEffect.isActive ? _glassDialogStyle() : null),
+  );
+}
+
+/// The dialog's place on the clock: the confirmation dialog's 360 ms base on
+/// the shared curve.
+///
+/// Built per call because the speed setting can change while the app runs.
+/// `DialogRoute` keeps one duration for both directions, so the exit is as
+/// long as the entrance; the fade is pure opacity, no extra layer.
+AnimationStyle _glassDialogStyle() => AnimationStyle(
+  duration: GlassMotion.scaleDuration(GlassMotion.dialogRiseDuration),
+  curve: Curves.easeOutQuart,
+  reverseCurve: Curves.easeOutQuart.flipped,
+);
 
 /// Drop-in replacements for [AlertDialog] and [SimpleDialog] that render the
 /// iOS 26/27 glass platter while [GlassEffect] is on.
@@ -491,11 +551,16 @@ Widget _glassDialogPlatter({
 
 /// Grows a dialog out of the point that was last touched.
 ///
-/// Material's dialog route is a 150 ms cross-fade, which reads as the platter
-/// simply popping into the middle of the screen. This owns a slightly longer
-/// entrance instead and travels from the touch point to the dialog's resting
-/// place while scaling up, so the window appears to come from the row that
-/// opened it.
+/// Material's dialog route is a plain cross-fade, which reads as the platter
+/// simply popping into the middle of the screen. This travels from the touch
+/// point to the dialog's resting place while scaling up, so the window appears
+/// to come from the row that opened it.
+///
+/// It reads the route's own animation rather than owning a controller, so the
+/// grow and the route's fade are one motion on one clock: [showGlassDialog]
+/// stretches that animation to [GlassMotion.dialogRiseDuration] while the
+/// effect is on, and a dialog pushed by anything else simply inherits that
+/// route's timing.
 class _GlassDialogEntrance extends StatefulWidget {
   const _GlassDialogEntrance({required this.builder});
 
@@ -506,64 +571,26 @@ class _GlassDialogEntrance extends StatefulWidget {
   State<_GlassDialogEntrance> createState() => _GlassDialogEntranceState();
 }
 
-class _GlassDialogEntranceState extends State<_GlassDialogEntrance>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 320),
-  );
-
-  Animation<double>? _routeAnimation;
-
+class _GlassDialogEntranceState extends State<_GlassDialogEntrance> {
   /// Fixed at mount: the finger that opened this dialog is the one the
   /// platter grows out of, even if the content rebuilds mid-flight.
   late final Offset? _origin = _DialogTouchOrigin.fresh();
 
   @override
-  void initState() {
-    super.initState();
-    _controller.forward();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final route = ModalRoute.of(context)?.animation;
-    if (route == _routeAnimation) return;
-    _routeAnimation?.removeStatusListener(_onRouteStatus);
-    _routeAnimation = route;
-    route?.addStatusListener(_onRouteStatus);
-  }
-
-  /// The route is the only thing that knows the dialog is closing, and it
-  /// reverses over 150 ms, so the exit is folded into that window rather than
-  /// running the entrance's length and being cut off by the dispose.
-  void _onRouteStatus(AnimationStatus status) {
-    if (status == AnimationStatus.reverse && _controller.value > 0) {
-      _controller.duration = const Duration(milliseconds: 150);
-      _controller.reverse();
-    }
-  }
-
-  @override
-  void dispose() {
-    _routeAnimation?.removeStatusListener(_onRouteStatus);
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final animation =
+        ModalRoute.of(context)?.animation ??
+        const AlwaysStoppedAnimation<double>(1.0);
     final origin = _origin;
     final centre = MediaQuery.sizeOf(context).center(Offset.zero);
     final travel = origin == null ? Offset.zero : origin - centre;
     return AnimatedBuilder(
-      animation: _controller,
+      animation: animation,
       // Built once, not per frame: the dialog subtree must not rebuild 60
       // times for one entrance.
-      child: widget.builder(context, _controller),
+      child: widget.builder(context, animation),
       builder: (context, child) {
-        final t = Curves.easeOutCubic.transform(_controller.value);
+        final t = Curves.easeOutQuart.transform(animation.value);
         // Scaling the full-screen `Dialog` box scales the centred platter
         // about the screen centre, which is where it comes to rest.
         return Transform.translate(

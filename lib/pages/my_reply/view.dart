@@ -202,7 +202,7 @@ class _MyReplyState extends State<MyReply> with DynMixin {
       exportToLocalFile(onExport: _onExport, localFileName: () => 'reply');
     }
 
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (context) => GlassAdaptive(
         material: (context) => GlassSimpleDialog(
@@ -260,7 +260,7 @@ class _MyReplyState extends State<MyReply> with DynMixin {
       importFromLocalFile<List<dynamic>>(onImport: _onImport);
     }
 
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (context) => GlassAdaptive(
         material: (context) => GlassSimpleDialog(

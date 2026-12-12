@@ -1332,7 +1332,7 @@ class ReplyItemGrpc extends StatelessWidget {
             titleColor: errorColor,
             onTap: () async {
               Get.back();
-              bool? isDelete = await showDialog<bool>(
+              bool? isDelete = await showGlassDialog<bool>(
                 context: context,
                 builder: (context) {
                   final colorScheme = ColorScheme.of(context);

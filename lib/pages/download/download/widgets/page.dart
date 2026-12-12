@@ -51,7 +51,7 @@ class PageInfoItem<T extends MultiSelectData> extends StatelessWidget {
 
     void onLongPress() => enableMultiSelect
         ? null
-        : showDialog(
+        : showGlassDialog(
             context: context,
             builder: (context) => GlassSimpleDialog(
               clipBehavior: Clip.hardEdge,

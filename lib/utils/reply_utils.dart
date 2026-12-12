@@ -111,7 +111,7 @@ abstract final class ReplyUtils {
       await Future.pause(const Duration(seconds: 8));
     }
     void showReplyCheckResult(String message, {bool isBan = false}) {
-      showDialog(
+      showGlassDialog(
         context: Get.context!,
         barrierDismissible: isManual,
         builder: (context) {

@@ -199,7 +199,7 @@ class _LikeMePageState extends State<LikeMePage> {
         ),
       );
     }
-    void onLongPress() => showDialog(
+    void onLongPress() => showGlassDialog(
       context: context,
       builder: (context) {
         final isNotice = item.noticeState == 0;

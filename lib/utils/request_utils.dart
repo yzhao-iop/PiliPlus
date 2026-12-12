@@ -160,7 +160,7 @@ abstract final class RequestUtils {
       if (context.mounted) {
         bool isSpecialFollowed = followStatus!.special == 1;
         String text = isSpecialFollowed ? '移除特别关注' : '加入特别关注';
-        showDialog(
+        showGlassDialog(
           context: context,
           builder: (context) => GlassSimpleDialog(
             clipBehavior: Clip.hardEdge,
@@ -322,7 +322,7 @@ abstract final class RequestUtils {
             clearCookie: true,
           );
           final isSuccess = res.isSuccess;
-          showDialog(
+          showGlassDialog(
             context: Get.context!,
             barrierDismissible: isManual,
             builder: (context) {
@@ -484,7 +484,7 @@ abstract final class RequestUtils {
           }
         }
 
-        showDialog(
+        showGlassDialog(
           context: context,
           builder: (context) {
             return GlassAdaptive(
@@ -636,7 +636,7 @@ abstract final class RequestUtils {
     final res = await UserHttp.getUserRealName(mid);
     if (res case Success(:final response)) {
       final show = !response.name.isNullOrEmpty;
-      showDialog(
+      showGlassDialog(
         context: Get.context!,
         builder: (context) => GlassAlertDialog(
           title: SelectionText(

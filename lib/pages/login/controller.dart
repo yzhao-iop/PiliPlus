@@ -408,7 +408,7 @@ class LoginPageController extends GetxController
           Get.back();
         }
 
-        showDialog(
+        showGlassDialog(
           context: Get.context!,
           builder: (context) => GlassAdaptive(
             material: (context) => GlassAlertDialog(
@@ -748,7 +748,7 @@ class LoginPageController extends GetxController
       ),
     };
     bool quickSelect = selectAccount.every((e) => e == selectAccount.first);
-    return showDialog(
+    return showGlassDialog(
       context: parentContext,
       builder: (context) {
         final colorScheme = ColorScheme.of(context);

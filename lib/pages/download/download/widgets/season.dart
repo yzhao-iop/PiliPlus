@@ -50,7 +50,7 @@ class SeasonInfoItem extends StatelessWidget {
 
     void onLongPress() => enableMultiSelect
         ? null
-        : showDialog(
+        : showGlassDialog(
             context: context,
             builder: (context) => GlassSimpleDialog(
               clipBehavior: Clip.hardEdge,

@@ -199,7 +199,7 @@ class MemberController extends CommonDataController<SpaceData, SpaceData?>
       SmartDialog.showToast('屏蔽成功');
       return;
     }
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (context) => GlassAlertDialog(
         title: const Text('提示'),

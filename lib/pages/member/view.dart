@@ -638,7 +638,7 @@ class _MemberPageState extends State<MemberPage> {
   Future<void> _showFollowTime() async {
     void onShow() {
       if (!mounted) return;
-      showDialog(
+      showGlassDialog(
         context: context,
         builder: (context) => GlassAlertDialog(
           title: Text(_userController.username ?? ''),

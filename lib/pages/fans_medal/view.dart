@@ -276,7 +276,7 @@ class _FansMedalPageState extends State<FansMedalPage> with MedalSettingMixin {
 
   void _onDel(FansMedalItem item, MedalWidget medalWidget) {
     bool checked = false;
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (context) {
         final colorScheme = ColorScheme.of(context);

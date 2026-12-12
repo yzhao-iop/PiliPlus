@@ -67,7 +67,7 @@ mixin LiveMedalMixin<T extends StatefulWidget>
     switch (medalController.loadingState.rawValue) {
       case Success(:final response):
         if (response != null && response.isNotEmpty) {
-          showDialog(
+          showGlassDialog(
             context: context,
             builder: (context) => Theme(
               data: ThemeUtils.darkTheme,

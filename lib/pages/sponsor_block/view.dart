@@ -72,7 +72,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     final progress = ValueNotifier<double?>(null);
     var importing = false;
     var dialogOpen = true;
-    showDialog(
+    showGlassDialog(
       context: context,
       barrierDismissible: false,
       builder: (_) => GlassAlertDialog(
@@ -452,7 +452,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
 
   void _showLocalDbDialog(ThemeData theme, TextStyle titleStyle) {
     final status = _localDbStatus;
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (_) => GlassAlertDialog(
         title: Text('本地数据库', style: titleStyle),
@@ -539,7 +539,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     Color color,
     Pair<SegmentType, SkipType> item,
   ) {
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (_) => GlassAlertDialog(
         clipBehavior: Clip.hardEdge,

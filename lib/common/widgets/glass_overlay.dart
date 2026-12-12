@@ -568,7 +568,7 @@ Future<String?> showGlassInputDialog({
   bool Function(String value)? onConfirm,
 }) {
   final controller = TextEditingController(text: initialValue);
-  return showDialog<String>(
+  return showGlassDialog<String>(
     context: context,
     builder: (dialogContext) {
       void submit() {

@@ -207,7 +207,7 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                     }
                   }
 
-                  showDialog(
+                  showGlassDialog(
                     context: context,
                     builder: (context) => GlassAdaptive(
                       material: (context) => GlassAlertDialog(

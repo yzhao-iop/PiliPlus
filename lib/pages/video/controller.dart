@@ -1587,7 +1587,7 @@ class VideoDetailController extends GetxController
         border: const OutlineInputBorder(),
       ),
     );
-    showDialog(
+    showGlassDialog(
       context: Get.context!,
       builder: (context) => GlassAdaptive(
         material: (context) => GlassAlertDialog(

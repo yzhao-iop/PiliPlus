@@ -229,7 +229,7 @@ class _WhisperDetailPageState
 
   void onLongPress(int index, Msg item, bool isOwner) {
     Feedback.forLongPress(context);
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (context) => GlassAdaptive(
         material: (context) => GlassAlertDialog(

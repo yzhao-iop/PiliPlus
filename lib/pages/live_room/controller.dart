@@ -258,7 +258,7 @@ class LiveRoomController extends GetxController
   }
 
   void _showDialog(String title) {
-    showDialog(
+    showGlassDialog(
       context: Get.context!,
       builder: (_) => GlassAlertDialog(
         title: Text(title),

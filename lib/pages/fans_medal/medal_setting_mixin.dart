@@ -16,7 +16,7 @@ mixin MedalSettingMixin<T extends StatefulWidget> on State<T> {
       if (!res || !mounted) return;
     }
     final config = medalController.config!;
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (context) {
         void onChanged(String key, bool value) => medalController

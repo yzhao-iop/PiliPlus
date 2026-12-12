@@ -423,7 +423,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
         Utils.copyText('$videoUrl$playedTimePos');
       },
     );
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (_) => GlassAdaptive(
         material: (_) => GlassSimpleDialog(

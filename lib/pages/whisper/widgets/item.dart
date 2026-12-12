@@ -82,7 +82,7 @@ class WhisperSessionItem extends StatelessWidget {
               alpha: theme.isDark ? 0.4 : 0.8,
             )
           : null,
-      onLongPress: () => showDialog(
+      onLongPress: () => showGlassDialog(
         context: context,
         builder: (_) => GlassSimpleDialog(
           clipBehavior: .hardEdge,

@@ -544,7 +544,7 @@ class _GalleryViewerState extends State<GalleryViewer>
     final item = widget.sources[_currIndex.value];
     if (item.sourceType == .fileImage) return;
     HapticFeedback.mediumImpact();
-    showDialog(
+    showGlassDialog(
       context: context,
       builder: (context) => GlassSimpleDialog(
         clipBehavior: Clip.hardEdge,

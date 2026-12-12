@@ -94,7 +94,7 @@ class _BubblePageState extends State<BubblePage>
               if (item != null) {
                 return GlassExtendedFab(
                   tooltip: '排序',
-                  onPressed: () => showDialog(
+                  onPressed: () => showGlassDialog(
                     context: context,
                     builder: (context) => GlassAdaptive(
                       material: (context) => GlassSimpleDialog(
