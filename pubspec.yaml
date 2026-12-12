@@ -181,6 +181,8 @@ dependencies:
   window_manager: ^0.6.0
 
 dependency_overrides:
+  liquid_glass_widgets:
+    path: third_party/liquid_glass_widgets
   flutter_inappwebview_android:
     git:
       url: https://github.com/bggRGjQaUbCoE/flutter_inappwebview.git
