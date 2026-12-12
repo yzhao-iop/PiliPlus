@@ -66,7 +66,7 @@ Mac 到位后, 2.1 与 2.2 可以不再依赖 CI 排队, 直接本机构建并�
 
 ## 4. 执行顺序
 
-1. 先收尾 Android 侧: 图标切换, 透明度滑块, 设置项二级菜单, 卡顿排查.
+1. 先收尾 Android 侧: 图标切换, 透明度滑块, 设置项二级菜单, 卡顿排查. 二级菜单与控件的具体做法见 [glass-ui-refactor-plan.md](glass-ui-refactor-plan.md).
 2. iOS/iPadOS: 补 `CFBundleAlternateIcons` 与 `setAlternateIconName` 通道, 图标选择界面在 iOS 上隐藏档位并注明不适配.
 3. macOS: 图标运行时生成 + 系统材质.
 4. Windows: `.ico` 与 Mica/Acrylic.
