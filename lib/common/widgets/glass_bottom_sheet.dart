@@ -102,15 +102,15 @@ Future<T?> showGlassModalBottomSheet<T>({
         child: Material(
           type: MaterialType.transparency,
           child: ListTileTheme.merge(
-            data: const ListTileThemeData(
-              minTileHeight: GlassOverlayMetrics.rowHeight,
-              minLeadingWidth: 0,
-              contentPadding: GlassOverlayMetrics.rowPadding,
-              horizontalTitleGap: GlassOverlayMetrics.iconGap,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(
-                  Radius.circular(GlassOverlayMetrics.rowRadius),
-                ),
+            // `merge` takes the fields, not a `ListTileThemeData`: the sheet
+            // keeps the app-wide tile theme and only takes the glass geometry.
+            minTileHeight: GlassOverlayMetrics.rowHeight,
+            minLeadingWidth: 0,
+            contentPadding: GlassOverlayMetrics.rowPadding,
+            horizontalTitleGap: GlassOverlayMetrics.iconGap,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(
+                Radius.circular(GlassOverlayMetrics.rowRadius),
               ),
             ),
             child: builder(context),

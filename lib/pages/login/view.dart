@@ -354,7 +354,7 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         SettingOverlayRow(
                           title: '找回密码（手机版）',
-                          icon: Icons.smartphone_outlined,
+                          icon: const Icon(Icons.smartphone_outlined),
                           // Wrapped, not ellipsised: the URL is longer than the
                           // popover is wide and the whole point of the row is
                           // to show where it goes.
@@ -374,7 +374,7 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         SettingOverlayRow(
                           title: '找回密码（电脑版）',
-                          icon: Icons.desktop_windows_outlined,
+                          icon: const Icon(Icons.desktop_windows_outlined),
                           subtitleWidget: const Text(
                             'https://passport.bilibili.com/pc/passport/findPassword',
                           ),
