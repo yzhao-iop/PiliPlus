@@ -70,7 +70,7 @@ class GlassPopupMenuButton<T> extends StatelessWidget {
         if (!enabled) {
           return Opacity(opacity: 0.5, child: trigger);
         }
-        final items = buildGlassMenuItems<T>(
+        final layout = buildGlassMenu<T>(
           context,
           itemBuilder(context),
           initialValue: initialValue,
@@ -80,13 +80,13 @@ class GlassPopupMenuButton<T> extends StatelessWidget {
           trigger: trigger,
           semanticLabel: tooltip ?? '菜单',
           autoAdjustToScreen: true,
-          menuPadding: const EdgeInsets.all(12),
-          menuWidth: glassMenuWidth(context, items),
+          menuPadding: GlassOverlayMetrics.platterPadding,
+          menuWidth: layout.width,
           menuBorderRadius: GlassRadii.platter,
           settings: glassOverlaySettings(context),
           quality: GlassQuality.standard,
           morphSpeed: MorphSpeed.fast,
-          items: items,
+          items: layout.items,
         );
         if (tooltip == null) {
           return menu;
@@ -123,7 +123,20 @@ class GlassPopupMenuButton<T> extends StatelessWidget {
   }
 }
 
-/// Converts Material [PopupMenuEntry] rows into glass menu rows.
+/// A menu's rows together with the platter width they need.
+///
+/// The two cannot be computed apart: a label wider than the platter wraps to a
+/// second line, and a wrapped row is taller, which the menu's height budget
+/// reads from the row itself.
+class GlassMenuLayout {
+  const GlassMenuLayout({required this.items, required this.width});
+
+  final List<Widget> items;
+  final double width;
+}
+
+/// Converts Material [PopupMenuEntry] rows into glass menu rows, sized to fit
+/// the widest label.
 ///
 /// Shared by [GlassPopupMenuButton] and `PopupListTile` so every menu in the
 /// app is built the same way. Dividers must become [GlassMenuDivider], not a
@@ -132,12 +145,71 @@ class GlassPopupMenuButton<T> extends StatelessWidget {
 /// [GlassMenuLabel] and otherwise assumes 44. A bare divider renders ~11, so
 /// every item after it would be unresponsive on its label and only react a
 /// row lower.
-List<Widget> buildGlassMenuItems<T>(
+///
+/// The width is fitted rather than fixed, mirroring the package's own row
+/// measurement (24 list padding + 32 item padding + icon slot + trailing
+/// slot), clamped to the range where a context menu still reads as one. A
+/// label that still does not fit at the cap wraps instead of being cut: a
+/// settings menu shows the value the row is set to, so the whole label has to
+/// stay readable.
+GlassMenuLayout buildGlassMenu<T>(
   BuildContext context,
   List<PopupMenuEntry<T>> entries, {
   T? initialValue,
   required void Function(T value) onSelected,
 }) {
+  const listPadding = 24.0;
+  const itemPadding = 32.0;
+  final textScaler = MediaQuery.textScalerOf(context);
+  final textDirection = Directionality.of(context);
+  final boldText = MediaQuery.boldTextOf(context);
+  // Rows render with the menu's title style, so measure with it too; the
+  // inherited style is a different size and would under-fit every platter.
+  var style = DefaultTextStyle.of(context).style.merge(
+    const TextStyle(fontSize: GlassOverlayMetrics.titleSize),
+  );
+  if (boldText) {
+    style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
+  }
+
+  double measure(String text) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: textDirection,
+      textScaler: textScaler,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  double slotsOf(PopupMenuItem<T> entry) {
+    final leading = _iconOf(entry.child) == null
+        ? 0.0
+        : GlassOverlayMetrics.iconSize + GlassOverlayMetrics.iconGap;
+    final value = entry.value;
+    final checked =
+        (value != null && value == initialValue) ||
+        (entry is CheckedPopupMenuItem<T> && entry.checked);
+    return leading + (checked ? GlassOverlayMetrics.checkSize : 0.0);
+  }
+
+  var widest = 0.0;
+  for (final entry in entries) {
+    if (entry is! PopupMenuItem<T>) {
+      continue;
+    }
+    final natural =
+        measure(_textOf(entry.child) ?? '') +
+        listPadding +
+        itemPadding +
+        slotsOf(entry);
+    if (natural > widest) {
+      widest = natural;
+    }
+  }
+  final width = widest.clamp(180.0, 320.0);
   final dividerColor = Theme.of(context).dividerColor.withValues(alpha: .12);
   final items = <Widget>[];
   for (final entry in entries) {
@@ -150,66 +222,27 @@ List<Widget> buildGlassMenuItems<T>(
         ),
       );
     } else if (entry is PopupMenuItem<T>) {
-      items.add(_glassItem(entry, initialValue, onSelected));
+      items.add(
+        _glassItem(
+          entry,
+          initialValue,
+          onSelected,
+          available: width - listPadding - itemPadding - slotsOf(entry),
+          measure: measure,
+        ),
+      );
     }
   }
-  return items;
-}
-
-/// Fits the glass platter to the widest label instead of the package's fixed
-/// 250dp, which leaves a short Chinese menu looking like an empty second
-/// column. Mirrors the package's own row measurement (24 list padding + 32
-/// item padding + icon slot + trailing slot), clamped to the range where a
-/// context menu still reads as one.
-double glassMenuWidth(BuildContext context, List<Widget> items) {
-  const listPadding = 24.0;
-  const itemPadding = 32.0;
-  final textScaler = MediaQuery.textScalerOf(context);
-  final textDirection = Directionality.of(context);
-  final baseStyle = DefaultTextStyle.of(context).style;
-  final boldText = MediaQuery.boldTextOf(context);
-  var widest = 0.0;
-  for (final item in items) {
-    if (item is! GlassMenuItem) {
-      continue;
-    }
-    final rawStyle = item.titleStyle;
-    var style = rawStyle == null
-        ? baseStyle
-        : (rawStyle.inherit ? baseStyle.merge(rawStyle) : rawStyle);
-    if (boldText) {
-      style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
-    }
-    final painter = TextPainter(
-      text: TextSpan(text: item.title, style: style),
-      textDirection: textDirection,
-      textScaler: textScaler,
-      maxLines: 1,
-    )..layout();
-    final icon = item.icon;
-    final leading = icon == null
-        ? 0.0
-        : (icon is Icon && icon.size != null ? icon.size! : item.iconSize) +
-              12.0;
-    final trailing = item.trailing;
-    final trailingWidth = trailing == null
-        ? 0.0
-        : (trailing is Icon ? trailing.size ?? 24.0 : 24.0);
-    final width =
-        painter.width + listPadding + itemPadding + leading + trailingWidth;
-    painter.dispose();
-    if (width > widest) {
-      widest = width;
-    }
-  }
-  return widest.clamp(180.0, 320.0);
+  return GlassMenuLayout(items: items, width: width);
 }
 
 Widget _glassItem<T>(
   PopupMenuItem<T> entry,
   T? initialValue,
-  void Function(T value) onSelected,
-) {
+  void Function(T value) onSelected, {
+  required double available,
+  required double Function(String text) measure,
+}) {
   final value = entry.value;
   final selected = value != null && value == initialValue;
   // The row's own selection tint is too faint to read at a glance on a small
@@ -217,16 +250,26 @@ Widget _glassItem<T>(
   // current row carries the check the reference menus use.
   final checked =
       selected || (entry is CheckedPopupMenuItem<T> && entry.checked);
+  final title = _textOf(entry.child) ?? '';
+  // A label wider than the platter wraps to two lines instead of being cut.
+  // The menu measures every row from its own title and maxLines, so the
+  // taller row is what its slide-to-select hit zones follow.
+  final maxLines = measure(title) > available ? 2 : 1;
   return GlassMenuItem(
-    title: _textOf(entry.child) ?? '',
+    title: title,
     icon: _iconOf(entry.child),
-    iconSize: 17,
-    height: 44,
-    titleStyle: const TextStyle(fontSize: 14),
+    iconSize: GlassOverlayMetrics.iconSize,
+    height: maxLines == 1
+        ? GlassOverlayMetrics.rowHeight
+        : GlassOverlayMetrics.rowHeight + 16,
+    maxLines: maxLines,
+    titleStyle: const TextStyle(fontSize: GlassOverlayMetrics.titleSize),
     enabled: entry.enabled,
     isSelected: selected,
     semanticsSelected: initialValue == null ? null : selected,
-    trailing: checked ? const Icon(Icons.check, size: 18) : null,
+    trailing: checked
+        ? const Icon(Icons.check, size: GlassOverlayMetrics.checkSize)
+        : null,
     onTap: () {
       if (!entry.enabled) {
         return;
@@ -304,7 +347,11 @@ Widget? _iconOf(Widget? widget) {
     return null;
   }
   if (widget is Icon) {
-    return Icon(widget.icon, size: 17, color: widget.color);
+    return Icon(
+      widget.icon,
+      size: GlassOverlayMetrics.iconSize,
+      color: widget.color,
+    );
   }
   if (widget is Padding) {
     return _iconOf(widget.child);

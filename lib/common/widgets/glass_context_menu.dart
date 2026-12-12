@@ -81,6 +81,8 @@ Future<void> showAppContextMenu({
     context: context,
     targetRect: targetRect,
     menuWidth: _menuWidth(context, items),
+    borderRadius: GlassRadii.platter,
+    rowBorderRadius: GlassOverlayMetrics.rowRadius,
     settings: glassOverlaySettings(context),
     quality: GlassQuality.standard,
     actions: [
@@ -88,13 +90,17 @@ Future<void> showAppContextMenu({
         GlassContextMenuAction(
           enabled: item.enabled,
           isDestructive: item.isDestructive,
+          height: GlassOverlayMetrics.rowHeight,
           icon: item.isSelected
-              ? const Icon(Icons.check, size: 20)
+              ? const Icon(Icons.check, size: GlassOverlayMetrics.checkSize)
               : item.icon == null
               ? null
-              : Icon(item.icon, size: 20),
+              : Icon(item.icon, size: GlassOverlayMetrics.iconSize),
           onPressed: item.onPressed,
-          child: Text(item.label),
+          child: Text(
+            item.label,
+            style: const TextStyle(fontSize: GlassOverlayMetrics.titleSize),
+          ),
         ),
     ],
   );
@@ -102,7 +108,10 @@ Future<void> showAppContextMenu({
 
 /// The platter's width, so a short menu stays compact and a long label is not
 /// ellipsised. 56 is the platter's own horizontal insets (12 + 16 a side) and
-/// 36 the icon column plus its gap.
+/// 36 the icon column plus its gap. Measured at the row's own label size, or
+/// the fitted width comes out short and every row ellipsises. The fitted
+/// range is the one a settings menu uses, so a context menu and a settings
+/// menu opened side by side are one control at two places.
 double _menuWidth(BuildContext context, List<AppContextMenuItem> items) {
   final painter = TextPainter(
     textDirection: Directionality.of(context),
@@ -112,7 +121,7 @@ double _menuWidth(BuildContext context, List<AppContextMenuItem> items) {
   for (final item in items) {
     painter.text = TextSpan(
       text: item.label,
-      style: const TextStyle(fontSize: 17),
+      style: const TextStyle(fontSize: GlassOverlayMetrics.titleSize),
     );
     painter.layout();
     if (painter.width > widest) widest = painter.width;
@@ -121,5 +130,5 @@ double _menuWidth(BuildContext context, List<AppContextMenuItem> items) {
   final icon = items.any((item) => item.icon != null || item.isSelected)
       ? 36.0
       : 0.0;
-  return (widest + icon + 56).clamp(184.0, 320.0);
+  return (widest + icon + 56).clamp(180.0, 320.0);
 }

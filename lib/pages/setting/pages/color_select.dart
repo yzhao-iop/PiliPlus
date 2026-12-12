@@ -15,7 +15,6 @@ import 'package:PiliPlus/models/common/theme/theme_color_type.dart';
 import 'package:PiliPlus/models/common/theme/theme_type.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
-import 'package:PiliPlus/pages/setting/widgets/glass_select_menu.dart';
 import 'package:PiliPlus/pages/setting/widgets/popup_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/settings_group.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
@@ -78,9 +77,6 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
   @override
   Widget build(BuildContext context) {
     final titleStyle = theme.textTheme.titleMedium!;
-    final subTitleStyle = theme.textTheme.labelMedium!.copyWith(
-      color: theme.colorScheme.outline,
-    );
     final padding = MediaQuery.viewPaddingOf(
       context,
     ).copyWith(top: 0, bottom: 0);
@@ -97,39 +93,35 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
             ).add(const EdgeInsets.only(top: 8)),
             child: SettingsGroup(
               children: [
-                Builder(
-                  builder: (context) => ListTile(
-                    onTap: () async {
-                      final result = await showGlassSelectMenu<ThemeType>(
-                        context: context,
-                        title: '主题模式',
-                        value: ctr.themeType.value,
-                        values: ThemeType.values
-                            .map((e) => (e, e.label))
-                            .toList(),
-                      );
-                      if (result != null) {
-                        try {
-                          Get.find<MineController>().themeType.value = result;
-                        } catch (_) {}
-                        ctr.themeType.value = result;
-                        GStorage.setting.put(
-                          SettingBoxKey.themeMode,
-                          result.index,
-                        );
-                        Get.changeThemeMode(
-                          ThemeUtils.themeMode = result.toThemeMode,
-                        );
-                      }
-                    },
+                Obx(
+                  () => PopupListTile<ThemeType>(
+                    safeArea: false,
                     leading: const Icon(Icons.flashlight_on_outlined),
-                    title: Text('主题模式', style: titleStyle),
-                    subtitle: Obx(
-                      () => Text(
-                        '当前模式：${ctr.themeType.value.label}',
-                        style: subTitleStyle,
-                      ),
+                    title: const Text('主题模式'),
+                    titleStyle: titleStyle,
+                    value: () => (
+                      ctr.themeType.value,
+                      '当前模式：${ctr.themeType.value.label}',
                     ),
+                    itemBuilder: (_) => ThemeType.values
+                        .map(
+                          (e) => PopupMenuItem(value: e, child: Text(e.label)),
+                        )
+                        .toList(),
+                    onSelected: (result, setState) {
+                      try {
+                        Get.find<MineController>().themeType.value = result;
+                      } catch (_) {}
+                      ctr.themeType.value = result;
+                      GStorage.setting.put(
+                        SettingBoxKey.themeMode,
+                        result.index,
+                      );
+                      Get.changeThemeMode(
+                        ThemeUtils.themeMode = result.toThemeMode,
+                      );
+                      setState();
+                    },
                   ),
                 ),
                 Obx(

@@ -126,6 +126,11 @@ abstract final class ThemeUtils {
         ),
         backgroundColor: colorScheme.surface,
         constraints: const BoxConstraints(minWidth: 280, maxWidth: 420),
+        // A glass dialog already separates itself from the page by its own
+        // frosted platter; Material's 54% black veil on top of that only
+        // reads as the page dimming for no reason. The barrier stays
+        // dismissible, it just stops painting.
+        barrierColor: glassActive ? Colors.transparent : null,
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: colorScheme.surface,

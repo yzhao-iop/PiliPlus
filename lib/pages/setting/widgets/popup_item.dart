@@ -145,7 +145,7 @@ class _PopupListTileState<T> extends State<PopupListTile<T>> {
         if (!active) {
           return tile;
         }
-        final items = buildGlassMenuItems<T>(
+        final layout = buildGlassMenu<T>(
           context,
           widget.itemBuilder(context),
           initialValue: value,
@@ -156,13 +156,13 @@ class _PopupListTileState<T> extends State<PopupListTile<T>> {
           controller: _menuController,
           semanticLabel: _titleOf(widget.title) ?? '选项',
           autoAdjustToScreen: true,
-          menuPadding: const EdgeInsets.all(12),
-          menuWidth: glassMenuWidth(context, items),
+          menuPadding: GlassOverlayMetrics.platterPadding,
+          menuWidth: layout.width,
           menuBorderRadius: GlassRadii.platter,
           settings: glassOverlaySettings(context),
           quality: GlassQuality.standard,
           morphSpeed: MorphSpeed.fast,
-          items: items,
+          items: layout.items,
         );
       },
     );

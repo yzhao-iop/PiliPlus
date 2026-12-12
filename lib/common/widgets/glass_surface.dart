@@ -280,6 +280,60 @@ abstract final class GlassRadii {
   static double capsule(double height) => height / 2;
 }
 
+/// The one set of measurements every second-level settings surface is drawn
+/// to.
+///
+/// A settings row can expand into either a menu (a list of values) or a
+/// popover (a slider, a checklist). Both use the same morph out of the row, so
+/// they must also share a width, a row height, a text size and a press scale —
+/// otherwise two rows on the same page open surfaces that read as two
+/// different controls. Every number here is read from this class, never typed
+/// at a call site.
+abstract final class GlassOverlayMetrics {
+  /// The platter width of a settings popover — a slider, a multi-select, or a
+  /// picker of icons and colors.
+  ///
+  /// Fixed, not fitted: these hold controls rather than labels, so there is
+  /// nothing to fit, and a panel that changed width from row to row is what
+  /// makes a settings page feel assembled from parts. A menu of values does
+  /// fit its labels instead — see `buildGlassMenu` — because a short menu
+  /// padded out to this width reads as a half-empty column.
+  static const double popoverWidth = 320;
+
+  /// Height of one row inside a menu or popover.
+  static const double rowHeight = 44;
+
+  /// Radius of one row inside a menu or popover.
+  static const double rowRadius = 24;
+
+  /// Padding inside the platter, around its rows.
+  static const EdgeInsets platterPadding = EdgeInsets.all(12);
+
+  /// Padding inside one row, left/right, top/bottom.
+  static const EdgeInsets rowPadding = EdgeInsets.symmetric(
+    horizontal: 16,
+    vertical: 8,
+  );
+
+  /// Label size for a row, and for the value it carries.
+  static const double titleSize = 14;
+
+  /// Leading icon size inside a row.
+  static const double iconSize = 17;
+
+  /// Trailing check size on the row holding the current value.
+  static const double checkSize = 18;
+
+  /// The gap between a row's icon and its label.
+  static const double iconGap = 12;
+
+  /// How long a row takes to squash and wash when pressed.
+  static const Duration pressDuration = Duration(milliseconds: 150);
+
+  /// The scale a row squashes to while pressed.
+  static const double pressScale = 0.98;
+}
+
 /// A liquid glass surface that falls back to [fallback] (or [child]) when
 /// the effect is disabled or the renderer failed to initialize.
 class GlassSurface extends StatelessWidget {

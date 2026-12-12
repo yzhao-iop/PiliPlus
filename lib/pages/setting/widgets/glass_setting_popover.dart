@@ -1,13 +1,128 @@
 import 'package:PiliPlus/common/widgets/glass_controls.dart';
-import 'package:PiliPlus/pages/setting/widgets/checkbox_num_list_tile.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// A picker row drawn to the package's `GlassMenuItem` metrics.
+///
+/// The 动态展示 row opens a `GlassMenu`, whose rows are 44dp tall with 16/8
+/// padding, a 24 radius, a 14sp title, a 17dp icon and a 0.98 press squash.
+/// A picker that expands out of its settings row has to match those numbers
+/// exactly, otherwise the two overlays read as two different controls even
+/// though they share one morph. Both read them from [GlassOverlayMetrics].
+class SettingOverlayRow extends StatefulWidget {
+  const SettingOverlayRow({
+    super.key,
+    required this.title,
+    required this.onTap,
+    this.icon,
+    this.subtitle,
+    this.trailing,
+    this.selected = false,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? icon;
+  final Widget? trailing;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<SettingOverlayRow> createState() => _SettingOverlayRowState();
+}
+
+class _SettingOverlayRowState extends State<SettingOverlayRow> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value) {
+      setState(() => _pressed = value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    // Same washes the package's menu items use.
+    final pressWash = isDark ? const Color(0x26FFFFFF) : const Color(0x14000000);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _setPressed(true),
+      onTapUp: (_) => _setPressed(false),
+      onTapCancel: () => _setPressed(false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _pressed ? GlassOverlayMetrics.pressScale : 1.0,
+        duration: GlassOverlayMetrics.pressDuration,
+        curve: Curves.easeOutCubic,
+        child: AnimatedContainer(
+          duration: _pressed ? Duration.zero : GlassOverlayMetrics.pressDuration,
+          curve: Curves.easeOutCubic,
+          constraints: const BoxConstraints(
+            minHeight: GlassOverlayMetrics.rowHeight,
+          ),
+          padding: GlassOverlayMetrics.rowPadding,
+          decoration: BoxDecoration(
+            color: _pressed ? pressWash : Colors.transparent,
+            borderRadius: BorderRadius.circular(GlassOverlayMetrics.rowRadius),
+          ),
+          child: Row(
+            children: [
+              if (widget.icon case final icon?) ...[
+                IconTheme(
+                  data: IconThemeData(
+                    size: GlassOverlayMetrics.iconSize,
+                    color: theme.colorScheme.onSurface.withValues(alpha: .9),
+                  ),
+                  child: icon,
+                ),
+                const SizedBox(width: GlassOverlayMetrics.iconGap),
+              ],
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: GlassOverlayMetrics.titleSize,
+                      ),
+                    ),
+                    if (widget.subtitle case final subtitle?)
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium!.copyWith(
+                          color: theme.colorScheme.outline,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (widget.trailing case final trailing?)
+                trailing
+              else if (widget.selected)
+                const Icon(Icons.check, size: GlassOverlayMetrics.checkSize),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// The body shared by the settings popovers that expand out of a row.
 ///
 /// It keeps the title, the live value and the 取消/确定 pair the dialogs had,
 /// so a control that used to open a dialog reads the same once it grows out
-/// of its row.
+/// of its row. The insets line every label up with a `GlassMenuItem`: 12 for
+/// the platter, 16 for the row, 28 for the text.
 class SettingPopoverBody extends StatelessWidget {
   const SettingPopoverBody({
     super.key,
@@ -28,32 +143,35 @@ class SettingPopoverBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            spacing: 12,
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: theme.textTheme.titleMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (value case final text?)
-                Text(
-                  text,
-                  style: theme.textTheme.titleMedium!.copyWith(
-                    color: theme.colorScheme.primary,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: theme.textTheme.titleMedium,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-            ],
+                if (value case final text?)
+                  Text(
+                    text,
+                    style: theme.textTheme.titleMedium!.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           child,
           const SizedBox(height: 4),
           Row(
@@ -134,20 +252,23 @@ class _GlassSliderPopoverState extends State<GlassSliderPopover> {
         widget.onDone(_tempValue);
         widget.close();
       },
-      child: SizedBox(
-        height: 40,
-        child: GlassSliderControl(
-          value: _tempValue,
-          min: widget.min,
-          max: widget.max,
-          divisions: widget.divisions,
-          label: _label,
-          onChanged: (value) {
-            setState(() {
-              _tempValue = value.toPrecision(widget.precise);
-            });
-            widget.onChanged?.call(_tempValue);
-          },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: SizedBox(
+          height: 40,
+          child: GlassSliderControl(
+            value: _tempValue,
+            min: widget.min,
+            max: widget.max,
+            divisions: widget.divisions,
+            label: _label,
+            onChanged: (value) {
+              setState(() {
+                _tempValue = value.toPrecision(widget.precise);
+              });
+              widget.onChanged?.call(_tempValue);
+            },
+          ),
         ),
       ),
     );
@@ -257,25 +378,28 @@ class _GlassDualSliderPopoverState extends State<GlassDualSliderPopover> {
         widget.onDone(_tempValue1, _tempValue2);
         widget.close();
       },
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _slider(
-            description: widget.description1,
-            value: _tempValue1,
-            onChanged: (value) => setState(
-              () => _tempValue1 = value.toPrecision(widget.precise),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _slider(
+              description: widget.description1,
+              value: _tempValue1,
+              onChanged: (value) => setState(
+                () => _tempValue1 = value.toPrecision(widget.precise),
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          _slider(
-            description: widget.description2,
-            value: _tempValue2,
-            onChanged: (value) => setState(
-              () => _tempValue2 = value.toPrecision(widget.precise),
+            const SizedBox(height: 8),
+            _slider(
+              description: widget.description2,
+              value: _tempValue2,
+              onChanged: (value) => setState(
+                () => _tempValue2 = value.toPrecision(widget.precise),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -310,7 +434,6 @@ class _GlassMultiSelectPopoverState<T>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return SettingPopoverBody(
       title: widget.title,
       onCancel: widget.close,
@@ -325,13 +448,10 @@ class _GlassMultiSelectPopoverState<T>
             mainAxisSize: MainAxisSize.min,
             children: [
               for (final entry in widget.values.entries)
-                CheckboxListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  value: _tempValues.contains(entry.key),
-                  title: Text(entry.value, style: theme.textTheme.titleMedium!),
-                  onChanged: (_) => setState(() {
+                SettingOverlayRow(
+                  title: entry.value,
+                  selected: _tempValues.contains(entry.key),
+                  onTap: () => setState(() {
                     if (!_tempValues.remove(entry.key)) {
                       _tempValues.add(entry.key);
                     }
@@ -374,9 +494,22 @@ class _GlassOrderedMultiSelectPopoverState<T>
     for (final (i, j) in widget.initValues.indexed) j: i + 1,
   };
 
+  Widget? _trailingOf(BuildContext context, T key) {
+    final pos = _tempValues[key];
+    if (pos == null) {
+      return null;
+    }
+    return Text(
+      '$pos',
+      style: TextStyle(
+        fontSize: GlassOverlayMetrics.titleSize,
+        color: Theme.of(context).colorScheme.primary,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return SettingPopoverBody(
       title: widget.title,
       onCancel: widget.close,
@@ -391,16 +524,17 @@ class _GlassOrderedMultiSelectPopoverState<T>
             mainAxisSize: MainAxisSize.min,
             children: [
               for (final entry in widget.values.entries)
-                OrderedCheckboxListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  value: _tempValues[entry.key],
-                  title: Text(entry.value, style: theme.textTheme.titleMedium!),
-                  onChanged: (value) => setState(() {
-                    if (value == null) {
+                SettingOverlayRow(
+                  title: entry.value,
+                  selected: _tempValues.containsKey(entry.key),
+                  // The picked rows carry their position instead of a check,
+                  // the way the menu shows a value on its trailing edge.
+                  trailing: _trailingOf(context, entry.key),
+                  onTap: () => setState(() {
+                    final pos = _tempValues.remove(entry.key);
+                    if (pos == null) {
                       _tempValues[entry.key] = _tempValues.length + 1;
                     } else {
-                      final pos = _tempValues.remove(entry.key)!;
                       _tempValues.updateAll(
                         (key, value) => value > pos ? value - 1 : value,
                       );

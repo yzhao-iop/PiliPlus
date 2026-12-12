@@ -100,11 +100,15 @@ class _NormalItemState extends State<NormalItem> {
           controller: _popoverController,
           contentBuilder: (context, close) => builder(context, close, refresh),
           onClose: widget.popoverOnClose,
-          popoverWidth: 320,
+          popoverWidth: GlassOverlayMetrics.popoverWidth,
           popoverBorderRadius: GlassRadii.platter,
           settings: glassOverlaySettings(context),
           quality: GlassQuality.standard,
           morphSpeed: MorphSpeed.fast,
+          // GlassMenu frosts on the first frame; the popover's default 260ms
+          // blur ramp made the same morph read as softer and slower. Opting
+          // out puts both overlays on one opening beat.
+          blurRampDuration: Duration.zero,
         );
       },
     );

@@ -9,7 +9,6 @@ import 'package:PiliPlus/models/common/super_resolution_type.dart';
 import 'package:PiliPlus/models/common/video/subtitle_pref_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/pages/fullscreen_sc.dart';
-import 'package:PiliPlus/pages/setting/widgets/glass_select_menu.dart';
 import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliPlus/plugin/pl_player/models/bottom_progress_behavior.dart';
@@ -59,30 +58,46 @@ List<SettingsModel> get playSettings => [
       ),
     ),
   if (kDebugMode || Platform.isAndroid)
-    NormalModel(
+    SelectModel<String>(
       title: '音量均衡',
       leading: const Icon(Icons.multitrack_audio),
-      getSubtitle: () {
-        final audioNormalization = AudioNormalization.getTitleFromConfig(
-          Pref.audioNormalization,
-        );
-        String fallback = Pref.fallbackNormalization;
-        if (fallback == '0') {
-          fallback = '';
-        } else {
-          fallback =
-              '，无参数时:「${AudioNormalization.getTitleFromConfig(fallback)}」';
-        }
-        return '当前:「$audioNormalization」$fallback';
-      },
-      onTap: audioNormalization,
+      getSubtitle: () => _audioNormalizationDesc(Pref.audioNormalization),
+      descOf: _audioNormalizationDesc,
+      value: () => Pref.audioNormalization,
+      values: _audioNormalizationValues(Pref.audioNormalization),
+      onSelected: audioNormalization,
     ),
-  NormalModel(
+  // Always shown next to 音量均衡, not only while loudnorm is picked: the list
+  // is built once when the page opens, so a row that appeared on a condition
+  // would stay hidden until the page was entered again. The title says when
+  // the value applies, and the 音量均衡 row no longer has to carry it.
+  if (kDebugMode || Platform.isAndroid)
+    SelectModel<String>(
+      title: '服务器无loudnorm配置时使用',
+      leading: const Icon(Icons.multitrack_audio_outlined),
+      getSubtitle: () =>
+          '当前:「${AudioNormalization.getTitleFromConfig(Pref.fallbackNormalization)}」',
+      descOf: (value) =>
+          '当前:「${AudioNormalization.getTitleFromConfig(value)}」',
+      value: () => Pref.fallbackNormalization,
+      values: _audioNormalizationValues(
+        Pref.fallbackNormalization,
+        withLoudnorm: false,
+      ),
+      onSelected: (context, value, setState) =>
+          audioNormalization(context, value, setState, fallback: true),
+    ),
+  SelectModel<SuperResolutionType>(
     title: '超分辨率',
     leading: const Icon(Icons.stay_current_landscape_outlined),
-    getSubtitle: () =>
-        '当前:「${Pref.superResolutionType.label}」\n默认设置对番剧生效, 其他视频默认关闭\n超分辨率需要启用硬件解码, 若启用硬件解码后仍然不生效, 尝试切换硬件解码器为 auto-copy',
-    onTap: _showSuperResolutionDialog,
+    getSubtitle: () => _superResolutionDesc(Pref.superResolutionType),
+    descOf: _superResolutionDesc,
+    value: () => Pref.superResolutionType,
+    values: SuperResolutionType.values.map((e) => (e, e.label)).toList(),
+    onSelected: (_, value, setState) async {
+      await GStorage.setting.put(SettingBoxKey.superResolutionType, value.index);
+      setState();
+    },
   ),
   const SwitchModel(
     title: '自动播放',
@@ -304,11 +319,17 @@ List<SettingsModel> get playSettings => [
     defaultValue: 90,
     isFilter: false,
   ),
-  NormalModel(
+  SelectModel<SubtitlePrefType>(
     title: '自动启用字幕',
     leading: const Icon(Icons.closed_caption_outlined),
     getSubtitle: () => '当前选择偏好：${Pref.subtitlePreferenceV2.desc}',
-    onTap: _showSubtitleDialog,
+    descOf: (value) => '当前选择偏好：${value.desc}',
+    value: () => Pref.subtitlePreferenceV2,
+    values: SubtitlePrefType.values.map((e) => (e, e.desc)).toList(),
+    onSelected: (_, value, setState) async {
+      await GStorage.setting.put(SettingBoxKey.subtitlePreferenceV2, value.index);
+      setState();
+    },
   ),
   if (PlatformUtils.isDesktop)
     SwitchModel(
@@ -426,11 +447,17 @@ List<SettingsModel> get playSettings => [
     setKey: SettingBoxKey.enableOnlineTotal,
     defaultVal: false,
   ),
-  NormalModel(
+  SelectModel<FullScreenMode>(
     title: '默认全屏方向',
     leading: const Icon(Icons.open_with_outlined),
     getSubtitle: () => '当前全屏方向：${Pref.fullScreenMode.desc}',
-    onTap: _showFullScreenModeDialog,
+    descOf: (value) => '当前全屏方向：${value.desc}',
+    value: () => Pref.fullScreenMode,
+    values: FullScreenMode.values.map((e) => (e, e.desc)).toList(),
+    onSelected: (_, value, setState) async {
+      await GStorage.setting.put(SettingBoxKey.fullScreenMode, value.index);
+      setState();
+    },
   ),
   PopupModel(
     title: '底部进度条展示',
@@ -468,41 +495,6 @@ List<SettingsModel> get playSettings => [
     defaultVal: false,
   ),
 ];
-
-Future<void> _showSubtitleDialog(
-  BuildContext context,
-  VoidCallback setState,
-) async {
-  final res = await showGlassSelectMenu<SubtitlePrefType>(
-    context: context,
-    title: '字幕选择偏好',
-    value: Pref.subtitlePreferenceV2,
-    values: SubtitlePrefType.values.map((e) => (e, e.desc)).toList(),
-  );
-  if (res != null) {
-    await GStorage.setting.put(
-      SettingBoxKey.subtitlePreferenceV2,
-      res.index,
-    );
-    setState();
-  }
-}
-
-Future<void> _showFullScreenModeDialog(
-  BuildContext context,
-  VoidCallback setState,
-) async {
-  final res = await showGlassSelectMenu<FullScreenMode>(
-    context: context,
-    title: '默认全屏方向',
-    value: Pref.fullScreenMode,
-    values: FullScreenMode.values.map((e) => (e, e.desc)).toList(),
-  );
-  if (res != null) {
-    await GStorage.setting.put(SettingBoxKey.fullScreenMode, res.index);
-    setState();
-  }
-}
 
 Future<void> _showAngleDegreesDialog(
   BuildContext context,
@@ -590,104 +582,90 @@ Future<void> showVolumeDialog(
   }
 }
 
-Future<void> _showSuperResolutionDialog(
-  BuildContext context,
-  VoidCallback setState,
-) async {
-  final res = await showGlassSelectMenu<SuperResolutionType>(
-    context: context,
-    title: '超分辨率',
-    value: Pref.superResolutionType,
-    values: SuperResolutionType.values.map((e) => (e, e.label)).toList(),
-  );
-  if (res != null) {
-    await GStorage.setting.put(
-      SettingBoxKey.superResolutionType,
-      res.index,
-    );
-    setState();
+/// The value under 音量均衡: the preset in use, plus the fallback it drops to
+/// when the server publishes no loudnorm volume.
+String _audioNormalizationDesc(String config) {
+  final current = AudioNormalization.getTitleFromConfig(config);
+  final fallback = Pref.fallbackNormalization;
+  if (fallback == '0') {
+    return '当前:「$current」';
   }
+  return '当前:「$current」，无参数时:「${AudioNormalization.getTitleFromConfig(fallback)}」';
 }
+
+/// The rows of the 音量均衡 menu. The value in use is always listed, so a
+/// hand-written lavfi parameter still shows up as the selected row.
+List<(String, String)> _audioNormalizationValues(
+  String current, {
+  bool withLoudnorm = true,
+}) => [
+  for (final value in {
+    '0',
+    '1',
+    if (withLoudnorm) '2',
+    current,
+    '3',
+  })
+    (
+      value,
+      value == '3'
+          ? AudioNormalization.custom.title
+          : AudioNormalization.getTitleFromConfig(value),
+    ),
+];
+
+String _superResolutionDesc(SuperResolutionType type) =>
+    '当前:「${type.label}」\n'
+    '默认设置对番剧生效, 其他视频默认关闭\n'
+    '超分辨率需要启用硬件解码, 若启用硬件解码后仍然不生效, 尝试切换硬件解码器为 auto-copy';
 
 Future<void> audioNormalization(
   BuildContext context,
+  String res,
   VoidCallback setState, {
   bool fallback = false,
 }) async {
   final key = fallback
       ? SettingBoxKey.fallbackNormalization
       : SettingBoxKey.audioNormalization;
-  final current = fallback
-      ? Pref.fallbackNormalization
-      : Pref.audioNormalization;
-  final values = {'0', '1', if (!fallback) '2', current, '3'};
-  final res = await showGlassSelectMenu<String>(
-    context: context,
-    title: fallback ? '服务器无loudnorm配置时使用' : '音量均衡',
-    toggleable: true,
-    value: current,
-    values: values
-        .map(
-          (e) => (
-            e,
-            switch (e) {
-              '0' => AudioNormalization.disable.title,
-              '1' => AudioNormalization.dynaudnorm.title,
-              '2' => AudioNormalization.loudnorm.title,
-              '3' => AudioNormalization.custom.title,
-              _ => e,
-            },
-          ),
-        )
-        .toList(),
-  );
-  if (res != null && context.mounted) {
-    if (res == '3') {
-      String param = '';
-      await showDialog(
-        context: context,
-        builder: (context) => GlassAlertDialog(
-          title: const Text('自定义参数'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 16,
-            children: [
-              const Text('等同于 --lavfi-complex="[aid1] 参数 [ao]"'),
-              TextField(
-                autofocus: true,
-                onChanged: (value) => param = value,
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: Get.back,
-              child: Text(
-                '取消',
-                style: TextStyle(color: ColorScheme.of(context).outline),
-              ),
-            ),
-            TextButton(
-              onPressed: () {
-                Get.back();
-                GStorage.setting.put(key, param);
-                if (!fallback &&
-                    AudioNormalization.loudnormRegExp.hasMatch(param)) {
-                  audioNormalization(context, setState, fallback: true);
-                }
-                setState();
-              },
-              child: const Text('确定'),
-            ),
-          ],
-        ),
-      );
-    } else {
-      GStorage.setting.put(key, res);
-      if (res == '2') {
-        audioNormalization(context, setState, fallback: true);
-      }
-      setState();
-    }
+  if (res != '3') {
+    await GStorage.setting.put(key, res);
+    setState();
+    return;
   }
+  var param = '';
+  await showDialog(
+    context: context,
+    builder: (context) => GlassAlertDialog(
+      title: const Text('自定义参数'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 16,
+        children: [
+          const Text('等同于 --lavfi-complex="[aid1] 参数 [ao]"'),
+          TextField(
+            autofocus: true,
+            onChanged: (value) => param = value,
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: Get.back,
+          child: Text(
+            '取消',
+            style: TextStyle(color: ColorScheme.of(context).outline),
+          ),
+        ),
+        TextButton(
+          onPressed: () {
+            Get.back();
+            GStorage.setting.put(key, param);
+            setState();
+          },
+          child: const Text('确定'),
+        ),
+      ],
+    ),
+  );
 }

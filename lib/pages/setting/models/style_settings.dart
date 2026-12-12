@@ -30,7 +30,6 @@ import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
 import 'package:PiliPlus/pages/setting/widgets/dual_slider_dialog.dart';
-import 'package:PiliPlus/pages/setting/widgets/glass_select_menu.dart';
 import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/pages/setting/widgets/multi_select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/ordered_multi_select_dialog.dart';
@@ -124,11 +123,18 @@ List<SettingsModel> get styleSettings => [
       defaultVal: true,
       needReboot: true,
     ),
-  NormalModel(
+  SelectModel<Transition>(
     title: '页面过渡动画',
     leading: const Icon(Icons.animation),
     getSubtitle: () => '当前：${Pref.pageTransition.name}',
-    onTap: _showTransitionDialog,
+    descOf: (value) => '当前：${value.name}',
+    value: () => Pref.pageTransition,
+    values: Transition.values.map((e) => (e, e.name)).toList(),
+    onSelected: (_, value, setState) async {
+      Get.rootController.defaultTransition = value;
+      await GStorage.setting.put(SettingBoxKey.pageTransition, value.index);
+      setState();
+    },
   ),
   const SwitchModel(
     title: '优化平板导航栏',
@@ -299,11 +305,17 @@ List<SettingsModel> get styleSettings => [
       SmartDialog.showToast('重启生效');
     },
   ),
-  NormalModel(
+  SelectModel<MemberTabType>(
     title: '用户页默认展示TAB',
     leading: const Icon(Icons.tab),
     getSubtitle: () => '当前优先展示「${Pref.memberTab.title}」',
-    onTap: _showMemberTabDialog,
+    descOf: (value) => '当前优先展示「${value.title}」',
+    value: () => Pref.memberTab,
+    values: MemberTabType.values.map((e) => (e, e.title)).toList(),
+    onSelected: (_, value, setState) async {
+      await GStorage.setting.put(SettingBoxKey.memberTab, value.index);
+      setState();
+    },
   ),
   SwitchModel(
     title: '显示UP主页小店TAB',
@@ -813,23 +825,6 @@ void _showSpringDialog(BuildContext context, _) {
   );
 }
 
-Future<void> _showTransitionDialog(
-  BuildContext context,
-  VoidCallback setState,
-) async {
-  final res = await showGlassSelectMenu<Transition>(
-    context: context,
-    title: '页面过渡动画',
-    value: Pref.pageTransition,
-    values: Transition.values.map((e) => (e, e.name)).toList(),
-  );
-  if (res != null) {
-    Get.rootController.defaultTransition = res;
-    await GStorage.setting.put(SettingBoxKey.pageTransition, res.index);
-    setState();
-  }
-}
-
 Future<void> _showCardWidthDialog(
   BuildContext context,
   VoidCallback setState,
@@ -1132,22 +1127,6 @@ Future<void> _showMineTabsDialog(
       res.map((item) => item.index).toList(),
     );
     SmartDialog.showToast('重启生效');
-    setState();
-  }
-}
-
-Future<void> _showMemberTabDialog(
-  BuildContext context,
-  VoidCallback setState,
-) async {
-  final res = await showGlassSelectMenu<MemberTabType>(
-    context: context,
-    title: '用户页默认展示TAB',
-    value: Pref.memberTab,
-    values: MemberTabType.values.map((e) => (e, e.title)).toList(),
-  );
-  if (res != null) {
-    await GStorage.setting.put(SettingBoxKey.memberTab, res.index);
     setState();
   }
 }
