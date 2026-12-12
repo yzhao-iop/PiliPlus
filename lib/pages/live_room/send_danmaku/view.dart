@@ -59,36 +59,38 @@ class _ReplyPageState extends CommonRichTextPubPageState<LiveSendDmPanel>
       ],
     );
     return ViewSafeArea(
-      child: Align(
-        alignment: Alignment.bottomCenter,
-        child: GlassAdaptive(
-          material: (context) => Container(
-            constraints: const BoxConstraints(maxWidth: 640),
-            decoration: BoxDecoration(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(12),
+      // A floating card rather than a sheet glued to the bottom edge: the
+      // panel keeps a margin on every side and rounds all four corners, so
+      // it reads as a popup over the live video instead of part of the page.
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: GlassAdaptive(
+            material: (context) => Container(
+              constraints: const BoxConstraints(maxWidth: 640),
+              decoration: BoxDecoration(
+                borderRadius: const BorderRadius.all(Radius.circular(16)),
+                color: theme.colorScheme.surface,
               ),
-              color: theme.colorScheme.surface,
+              child: content,
             ),
-            child: content,
-          ),
-          // The panel sits on the bottom edge, so only its top corners take
-          // the sheet radius; the transparent Material keeps the field and
-          // the toolbar above the glass.
-          glass: (context) => ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: GlassContainer(
-              useOwnLayer: true,
-              quality: GlassQuality.standard,
-              settings: glassOverlaySettings(context),
-              shape: const LiquidVerticalRoundedSuperellipse(
-                topRadius: GlassRadii.platter,
-                bottomRadius: 0,
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Material(
-                type: MaterialType.transparency,
-                child: content,
+            // The transparent Material keeps the field and the toolbar above
+            // the glass.
+            glass: (context) => ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: GlassContainer(
+                useOwnLayer: true,
+                quality: GlassQuality.standard,
+                settings: glassOverlaySettings(context),
+                shape: const LiquidRoundedSuperellipse(
+                  borderRadius: GlassRadii.platter,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: content,
+                ),
               ),
             ),
           ),
