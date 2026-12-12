@@ -30,11 +30,18 @@ class LocalSegmentDatabase {
   static final instance = LocalSegmentDatabase._();
 
   /// 社区公开快照，数据许可 CC BY-NC-SA 4.0。
-  static const snapshotVersion = '2026-11-22';
-  static const snapshotUrl =
+  ///
+  /// 仓库以 `data-YYYY-MM-DD` 的标签持续发布快照，所以更新时先问一次 GitHub
+  /// API，取最新的数据标签；查询失败（离线、限流、接口不可达）时回退到内置
+  /// 的这一份，保证没有网络也能导入。
+  static const fallbackSnapshotVersion = '2026-12-12';
+  static const fallbackSnapshotUrl =
       'https://github.com/yingluom/BilibiliSponsorBlock/releases/download/'
-      'data-2026-11-22/public-skip-segments-2026-11-22.zip';
+      'data-2026-12-12/public-skip-segments-2026-12-12.zip';
   static const snapshotLicense = '数据来源：小电视空降助手社区快照（CC BY-NC-SA 4.0）';
+
+  static const _repo = 'yingluom/BilibiliSponsorBlock';
+  static final _dataTag = RegExp(r'^data-(\d{4}-\d{2}-\d{2})$');
 
   Future<Directory> _dir() async {
     final support = await getApplicationSupportDirectory();
@@ -136,10 +143,8 @@ class LocalSegmentDatabase {
         receiveTimeout: const Duration(minutes: 5),
       ),
     );
-    final res = await dio.get<List<int>>(
-      snapshotUrl,
-      onReceiveProgress: onProgress,
-    );
+    final (version, url) = await _resolveSnapshot(dio);
+    final res = await dio.get<List<int>>(url, onReceiveProgress: onProgress);
     final bytes = res.data;
     if (bytes == null || bytes.isEmpty) {
       throw const FormatException('快照下载失败');
@@ -162,7 +167,7 @@ class LocalSegmentDatabase {
     await tmp.rename(target.path);
 
     final status = LocalSegmentDbStatus(
-      version: snapshotVersion,
+      version: version,
       count: result.count,
       videos: result.videos,
       updatedAt: DateTime.now(),
@@ -176,6 +181,58 @@ class LocalSegmentDatabase {
       }),
     );
     return status;
+  }
+
+  /// 最新快照的 (版本, 下载地址)。
+  ///
+  /// 一次 API 调用就能拿到全部发布记录，取标签最新的 `data-*` 条目，再取其中
+  /// 的 zip 资产地址；因此数据更新不再需要跟着发版。
+  Future<(String, String)> _resolveSnapshot(Dio dio) async {
+    try {
+      final res = await dio.get<List<dynamic>>(
+        'https://api.github.com/repos/$_repo/releases',
+        queryParameters: {'per_page': 30},
+        options: Options(
+          // BaseOptions 要的是字节流（zip），这里单独要 JSON。
+          responseType: ResponseType.json,
+          headers: const {
+            'user-agent': 'PiliPlus',
+            'accept': 'application/vnd.github+json',
+          },
+          receiveTimeout: const Duration(seconds: 20),
+        ),
+      );
+      final releases = res.data;
+      if (releases != null) {
+        String? bestDate;
+        String? bestUrl;
+        for (final release in releases) {
+          if (release is! Map) continue;
+          final tag = release['tag_name'];
+          if (tag is! String) continue;
+          final match = _dataTag.firstMatch(tag);
+          if (match == null) continue;
+          final date = match.group(1)!;
+          if (bestDate != null && date.compareTo(bestDate) <= 0) continue;
+          final assets = release['assets'];
+          if (assets is! List) continue;
+          for (final asset in assets) {
+            if (asset is! Map) continue;
+            final name = asset['name'];
+            final url = asset['browser_download_url'];
+            if (name is String && name.endsWith('.zip') && url is String) {
+              bestDate = date;
+              bestUrl = url;
+              break;
+            }
+          }
+        }
+        if (bestDate != null && bestUrl != null) return (bestDate, bestUrl);
+      }
+    } catch (_) {
+      // 离线、限流或接口不可达：用内置快照。
+    }
+    return (fallbackSnapshotVersion, fallbackSnapshotUrl);
   }
 
   Future<void> delete() async {
