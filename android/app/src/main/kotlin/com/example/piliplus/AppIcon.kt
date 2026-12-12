@@ -17,8 +17,8 @@ import android.content.pm.PackageManager
  * the system answers that by destroying the activity, and the launcher drops
  * the home-screen entry that was pointing at it, which the user sees as the
  * app disappearing from the desktop. [apply] therefore leaves that one entry
- * alone, and [settle] hides it on the next start, where the alias the user
- * just tapped is the one that has to survive instead.
+ * alone, and [settle] hides it on a later start, once the task is running
+ * under the stored choice instead.
  *
  * The enabled state of a component is persisted by the system across app
  * updates, so the choice survives an `adb install -r` without any storage of
@@ -101,29 +101,38 @@ object AppIcon {
     }
 
     /**
-     * Adopts the alias that launched this task as the only visible entry.
+     * Makes the stored choice the only visible entry.
      *
      * [apply] has to leave the alias hosting the running task enabled, so a
      * switch leaves two entries until the app is started again. This runs from
-     * `onCreate`, where that leftover is no longer running and the alias the
-     * user just tapped is the one that must survive: it becomes the choice and
-     * every other entry is hidden, so the launcher is back to a single icon
-     * without the task ever being torn down.
+     * `onCreate`, where the stored choice is the one that must survive: every
+     * entry except it is hidden, and the one still hosting this task is left
+     * alone until a later start, because disabling it would tear the task down
+     * and take the home-screen entry with it.
+     *
+     * The stored choice is never overwritten here. An earlier version adopted
+     * whichever alias the launcher happened to start, which silently reverted
+     * the pick whenever the app was opened from the icon the user had just
+     * replaced.
      */
     fun settle(context: Context, running: String?) {
-        val (variant, level) = running?.let { entryOf(context, it) }
-            ?: chosen(context)
+        val stored = chosen(context)
+        val (variant, level) = stored
+            ?: running?.let { entryOf(context, it) }
             ?: (DEFAULT_VARIANT to DEFAULT_LEVEL)
+        if (stored == null) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(PREF_VARIANT, variant)
+                .putInt(PREF_LEVEL, if (isGlass(variant)) level else DEFAULT_LEVEL)
+                .apply()
+        }
         val pm = context.packageManager
         val keep = component(context, variant, level)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(PREF_VARIANT, variant)
-            .putInt(PREF_LEVEL, if (isGlass(variant)) level else lastLevel(context))
-            .apply()
         for ((other, otherLevel) in entries()) {
             if (other == variant && otherLevel == level) continue
             val otherComponent = component(context, other, otherLevel)
+            if (running != null && otherComponent.className == running) continue
             if (!isEnabled(context, otherComponent)) continue
             pm.setComponentEnabledSetting(
                 otherComponent,
