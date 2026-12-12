@@ -13,11 +13,14 @@ import android.content.pm.PackageManager
  * only way to let the user tune how much wallpaper shows through is to ship
  * one adaptive icon per stop and switch between them.
  *
+ * A component cannot be disabled while it is the one hosting the running task:
+ * the system answers that by destroying the activity, which the user sees as
+ * the app closing. [apply] therefore leaves that one entry alone and lets
+ * [settle] hide it once the app is in the background.
+ *
  * The enabled state of a component is persisted by the system across app
  * updates, so the choice survives an `adb install -r` without any storage of
- * our own; [current] simply reads it back from the package manager. The last
- * glass opacity is kept in preferences too, so picking a fixed variant and
- * coming back does not lose it.
+ * our own; [current] simply reads it back from the package manager.
  */
 object AppIcon {
     const val DEFAULT_VARIANT = "smoked"
@@ -34,11 +37,19 @@ object AppIcon {
 
     private const val NAMESPACE = "com.example.piliplus"
     private const val PREFS = "app_icon"
+    private const val PREF_VARIANT = "variant"
     private const val PREF_LEVEL = "level"
 
     fun isGlass(variant: String): Boolean = variant in GLASS
 
     fun current(context: Context): Map<String, Any> {
+        val chosen = chosen(context)
+        if (chosen != null) {
+            val (variant, level) = chosen
+            if (isEnabled(context, component(context, variant, level))) {
+                return mapOf("variant" to variant, "level" to lastLevel(context))
+            }
+        }
         val pm = context.packageManager
         for ((variant, level) in entries()) {
             val state = pm.getComponentEnabledSetting(component(context, variant, level))
@@ -46,19 +57,27 @@ object AppIcon {
                 (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT &&
                     variant == DEFAULT_VARIANT && level == DEFAULT_LEVEL)
             if (enabled) {
-                val shown = if (isGlass(variant)) level else lastLevel(context)
-                return mapOf("variant" to variant, "level" to shown)
+                return mapOf("variant" to variant, "level" to lastLevel(context))
             }
         }
         return mapOf("variant" to DEFAULT_VARIANT, "level" to lastLevel(context))
     }
 
-    fun apply(context: Context, variant: String, level: Int) {
+    /**
+     * Switches to [variant] at [level].
+     *
+     * [running] is the class name of the component hosting the current task:
+     * it is enabled but never disabled here, because doing so would tear the
+     * task down. Everything else is hidden immediately.
+     */
+    fun apply(context: Context, variant: String, level: Int, running: String?) {
         val pm = context.packageManager
         val chosen = if (isGlass(variant)) level else DEFAULT_LEVEL
-        val remembered = if (isGlass(variant)) level else lastLevel(context)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putInt(PREF_LEVEL, remembered).apply()
+            .edit()
+            .putString(PREF_VARIANT, variant)
+            .putInt(PREF_LEVEL, if (isGlass(variant)) level else lastLevel(context))
+            .apply()
 
         // Enable the chosen alias first so the launcher never sees a moment
         // with no entry at all, then hide the rest.
@@ -69,12 +88,57 @@ object AppIcon {
         )
         for ((other, otherLevel) in entries()) {
             if (other == variant && otherLevel == chosen) continue
+            val otherComponent = component(context, other, otherLevel)
+            if (running != null && otherComponent.className == running) continue
             pm.setComponentEnabledSetting(
-                component(context, other, otherLevel),
+                otherComponent,
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                 PackageManager.DONT_KILL_APP,
             )
         }
+    }
+
+    /**
+     * Hides every alias except the chosen one. Only safe once no activity of
+     * this task is resumed, so it runs from `onStop`.
+     */
+    fun settle(context: Context) {
+        val (variant, level) = chosen(context) ?: return
+        val pm = context.packageManager
+        val keep = component(context, variant, level)
+        for ((other, otherLevel) in entries()) {
+            val otherComponent = component(context, other, otherLevel)
+            if (otherComponent == keep) continue
+            if (!isEnabled(context, otherComponent)) continue
+            pm.setComponentEnabledSetting(
+                otherComponent,
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP,
+            )
+        }
+    }
+
+    /** The stored (variant, level) pair, or null before the first switch. */
+    private fun chosen(context: Context): Pair<String, Int>? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val variant = prefs.getString(PREF_VARIANT, null) ?: return null
+        if (variant !in VARIANTS) return null
+        val level = if (isGlass(variant)) {
+            prefs.getInt(PREF_LEVEL, DEFAULT_LEVEL).takeIf { it in LEVELS }
+                ?: DEFAULT_LEVEL
+        } else {
+            DEFAULT_LEVEL
+        }
+        return variant to level
+    }
+
+    private fun isEnabled(context: Context, component: ComponentName): Boolean {
+        val state = context.packageManager.getComponentEnabledSetting(component)
+        return state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+            (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT &&
+                component.className.endsWith(
+                    ".icon." + alias(DEFAULT_VARIANT, DEFAULT_LEVEL),
+                ))
     }
 
     /** Every alias the manifest declares, as (variant, level) pairs. */

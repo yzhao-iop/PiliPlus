@@ -21,7 +21,10 @@ class MainActivity : AudioServiceActivity() {
                         if (variant == null || variant !in AppIcon.VARIANTS || level !in AppIcon.LEVELS) {
                             result.error("bad_icon", "Unknown icon: $variant@$level", null)
                         } else {
-                            AppIcon.apply(this, variant, level)
+                            // The alias that launched this task cannot be
+                            // disabled without the system tearing the task
+                            // down, so tell AppIcon which one it is.
+                            AppIcon.apply(this, variant, level, launchedComponent())
                             result.success(null)
                         }
                     }
@@ -49,6 +52,20 @@ class MainActivity : AudioServiceActivity() {
         super.onUserLeaveHint()
         AndroidHelper.ToDart.onUserLeaveHint?.run()
     }
+
+    override fun onStop() {
+        super.onStop()
+        // Hidden here rather than at switch time: by now this task is no
+        // longer on screen, so disabling the alias that hosts it cannot
+        // interrupt the user.
+        AppIcon.settle(this)
+    }
+
+    /**
+     * Class name of the component this task was launched from, which is the
+     * activity-alias in the manifest rather than [MainActivity] itself.
+     */
+    private fun launchedComponent(): String? = intent?.component?.className
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration?) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
