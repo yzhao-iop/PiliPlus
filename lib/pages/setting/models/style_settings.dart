@@ -377,6 +377,12 @@ List<SettingsModel> get styleSettings => [
     },
   ),
   NormalModel(
+    leading: const Icon(Icons.gradient_outlined),
+    title: '玻璃透明度',
+    getSubtitle: () => '当前 ${(Pref.glassOpacity * 100).round()}%, 越低越透',
+    onTap: _showGlassOpacityDialog,
+  ),
+  NormalModel(
     onTap: (context, setState) => Get.toNamed('/colorSetting'),
     leading: const Icon(Icons.color_lens_outlined),
     title: '应用主题',
@@ -870,6 +876,37 @@ Future<void> _showToastDialog(
     SmartDialog.showToast('设置成功');
     setState();
   }
+}
+
+Future<void> _showGlassOpacityDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final res = await showDialog<double>(
+    context: context,
+    builder: (context) => SliderDialog(
+      title: const Text('玻璃透明度'),
+      value: Pref.glassOpacity,
+      min: 0.3,
+      max: 1.0,
+      divisions: 14,
+      precise: 2,
+      formatter: (value) => '${(value * 100).round()}%',
+      // Preview while dragging: every glass surface rebuilds from the
+      // override, so the dialog and the page behind it change together.
+      onChanged: (value) {
+        GlassEffect.previewOpacity = value;
+        GlassEffect.notifyChanged();
+      },
+    ),
+  );
+  // The preview must not outlive the dialog, confirmed or not.
+  GlassEffect.previewOpacity = null;
+  if (res != null) {
+    await GStorage.setting.put(SettingBoxKey.glassOpacity, res);
+    setState();
+  }
+  GlassEffect.notifyChanged();
 }
 
 void _setThemeType(ThemeType value, VoidCallback setState) {

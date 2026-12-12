@@ -18,6 +18,15 @@ abstract final class GlassEffect {
   /// Set once [LiquidGlassWidgets.initialize] succeeds in `main`.
   static bool initialized = false;
 
+  /// Opacity override used while the settings slider is being dragged; null
+  /// when no preview is running.
+  static double? previewOpacity;
+
+  /// Frost opacity of every glass surface: the user's setting, or the live
+  /// preview while the slider is held.
+  static double get opacity =>
+      (previewOpacity ?? Pref.glassOpacity).clamp(.3, 1.0);
+
   static bool get isActive => initialized && Pref.enableGlassEffect;
 
   static void notifyChanged() => revision.value++;
@@ -26,18 +35,29 @@ abstract final class GlassEffect {
 /// Optics for floating surfaces that carry text over live content.
 ///
 /// Mirrors how the package renders its own iOS 26/27 alert platters: the
-/// preset's frost cloud (0.5 in light, 0.65 in dark) is raised to full
-/// opacity so sharp background text cannot ghost through and wash the
-/// labels out, while the preset's refraction, rim and tint are kept.
-/// Both variants are built once: [LiquidGlassSettings] is immutable, so
-/// caching them keeps every glass surface from allocating a fresh settings
-/// object on each build.
-final LiquidGlassSettings _overlayLight = LiquidGlassSettings.ios27Light
-    .copyWith(frostOpacity: 1.0);
-final LiquidGlassSettings _overlayDark = LiquidGlassSettings.ios27Dark
-    .copyWith(frostOpacity: 1.0);
+/// preset's frost cloud (0.5 in light, 0.65 in dark) is raised to the user's
+/// opacity so sharp background text cannot ghost through and wash the labels
+/// out, while the preset's refraction, rim and tint are kept. The default
+/// setting is full opacity; lowering it in Settings makes the glass clearer.
+///
+/// Both variants are rebuilt only when the opacity changes:
+/// [LiquidGlassSettings] is immutable, so caching them keeps every glass
+/// surface from allocating a fresh settings object on each build.
+LiquidGlassSettings _overlayLight = LiquidGlassSettings.ios27Light;
+LiquidGlassSettings _overlayDark = LiquidGlassSettings.ios27Dark;
+double _overlayOpacity = -1;
 
 LiquidGlassSettings glassOverlaySettings(BuildContext context) {
+  final opacity = GlassEffect.opacity;
+  if (opacity != _overlayOpacity) {
+    _overlayOpacity = opacity;
+    _overlayLight = LiquidGlassSettings.ios27Light.copyWith(
+      frostOpacity: opacity,
+    );
+    _overlayDark = LiquidGlassSettings.ios27Dark.copyWith(
+      frostOpacity: opacity,
+    );
+  }
   return Theme.maybeBrightnessOf(context) == Brightness.dark
       ? _overlayDark
       : _overlayLight;

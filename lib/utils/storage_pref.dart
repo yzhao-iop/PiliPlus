@@ -107,6 +107,12 @@ abstract final class Pref {
     defaultValue: true,
   );
 
+  /// Frost opacity of the glass surfaces, 0.3 (nearly clear) to 1.0.
+  static double get glassOpacity => _setting.get(
+    SettingBoxKey.glassOpacity,
+    defaultValue: 1.0,
+  );
+
   static List<double> get springDescription => List<double>.from(
     _setting.get(SettingBoxKey.springDescription) ??
         // duration: 0.3, bounce: 0.0

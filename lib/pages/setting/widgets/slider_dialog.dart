@@ -12,6 +12,8 @@ class SliderDialog extends StatefulWidget {
     this.divisions,
     this.suffix = '',
     this.precise = 1,
+    this.formatter,
+    this.onChanged,
   });
 
   final double value;
@@ -21,6 +23,13 @@ class SliderDialog extends StatefulWidget {
   final int? divisions;
   final String suffix;
   final int precise;
+
+  /// Renders the slider's bubble label; defaults to the raw value.
+  final String Function(double value)? formatter;
+
+  /// Called on every step so the caller can preview the change live; the
+  /// value is only returned when the user confirms.
+  final ValueChanged<double>? onChanged;
 
   @override
   State<SliderDialog> createState() => _SliderDialogState();
@@ -47,12 +56,13 @@ class _SliderDialogState extends State<SliderDialog> {
           min: widget.min,
           max: widget.max,
           divisions: widget.divisions,
-          label:
+          label: widget.formatter?.call(_tempValue) ??
               '${_tempValue.toStringAsFixed(widget.precise)}${widget.suffix}',
           onChanged: (double value) {
             setState(() {
               _tempValue = value.toPrecision(widget.precise);
             });
+            widget.onChanged?.call(_tempValue);
           },
         ),
       ),
