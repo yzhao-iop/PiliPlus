@@ -113,6 +113,13 @@ abstract final class Pref {
     defaultValue: 1.0,
   );
 
+  /// Multiplier applied to every glass morph duration, over the package's
+  /// 420 ms baseline; 0 makes overlays appear without a morph.
+  static double get glassMotionScale => _setting.get(
+    SettingBoxKey.glassMotionScale,
+    defaultValue: 1.5,
+  );
+
   static List<double> get springDescription => List<double>.from(
     _setting.get(SettingBoxKey.springDescription) ??
         // duration: 0.3, bounce: 0.0

@@ -183,6 +183,9 @@ void main() async {
   } catch (e) {
     if (kDebugMode) debugPrint('liquid glass init error: $e');
   }
+  // One knob stretches every glass morph; read once here so menus, sheets and
+  // dialogs share it without rebuilding anything.
+  GlassMotion.durationScale = Pref.glassMotionScale;
 
   if (Pref.enableLog) {
     // 异常捕获 logo记录
