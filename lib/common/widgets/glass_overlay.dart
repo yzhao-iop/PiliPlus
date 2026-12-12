@@ -250,7 +250,11 @@ class _SettingOverlayRowState extends State<SettingOverlayRow> {
                     children: [
                       Text(
                         widget.title,
-                        maxLines: 1,
+                        // Two lines rather than one: a row such as 临时屏蔽 with
+                        // a full-length user name would otherwise be cut before
+                        // the name ends, and the name is the whole reason the
+                        // row is being read.
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: GlassOverlayMetrics.titleSize,
