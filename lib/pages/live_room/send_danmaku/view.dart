@@ -26,7 +26,17 @@ class LiveSendDmPanel extends CommonRichTextPubPage {
     super.autofocus,
     super.panelType,
     required this.liveRoomController,
+    this.embedded = false,
+    this.onClose,
   });
+
+  /// Whether the panel is hosted inside a popover instead of a route.
+  ///
+  /// An embedded panel drops the route's safe-area chrome and its own glass
+  /// surface, because the popover already supplies both, and closes through
+  /// [onClose] instead of popping the page.
+  final bool embedded;
+  final VoidCallback? onClose;
 
   @override
   State<LiveSendDmPanel> createState() => _ReplyPageState();
@@ -58,6 +68,11 @@ class _ReplyPageState extends CommonRichTextPubPageState<LiveSendDmPanel>
         Flexible(child: buildPanelContainer(Colors.transparent)),
       ],
     );
+    if (widget.embedded) {
+      // The popover's own glass platter is the surface, so the panel only
+      // supplies the field, the toolbar and its panel.
+      return Material(type: MaterialType.transparency, child: content);
+    }
     return ViewSafeArea(
       // A floating card rather than a sheet glued to the bottom edge: the
       // panel keeps a margin on every side and rounds all four corners, so
@@ -221,7 +236,11 @@ class _ReplyPageState extends CommonRichTextPubPageState<LiveSendDmPanel>
     );
     if (res.isSuccess) {
       hasPub = true;
-      Get.back();
+      if (widget.embedded) {
+        widget.onClose?.call();
+      } else {
+        Get.back();
+      }
       liveController
         ..savedDanmaku?.clear()
         ..savedDanmaku = null;

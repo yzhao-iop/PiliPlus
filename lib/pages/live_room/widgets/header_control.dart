@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/draggable_sheet/dyn.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/marquee.dart';
 import 'package:PiliPlus/pages/live_room/controller.dart';
 import 'package:PiliPlus/pages/setting/models/play_settings.dart'
@@ -153,15 +154,26 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
               );
             }),
           if (isFullScreen || PlatformUtils.isDesktop)
-            ComBtn(
-              height: btnHeight,
-              tooltip: '发弹幕',
-              icon: const Icon(
-                size: 18,
-                Icons.comment_outlined,
-                color: Colors.white,
+            // The send card grows out of this icon instead of sliding up as a
+            // route over the live video.
+            GlassPopoverTrigger(
+              width: 450,
+              canOpen: () => widget.liveController.canSendDanmaku,
+              onBlocked: widget.liveController.toastNotLogin,
+              onOpen: widget.liveController.getUserMedal,
+              onPressed: widget.onSendDanmaku,
+              builder: (context, toggle) => ComBtn(
+                height: btnHeight,
+                tooltip: '发弹幕',
+                icon: const Icon(
+                  size: 18,
+                  Icons.comment_outlined,
+                  color: Colors.white,
+                ),
+                onTap: toggle,
               ),
-              onTap: widget.onSendDanmaku,
+              contentBuilder: (context, close) =>
+                  widget.liveController.buildDanmakuPanel(close: close),
             ),
           if ((Platform.isAndroid && PiliAndroidHelper.isPipAvailable) ||
               (Platform.isIOS && IOSPipHelper.isAvailable) ||

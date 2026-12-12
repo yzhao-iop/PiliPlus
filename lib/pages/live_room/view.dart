@@ -10,6 +10,7 @@ import 'package:PiliPlus/common/widgets/extra_hittest_stack.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
@@ -853,139 +854,164 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   }
 
   Widget get _buildInputWidget {
-    final child = Container(
-      padding: .only(top: 5, left: 10, right: 10, bottom: padding.bottom),
-      height: 70 + padding.bottom,
-      decoration: const BoxDecoration(
-        borderRadius: .vertical(top: .circular(20)),
-        border: Border(top: BorderSide(color: Color(0x1AFFFFFF))),
-        color: Color(0x1AFFFFFF),
-      ),
-      child: GestureDetector(
-        onTap: liveController.onSendDanmaku,
-        behavior: .opaque,
-        child: Padding(
-          padding: const .only(top: 5, bottom: 10),
-          child: Align(
-            alignment: .topCenter,
-            child: Row(
-              spacing: 6,
-              children: [
-                Obx(
-                  () {
-                    final enableShowLiveDanmaku =
-                        plPlayerController.enableShowLiveDanmaku.value;
-                    return SizedBox(
-                      width: 34,
-                      height: 34,
-                      child: IconButton(
-                        style: IconButton.styleFrom(padding: .zero),
-                        onPressed: liveController.toggleDanmaku,
-                        icon: enableShowLiveDanmaku
-                            ? const Icon(
-                                size: 22,
-                                CustomIcons.dm_on,
-                                color: baseWhite,
-                              )
-                            : const Icon(
-                                size: 22,
-                                CustomIcons.dm_off,
-                                color: baseWhite,
-                              ),
-                      ),
-                    );
-                  },
-                ),
-                ?medalBtn,
-                const Expanded(
-                  child: Text('发送弹幕', style: TextStyle(color: baseWhite)),
-                ),
-                Builder(
-                  builder: (context) {
-                    final isLogin = kDebugMode || liveController.isMainLogin;
-                    final colorScheme = ColorScheme.of(context);
-                    return Material(
-                      type: MaterialType.transparency,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          InkWell(
-                            overlayColor: _overlayColor(colorScheme),
-                            customBorder: const CircleBorder(),
-                            onTap: isLogin
-                                ? null
-                                : liveController.toastNotLogin,
-                            onTapDown: isLogin
-                                ? liveController.onLikeTapDown
-                                : null,
-                            onTapUp: isLogin
-                                ? liveController.onLikeTapUp
-                                : null,
-                            onTapCancel: isLogin
-                                ? liveController.onLikeTapUp
-                                : null,
-                            child: const SizedBox.square(
-                              dimension: 34,
-                              child: Icon(
-                                size: 22,
-                                color: baseWhite,
-                                Icons.thumb_up_off_alt,
+    final child = GlassPopoverTrigger(
+      width: 450,
+      canOpen: () => liveController.canSendDanmaku,
+      onBlocked: liveController.toastNotLogin,
+      onOpen: liveController.getUserMedal,
+      onPressed: liveController.onSendDanmaku,
+      // The bar the user tapped turns into the card, so the whole strip is
+      // emptied during the morph instead of leaving an empty band behind.
+      builder: (context, toggle) => Container(
+        padding: .only(top: 5, left: 10, right: 10, bottom: padding.bottom),
+        height: 70 + padding.bottom,
+        decoration: const BoxDecoration(
+          borderRadius: .vertical(top: .circular(20)),
+          border: Border(top: BorderSide(color: Color(0x1AFFFFFF))),
+          color: Color(0x1AFFFFFF),
+        ),
+        child: GestureDetector(
+          onTap: toggle,
+          behavior: .opaque,
+          child: Padding(
+            padding: const .only(top: 5, bottom: 10),
+            child: Align(
+              alignment: .topCenter,
+              child: Row(
+                spacing: 6,
+                children: [
+                  Obx(
+                    () {
+                      final enableShowLiveDanmaku =
+                          plPlayerController.enableShowLiveDanmaku.value;
+                      return SizedBox(
+                        width: 34,
+                        height: 34,
+                        child: IconButton(
+                          style: IconButton.styleFrom(padding: .zero),
+                          onPressed: liveController.toggleDanmaku,
+                          icon: enableShowLiveDanmaku
+                              ? const Icon(
+                                  size: 22,
+                                  CustomIcons.dm_on,
+                                  color: baseWhite,
+                                )
+                              : const Icon(
+                                  size: 22,
+                                  CustomIcons.dm_off,
+                                  color: baseWhite,
+                                ),
+                        ),
+                      );
+                    },
+                  ),
+                  ?medalBtn,
+                  const Expanded(
+                    child: Text('发送弹幕', style: TextStyle(color: baseWhite)),
+                  ),
+                  Builder(
+                    builder: (context) {
+                      final isLogin = kDebugMode || liveController.isMainLogin;
+                      final colorScheme = ColorScheme.of(context);
+                      return Material(
+                        type: MaterialType.transparency,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            InkWell(
+                              overlayColor: _overlayColor(colorScheme),
+                              customBorder: const CircleBorder(),
+                              onTap: isLogin
+                                  ? null
+                                  : liveController.toastNotLogin,
+                              onTapDown: isLogin
+                                  ? liveController.onLikeTapDown
+                                  : null,
+                              onTapUp: isLogin
+                                  ? liveController.onLikeTapUp
+                                  : null,
+                              onTapCancel: isLogin
+                                  ? liveController.onLikeTapUp
+                                  : null,
+                              child: const SizedBox.square(
+                                dimension: 34,
+                                child: Icon(
+                                  size: 22,
+                                  color: baseWhite,
+                                  Icons.thumb_up_off_alt,
+                                ),
                               ),
                             ),
-                          ),
-                          Positioned(
-                            left: 30,
-                            top: -12,
-                            child: Obx(() {
-                              final likeClickTime =
-                                  liveController.likeClickTime.value;
-                              if (likeClickTime == 0) {
-                                return const SizedBox.shrink();
-                              }
-                              return AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 160),
-                                transitionBuilder: (child, animation) {
-                                  return ScaleTransition(
-                                    scale: animation,
-                                    child: child,
-                                  );
-                                },
-                                child: Text(
-                                  key: ValueKey(likeClickTime),
-                                  'x$likeClickTime',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    color: colorScheme.isDark
-                                        ? colorScheme.primary
-                                        : colorScheme.inversePrimary,
+                            Positioned(
+                              left: 30,
+                              top: -12,
+                              child: Obx(() {
+                                final likeClickTime =
+                                    liveController.likeClickTime.value;
+                                if (likeClickTime == 0) {
+                                  return const SizedBox.shrink();
+                                }
+                                return AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 160),
+                                  transitionBuilder: (child, animation) {
+                                    return ScaleTransition(
+                                      scale: animation,
+                                      child: child,
+                                    );
+                                  },
+                                  child: Text(
+                                    key: ValueKey(likeClickTime),
+                                    'x$likeClickTime',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      color: colorScheme.isDark
+                                          ? colorScheme.primary
+                                          : colorScheme.inversePrimary,
+                                    ),
                                   ),
-                                ),
-                              );
-                            }),
-                          ),
-                        ],
+                                );
+                              }),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                  SizedBox(
+                    width: 34,
+                    height: 34,
+                    // Same card, opened straight on the emote tab, so it grows
+                    // out of the icon instead of sliding up as a route.
+                    child: GlassPopoverTrigger(
+                      width: 450,
+                      canOpen: () => liveController.canSendDanmaku,
+                      onBlocked: liveController.toastNotLogin,
+                      onOpen: liveController.getUserMedal,
+                      onPressed: () => liveController.onSendDanmaku(true),
+                      builder: (context, toggle) => IconButton(
+                        style: IconButton.styleFrom(padding: EdgeInsets.zero),
+                        onPressed: toggle,
+                        icon: const Icon(
+                          size: 22,
+                          color: baseWhite,
+                          Icons.emoji_emotions_outlined,
+                        ),
                       ),
-                    );
-                  },
-                ),
-                SizedBox(
-                  width: 34,
-                  height: 34,
-                  child: IconButton(
-                    style: IconButton.styleFrom(padding: EdgeInsets.zero),
-                    onPressed: () => liveController.onSendDanmaku(true),
-                    icon: const Icon(
-                      size: 22,
-                      color: baseWhite,
-                      Icons.emoji_emotions_outlined,
+                      contentBuilder: (context, close) =>
+                          liveController.buildDanmakuPanel(
+                            close: close,
+                            fromEmote: true,
+                          ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
+      contentBuilder: (context, close) =>
+          liveController.buildDanmakuPanel(close: close),
     );
     if (liveController.showSuperChat) {
       return Stack(

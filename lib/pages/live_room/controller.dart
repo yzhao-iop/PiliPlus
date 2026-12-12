@@ -305,6 +305,41 @@ class LiveRoomController extends GetxController
     SmartDialog.showToast('账号未登录');
   }
 
+  /// Whether the send card may open, gated the same way as [onSendDanmaku].
+  bool get canSendDanmaku => !kReleaseMode || isMainLogin;
+
+  /// Persists the draft danmaku, whether the panel was a route or a card.
+  void _saveDanmaku(List<RichTextItem> msg) {
+    if (msg.isEmpty) {
+      savedDanmaku?.clear();
+      savedDanmaku = null;
+    } else {
+      savedDanmaku = msg.toList();
+    }
+  }
+
+  /// The 发弹幕 card, for a trigger that expands it out of itself.
+  ///
+  /// Same panel and same config as [onSendDanmaku], only hosted by a popover:
+  /// [close] dismisses it once the danmaku is sent.
+  Widget buildDanmakuPanel({
+    required VoidCallback close,
+    bool fromEmote = false,
+  }) {
+    return Theme(
+      data: ThemeUtils.darkTheme,
+      child: LiveSendDmPanel(
+        liveRoomController: this,
+        items: savedDanmaku,
+        autofocus: !fromEmote,
+        panelType: fromEmote ? .emoji : .none,
+        embedded: true,
+        onClose: close,
+        onSave: _saveDanmaku,
+      ),
+    );
+  }
+
   void onSendDanmaku([bool fromEmote = false]) {
     if (kReleaseMode && !isMainLogin) {
       toastNotLogin();
@@ -322,14 +357,7 @@ class LiveRoomController extends GetxController
               items: savedDanmaku,
               autofocus: !fromEmote,
               panelType: fromEmote ? .emoji : .none,
-              onSave: (msg) {
-                if (msg.isEmpty) {
-                  savedDanmaku?.clear();
-                  savedDanmaku = null;
-                } else {
-                  savedDanmaku = msg.toList();
-                }
-              },
+              onSave: _saveDanmaku,
             ),
           );
         },
