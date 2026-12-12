@@ -339,8 +339,12 @@ Future<void> _showIconPicker(
 }
 
 /// Picks the launcher icon and, for the glass variants, how much of the
-/// wallpaper shows through. Both apply the moment they change: switching an
-/// alias is a package-manager call, not a reinstall.
+/// wallpaper shows through.
+///
+/// Nothing is switched while the picker is open: hiding the alias that hosts
+/// the running task requires starting the app again on the chosen one, so a
+/// tap only marks the choice and 完成 applies it once. That also lets the user
+/// slide through the opacity stops without restarting on every step.
 ///
 /// With the glass effect on the same picker expands out of its row instead,
 /// so the dialog and the popover share one implementation.
@@ -364,6 +368,9 @@ class _AppIconPickerState extends State<_AppIconPicker> {
       : AppIcon.defaultLevel;
 
   Future<void> _apply() async {
+    final unchanged = _variant == AppIcon.current &&
+        (!AppIcon.isGlass(_variant) || _level == AppIcon.level);
+    if (unchanged) return;
     await AppIcon.set(_variant, _level);
     if (!mounted) return;
     setState(() {});
@@ -383,10 +390,7 @@ class _AppIconPickerState extends State<_AppIconPicker> {
             variant: variant,
             level: _level,
             selected: variant == _variant,
-            onTap: () {
-              setState(() => _variant = variant);
-              _apply();
-            },
+            onTap: () => setState(() => _variant = variant),
           ),
         Divider(
           height: 18,
@@ -416,12 +420,12 @@ class _AppIconPickerState extends State<_AppIconPicker> {
               ? (value) =>
                     setState(() => _level = AppIcon.levels[value.round()])
               : null,
-          onChangeEnd: (_) => _apply(),
         ),
         Padding(
           padding: const EdgeInsets.only(left: 16, right: 16, bottom: 6),
           child: Text(
-            '拖动调整玻璃的不透明度, 松手后应用. 桌面图标是静态资源, 只能在预置档位之间切换.',
+            '桌面图标是静态资源, 只能在预置档位之间切换. '
+            '点"完成"后应用, 应用会重启一次.',
             style: TextStyle(fontSize: 11, color: scheme.outline),
           ),
         ),
@@ -436,7 +440,15 @@ class _AppIconPickerState extends State<_AppIconPicker> {
         contentPadding: const EdgeInsets.only(top: 6, bottom: 4),
         content: SingleChildScrollView(child: options),
         actions: [
-          TextButton(onPressed: () => Get.back(), child: const Text('完成')),
+          TextButton(
+            onPressed: () {
+              // Close first: applying starts the app again on the chosen
+              // alias, and a later pop would take the page behind with it.
+              Get.back();
+              _apply();
+            },
+            child: const Text('完成'),
+          ),
         ],
       );
     }
@@ -453,7 +465,13 @@ class _AppIconPickerState extends State<_AppIconPicker> {
           ),
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton(onPressed: close, child: const Text('完成')),
+            child: TextButton(
+              onPressed: () {
+                close();
+                _apply();
+              },
+              child: const Text('完成'),
+            ),
           ),
         ],
       ),

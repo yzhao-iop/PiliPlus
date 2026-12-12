@@ -2,6 +2,7 @@ package com.example.piliplus
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 
 /**
@@ -14,11 +15,12 @@ import android.content.pm.PackageManager
  * one adaptive icon per stop and switch between them.
  *
  * A component cannot be disabled while it is the one hosting the running task:
- * the system answers that by destroying the activity, and the launcher drops
- * the home-screen entry that was pointing at it, which the user sees as the
- * app disappearing from the desktop. [apply] therefore leaves that one entry
- * alone, and [settle] hides it on a later start, once the task is running
- * under the stored choice instead.
+ * the system answers that by destroying the activity. Since `MainActivity` is
+ * `singleTask`, every later launch also reuses that same task, so an alias
+ * left enabled that way would stay enabled forever and the launcher would keep
+ * showing two entries. Both [apply] and [settle] therefore start the chosen
+ * alias as the root of a cleared task before hiding the old alias, which
+ * leaves the launcher with exactly one entry.
  *
  * The enabled state of a component is persisted by the system across app
  * updates, so the choice survives an `adb install -r` without any storage of
@@ -68,9 +70,10 @@ object AppIcon {
     /**
      * Switches to [variant] at [level].
      *
-     * [running] is the class name of the component hosting the current task:
-     * it is enabled but never disabled here, because doing so would tear the
-     * task down. Everything else is hidden immediately.
+     * [running] is the class name of the component hosting the current task.
+     * It cannot be disabled in place, so when it is not the chosen alias the
+     * app is started again on the chosen one first; only then is the old alias
+     * hidden, which keeps a single entry in the launcher.
      */
     fun apply(context: Context, variant: String, level: Int, running: String?) {
         val pm = context.packageManager
@@ -82,16 +85,21 @@ object AppIcon {
             .apply()
 
         // Enable the chosen alias first so the launcher never sees a moment
-        // with no entry at all, then hide the rest.
+        // with no entry at all, then move the task onto it before hiding the
+        // alias the old task was using.
+        val keep = component(context, variant, chosen)
         pm.setComponentEnabledSetting(
-            component(context, variant, chosen),
+            keep,
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
             PackageManager.DONT_KILL_APP,
         )
+        val stale = aliasOf(context, running)
+        if (stale != null && stale != keep && isEnabled(context, stale)) {
+            relaunch(context, keep)
+        }
         for ((other, otherLevel) in entries()) {
-            if (other == variant && otherLevel == chosen) continue
             val otherComponent = component(context, other, otherLevel)
-            if (running != null && otherComponent.className == running) continue
+            if (otherComponent == keep) continue
             pm.setComponentEnabledSetting(
                 otherComponent,
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
@@ -103,12 +111,10 @@ object AppIcon {
     /**
      * Makes the stored choice the only visible entry.
      *
-     * [apply] has to leave the alias hosting the running task enabled, so a
-     * switch leaves two entries until the app is started again. This runs from
-     * `onCreate`, where the stored choice is the one that must survive: every
-     * entry except it is hidden, and the one still hosting this task is left
-     * alone until a later start, because disabling it would tear the task down
-     * and take the home-screen entry with it.
+     * A switch made under an older build could leave the alias hosting this
+     * task enabled next to the stored choice. A `singleTask` launch keeps
+     * reusing that task, so the extra entry would never disappear on its own;
+     * starting the chosen alias in a cleared task lets it be hidden here.
      *
      * The stored choice is never overwritten here. An earlier version adopted
      * whichever alias the launcher happened to start, which silently reverted
@@ -129,10 +135,13 @@ object AppIcon {
         }
         val pm = context.packageManager
         val keep = component(context, variant, level)
+        val stale = aliasOf(context, running)
+        if (stale != null && stale != keep && isEnabled(context, stale)) {
+            relaunch(context, keep)
+        }
         for ((other, otherLevel) in entries()) {
             if (other == variant && otherLevel == level) continue
             val otherComponent = component(context, other, otherLevel)
-            if (running != null && otherComponent.className == running) continue
             if (!isEnabled(context, otherComponent)) continue
             pm.setComponentEnabledSetting(
                 otherComponent,
@@ -147,6 +156,33 @@ object AppIcon {
                 PackageManager.DONT_KILL_APP,
             )
         }
+    }
+
+    /** The alias among ours whose class name is [className], if it is one. */
+    private fun aliasOf(context: Context, className: String?): ComponentName? {
+        if (className == null) return null
+        for ((variant, level) in entries()) {
+            val alias = component(context, variant, level)
+            if (alias.className == className) return alias
+        }
+        return null
+    }
+
+    /**
+     * Starts [keep] as the root of a fresh task.
+     *
+     * Clearing the task first means the activity behind the old alias is
+     * already gone, so hiding that alias cannot take the new launch with it.
+     */
+    private fun relaunch(context: Context, keep: ComponentName) {
+        context.startActivity(
+            Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .setComponent(keep)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK,
+                ),
+        )
     }
 
     /** The entry whose alias class name is [className], if it is one of ours. */

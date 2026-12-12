@@ -4,8 +4,12 @@ import 'package:flutter/services.dart';
 
 /// Launcher icon variants on Android, backed by the `activity-alias` entries
 /// in `AndroidManifest.xml`. Exactly one alias is enabled at a time, so the
-/// launcher always shows a single entry; switching one re-enables another
-/// without reinstalling or killing the app.
+/// launcher always shows a single entry.
+///
+/// The alias behind the running task cannot be hidden in place, so a switch
+/// starts the app again on the chosen alias and hides the old one; the app
+/// therefore restarts once when the picker is confirmed. That is also what
+/// repairs an older build's leftover second entry.
 ///
 /// The glass variants are baked at several opacity stops ([levels]). A launcher
 /// icon is a static resource, so this is the only way to let the user tune how

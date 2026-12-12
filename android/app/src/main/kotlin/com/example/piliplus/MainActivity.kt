@@ -46,11 +46,10 @@ class MainActivity : AudioServiceActivity() {
             window.attributes.layoutInDisplayCutoutMode =
                 LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
-        // The switch left the alias that launched the previous session enabled
-        // so it could keep hosting that task; by now this is a new task and
-        // the alias behind it is the one to keep. A recreation reuses the same
-        // intent, so it must not adopt anything: that would undo a switch the
-        // user just made.
+        // A fresh task starts on the stored choice. If an older build left a
+        // second alias enabled, this moves the task onto the stored one so the
+        // extra entry can be hidden. A recreation reuses the same intent, so it
+        // must not adopt anything: that would undo a switch the user just made.
         if (savedInstanceState == null) {
             AppIcon.settle(this, launchedComponent())
         }
