@@ -309,7 +309,7 @@ class GlassMenuRow extends StatelessWidget {
     this.subtitleWidget,
     this.trailing,
     this.enabled = true,
-    this.dense = true,
+    this.dense = false,
     this.selected = false,
     this.titleColor,
     this.iconColor,
@@ -322,6 +322,10 @@ class GlassMenuRow extends StatelessWidget {
   final Widget? subtitleWidget;
   final Widget? trailing;
   final bool enabled;
+
+  /// Mirrors the `dense` of the [ListTile] this row replaced, so the sheet
+  /// keeps its Material spacing while the glass effect is off. The glass
+  /// branch ignores it: every glass row is [GlassOverlayMetrics.rowHeight].
   final bool dense;
 
   /// Marks the row as the current value; the glass branch draws the check

@@ -624,6 +624,7 @@ class _AudioPageState extends State<AudioPage> {
               ),
               GlassMenuRow(
                 title: '举报',
+                dense: true,
                 icon: Icons.warning_amber_rounded,
                 onTap: () {
                   Get.back();
@@ -633,6 +634,7 @@ class _AudioPageState extends State<AudioPage> {
               if (_controller.player case final player?) ...[
                 GlassMenuRow(
                   title: '播放信息',
+                  dense: true,
                   icon: Icons.info_outline,
                   onTap: () {
                     Get.back();
@@ -643,6 +645,7 @@ class _AudioPageState extends State<AudioPage> {
                   GlassMenuRow(
                     title:
                         '播放器音量: ${player.getProperty('volume').subLength(3)}%',
+                    dense: true,
                     icon: Icons.volume_up,
                     onTap: () {
                       Get.back();
