@@ -80,7 +80,7 @@ mixin MedalSettingMixin<T extends StatefulWidget> on State<T> {
               ),
               SettingOverlayRow(
                 title: '勋章墙公开显示所有的粉丝勋章',
-                subtitle: '关闭后，勋章墙仅显示佩戴中的勋章',
+                subtitleWidget: const Text('关闭后，勋章墙仅显示佩戴中的勋章'),
                 onTap: () => spaceMedal
                     ? onChanged(ConfigPlusData.kOnlyShowWearingKey, wallMedal)
                     : SmartDialog.showToast('需先开启"个人空间公开显示佩戴的粉丝勋章"'),
