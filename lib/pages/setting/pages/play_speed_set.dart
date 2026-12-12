@@ -294,16 +294,41 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
                 runSpacing: 2,
                 children: List.generate(
                   speedList.length,
-                  (index) => GlassPillButton(
-                    prominent: false,
-                    height: 32,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                  (index) => GlassPopoverTrigger(
+                    // The per-speed actions are a menu, so they grow out of
+                    // the pill like every other menu in the settings pages
+                    // instead of sliding up as a sheet.
                     onPressed: () => showBottomSheet(theme, index),
-                    child: Text(speedList[index].toString()),
-                    fallback: FilledButton.tonal(
-                      style: FilledButton.styleFrom(tapTargetSize: .padded),
-                      onPressed: () => showBottomSheet(theme, index),
+                    builder: (context, toggle) => GlassPillButton(
+                      prominent: false,
+                      height: 32,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      onPressed: toggle,
                       child: Text(speedList[index].toString()),
+                      fallback: FilledButton.tonal(
+                        style: FilledButton.styleFrom(tapTargetSize: .padded),
+                        onPressed: toggle,
+                        child: Text(speedList[index].toString()),
+                      ),
+                    ),
+                    contentBuilder: (context, close) => GlassDialogBody(
+                      title: '${speedList[index]} 倍速',
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final item in sheetMenu)
+                            SettingOverlayRow(
+                              title: item.title,
+                              icon: item.icon,
+                              enabled: !(enableAutoLongPressSpeed &&
+                                  item.id == 2),
+                              onTap: () {
+                                close();
+                                menuAction(index, item.id);
+                              },
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
