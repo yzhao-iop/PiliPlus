@@ -1,5 +1,6 @@
 import 'dart:async' show StreamSubscription;
 
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:get/get_rx/src/rx_types/rx_types.dart' show RxBool;
@@ -72,7 +73,7 @@ class _RefreshIndicatorState extends State<RefreshIndicator_>
     }
     final indicator = const Padding(
       padding: .all(6),
-      child: CircularProgressIndicator(strokeWidth: 2.5),
+      child: GlassProgress(size: 28, strokeWidth: 2.5),
     );
     return ScaleTransition(
       scale: _scaleController,

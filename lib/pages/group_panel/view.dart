@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/member.dart';
@@ -101,13 +102,9 @@ class _GroupPanelState extends State<GroupPanel> {
                   subtitle: item.tip?.isNotEmpty == true
                       ? Text(item.tip!)
                       : null,
-                  trailing: Transform.scale(
-                    scale: 0.9,
-                    alignment: .centerRight,
-                    child: Checkbox(
-                      value: tags.contains(item.tagid),
-                      onChanged: (_) => onTap(),
-                    ),
+                  trailing: GlassCheckMark(
+                    value: tags.contains(item.tagid),
+                    onTap: onTap,
                   ),
                 );
               },

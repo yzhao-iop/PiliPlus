@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:webview_all_linux/webview_all_linux.dart';
 import 'package:webview_platform_interface/webview_platform_interface.dart';
 
@@ -141,7 +142,7 @@ class _LinuxWebviewState extends State<LinuxWebview> {
       return const Center(child: Text('网页加载失败'));
     }
     if (!_ready) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: GlassProgress(size: 36));
     }
     return LinuxWebViewWidget(
       LinuxWebViewWidgetCreationParams(controller: _controller!),

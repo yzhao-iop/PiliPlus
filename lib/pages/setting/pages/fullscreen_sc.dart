@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/extra_hittest_stack.dart';
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
+import 'package:PiliPlus/common/widgets/glass_switch.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/models_new/live/live_superchat/item.dart';
 import 'package:PiliPlus/pages/live_room/superchat/superchat_card.dart';
@@ -108,7 +110,7 @@ class _FullScreenScState extends State<FullScreenSc> {
             Transform.scale(
               scale: 0.8,
               alignment: .centerRight,
-              child: Switch(
+              child: GlassToggleSwitch(
                 value: _enable,
                 onChanged: _onEnableChanged,
               ),
@@ -119,84 +121,78 @@ class _FullScreenScState extends State<FullScreenSc> {
       ),
       body: SafeArea(
         top: false,
-        child: SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 10,
-            thumbSize: const WidgetStatePropertyAll(Size(4, 25)),
-          ),
-          child: Stack(
-            children: [
-              if (_enable)
-                Padding(
-                  padding: const .only(right: 17, left: 25, bottom: 25),
-                  child: Opacity(
-                    opacity: _opacity,
-                    child: Transform.scale(
-                      scale: _scale,
-                      alignment: .bottomLeft,
-                      child: _buildSC,
-                    ),
-                  ),
-                ),
-              Positioned(
-                top: 0,
-                right: 0,
-                left: 0,
-                child: Align(
-                  alignment: .topRight,
-                  child: Container(
-                    padding: const .symmetric(horizontal: 16),
-                    constraints: const BoxConstraints(maxWidth: 400),
-                    child: Column(
-                      mainAxisSize: .min,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              flex: 3,
-                              child: Text(
-                                '不透明度: ${_opacity.toStringAsFixed(2)}',
-                              ),
-                            ),
-                            Expanded(
-                              flex: 7,
-                              child: Slider(
-                                min: 0.1,
-                                max: 1.0,
-                                padding: .zero,
-                                value: _opacity,
-                                onChanged: _onOpacityChanged,
-                                onChangeEnd: _onOpacityChangeEnd,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          children: [
-                            Expanded(
-                              flex: 3,
-                              child: Text('缩放: ${_scale.toStringAsFixed(2)}'),
-                            ),
-                            Expanded(
-                              flex: 7,
-                              child: Slider(
-                                min: 0.1,
-                                max: 1.0,
-                                padding: .zero,
-                                value: _scale,
-                                onChanged: _onScaleChanged,
-                                onChangeEnd: _onScaleChangeEnd,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+        child: Stack(
+          children: [
+            if (_enable)
+              Padding(
+                padding: const .only(right: 17, left: 25, bottom: 25),
+                child: Opacity(
+                  opacity: _opacity,
+                  child: Transform.scale(
+                    scale: _scale,
+                    alignment: .bottomLeft,
+                    child: _buildSC,
                   ),
                 ),
               ),
-            ],
-          ),
+            Positioned(
+              top: 0,
+              right: 0,
+              left: 0,
+              child: Align(
+                alignment: .topRight,
+                child: Container(
+                  padding: const .symmetric(horizontal: 16),
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  child: Column(
+                    mainAxisSize: .min,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: Text(
+                              '不透明度: ${_opacity.toStringAsFixed(2)}',
+                            ),
+                          ),
+                          Expanded(
+                            flex: 7,
+                            child: GlassSliderControl(
+                              min: 0.1,
+                              max: 1.0,
+                              padding: .zero,
+                              value: _opacity,
+                              onChanged: _onOpacityChanged,
+                              onChangeEnd: _onOpacityChangeEnd,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: Text('缩放: ${_scale.toStringAsFixed(2)}'),
+                          ),
+                          Expanded(
+                            flex: 7,
+                            child: GlassSliderControl(
+                              min: 0.1,
+                              max: 1.0,
+                              padding: .zero,
+                              value: _scale,
+                              onChanged: _onScaleChanged,
+                              onChangeEnd: _onScaleChangeEnd,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

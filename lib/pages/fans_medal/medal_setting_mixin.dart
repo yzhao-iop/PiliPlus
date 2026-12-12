@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_switch.dart';
 import 'package:PiliPlus/models_new/live/live_config_plugs/data.dart';
 import 'package:PiliPlus/pages/fans_medal/controller.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -29,29 +30,31 @@ mixin MedalSettingMixin<T extends StatefulWidget> on State<T> {
           clipBehavior: .hardEdge,
           title: const Text('展示设置'),
           children: [
-            SwitchListTile(
+            ListTile(
               dense: true,
-              controlAffinity: .trailing,
               title: const Text(
                 '个人空间公开显示佩戴的粉丝勋章',
                 style: TextStyle(fontSize: 14),
               ),
-              value: !config.closeSpaceMedal,
-              onChanged: (value) =>
-                  onChanged(ConfigPlusData.kCloseSpaceMedalKey, value),
+              trailing: GlassToggleSwitch(
+                value: !config.closeSpaceMedal,
+                onChanged: (value) =>
+                    onChanged(ConfigPlusData.kCloseSpaceMedalKey, value),
+              ),
             ),
-            SwitchListTile(
+            ListTile(
               dense: true,
-              controlAffinity: .trailing,
               title: const Text(
                 '勋章墙公开显示所有的粉丝勋章',
                 style: TextStyle(fontSize: 14),
               ),
               subtitle: const Text('关闭后，勋章墙仅显示佩戴中的勋章'),
-              value: !config.closeSpaceMedal && !config.onlyShowWearing,
-              onChanged: (value) => !config.closeSpaceMedal
-                  ? onChanged(ConfigPlusData.kOnlyShowWearingKey, value)
-                  : SmartDialog.showToast('需先开启"个人空间公开显示佩戴的粉丝勋章"'),
+              trailing: GlassToggleSwitch(
+                value: !config.closeSpaceMedal && !config.onlyShowWearing,
+                onChanged: (value) => !config.closeSpaceMedal
+                    ? onChanged(ConfigPlusData.kOnlyShowWearingKey, value)
+                    : SmartDialog.showToast('需先开启"个人空间公开显示佩戴的粉丝勋章"'),
+              ),
             ),
           ],
         );

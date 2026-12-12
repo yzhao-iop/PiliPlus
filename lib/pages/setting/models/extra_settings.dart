@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart'
     show RefreshIndicator, displacement, refreshDragExtent;
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart'
     show deviceTouchSlop, touchSlopH;
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart'
     show ImageGridView, ImageModel;
@@ -386,7 +387,7 @@ class _AppIconDialogState extends State<_AppIconDialog> {
                 ],
               ),
             ),
-            Slider(
+            GlassSliderControl(
               value: AppIcon.levels.indexOf(_level).toDouble(),
               max: (AppIcon.levels.length - 1).toDouble(),
               divisions: AppIcon.levels.length - 1,

@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/dial_prefix.dart';
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -278,9 +279,9 @@ class _LoginPageState extends State<LoginPage> {
         Row(
           children: [
             const SizedBox(width: 10),
-            Checkbox(
+            GlassCheckMark(
               value: showPassword,
-              onChanged: (value) => setState(() => showPassword = value!),
+              onTap: () => setState(() => showPassword = !showPassword),
             ),
             const Text('显示密码'),
             const Spacer(),

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/utils/danmaku_utils.dart';
 import 'package:flutter/services.dart'
     show LengthLimitingTextInputFormatter, FilteringTextInputFormatter;
@@ -53,19 +54,13 @@ class _SlideColorPickerState extends State<SlideColorPicker> {
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 10,
-              thumbSize: const WidgetStatePropertyAll(Size(4, 25)),
-            ),
-            child: Slider(
-              padding: EdgeInsets.zero,
-              min: 0,
-              max: 255,
-              divisions: 255,
-              value: value.toDouble(),
-              onChanged: onChanged,
-            ),
+          child: GlassSliderControl(
+            padding: EdgeInsets.zero,
+            min: 0,
+            max: 255,
+            divisions: 255,
+            value: value.toDouble(),
+            onChanged: onChanged,
           ),
         ),
         const SizedBox(width: 12),

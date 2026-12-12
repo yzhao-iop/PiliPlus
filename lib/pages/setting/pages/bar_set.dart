@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/reorder_mixin.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -89,15 +90,17 @@ class _BarSetPageState extends State<BarSetPage> with ReorderMixin {
         ),
         children: list
             .map(
-              (e) => CheckboxListTile(
+              (e) => ListTile(
                 key: ValueKey(e.hashCode),
-                value: e.second,
-                onChanged: (bool? value) {
-                  e.second = value!;
-                  setState(() {});
-                },
                 title: Text(e.first.label),
-                secondary: const Icon(Icons.drag_indicator_rounded),
+                leading: const Icon(Icons.drag_indicator_rounded),
+                trailing: GlassCheckMark(
+                  value: e.second,
+                  onTap: () {
+                    e.second = !e.second;
+                    setState(() {});
+                  },
+                ),
               ),
             )
             .toList(),

@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/emote_tooltip.dart'
     show enableEmoteTooltip;
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -503,7 +504,7 @@ void _showUiScaleDialog(
           spacing: 20,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Slider(
+            GlassSliderControl(
               padding: .zero,
               value: uiScale,
               min: minUiScale,

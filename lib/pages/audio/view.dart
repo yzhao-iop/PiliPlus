@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero.dart';
@@ -502,7 +503,7 @@ class _AudioPageState extends State<AudioPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('播放倍速(${_controller.speed})'),
-                        Slider(
+                        GlassSliderControl(
                           padding: EdgeInsets.zero,
                           min: 0.5,
                           max: 2.0,

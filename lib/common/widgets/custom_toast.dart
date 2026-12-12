@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:material_ui/material_ui.dart';
@@ -63,9 +64,10 @@ class LoadingWidget extends StatelessWidget {
       mainAxisSize: .min,
       children: [
         //loading animation
-        CircularProgressIndicator(
+        GlassProgress(
+          size: 36,
           strokeWidth: 3,
-          valueColor: AlwaysStoppedAnimation(onSurfaceVariant),
+          color: onSurfaceVariant,
         ),
         //msg
         Text(msg, style: TextStyle(color: onSurfaceVariant)),

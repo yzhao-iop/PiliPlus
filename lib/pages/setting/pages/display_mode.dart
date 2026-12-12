@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/pages/setting/widgets/settings_group.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -78,31 +79,31 @@ class _SetDisplayModeState extends State<SetDisplayMode> {
             ),
           ),
           Expanded(
-            child: RadioGroup(
-              onChanged: (newMode) {
-                FlutterDisplayMode.setPreferredMode(newMode!).whenComplete(
-                  () => Timer(const Duration(milliseconds: 100), fetchAll),
-                );
-              },
-              groupValue: preferred,
-              child: ListView(
-                padding: settingsGroupPadding(context),
-                children: [
-                  SettingsGroup(
-                    children: [
-                      for (final mode in modes)
-                        RadioListTile<DisplayMode>(
-                          value: mode,
-                          title: mode == DisplayMode.auto
-                              ? const Text('自动')
-                              : Text(
-                                  '$mode${mode == active ? '  [系统]' : ''}',
-                                ),
+            child: ListView(
+              padding: settingsGroupPadding(context),
+              children: [
+                SettingsGroup(
+                  children: [
+                    for (final mode in modes)
+                      ListTile(
+                        onTap: () => FlutterDisplayMode.setPreferredMode(
+                          mode,
+                        ).whenComplete(
+                          () => Timer(
+                            const Duration(milliseconds: 100),
+                            fetchAll,
+                          ),
                         ),
-                    ],
-                  ),
-                ],
-              ),
+                        title: mode == DisplayMode.auto
+                            ? const Text('自动')
+                            : Text(
+                                '$mode${mode == active ? '  [系统]' : ''}',
+                              ),
+                        trailing: GlassRadioMark(value: mode == preferred),
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
         ],

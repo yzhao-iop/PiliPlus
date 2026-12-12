@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
@@ -466,11 +467,7 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
         style: subTitleStyle,
       ),
       trailing: _localDbBusy
-          ? const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? const GlassProgress(size: 16, strokeWidth: 2)
           : Text(
               status == null ? '未导入' : '已导入',
               style: TextStyle(

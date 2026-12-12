@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/skeleton/video_card_v.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/animated_height.dart';
 import 'package:PiliPlus/common/widgets/color_palette.dart';
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/main.dart' show MyApp;
@@ -161,14 +162,8 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                     () => ListTile(
                       title: const Text('动态取色'),
                       leading: ExcludeFocus(
-                        child: Checkbox(
+                        child: GlassCheckMark(
                           value: ctr.dynamicColor.value,
-                          onChanged: _onChanged,
-                          materialTapTargetSize: .shrinkWrap,
-                          visualDensity: const .new(
-                            horizontal: -4,
-                            vertical: -4,
-                          ),
                         ),
                       ),
                       onTap: _onChanged,

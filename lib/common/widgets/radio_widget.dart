@@ -1,4 +1,4 @@
-import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:material_ui/material_ui.dart';
 
 class RadioWidget<T> extends StatefulWidget {
@@ -21,29 +21,10 @@ class RadioWidget<T> extends StatefulWidget {
   State<RadioWidget<T>> createState() => RadioWidgetState<T>();
 }
 
-class RadioWidgetState<T> extends State<RadioWidget<T>> with RadioClient<T> {
-  late final _RadioRegistry<T> _radioRegistry = _RadioRegistry<T>(this);
+class RadioWidgetState<T> extends State<RadioWidget<T>> {
+  RadioGroupRegistry<T>? registry;
 
-  @override
-  final focusNode = FocusNode();
-
-  @override
-  T get radioValue => widget.value;
-
-  bool get checked => radioValue == registry!.groupValue;
-
-  @override
-  bool get tristate => widget.tristate;
-
-  @override
-  bool get enabled => registry != null;
-
-  @override
-  void dispose() {
-    registry = null;
-    focusNode.dispose();
-    super.dispose();
-  }
+  bool get checked => widget.value == registry?.groupValue;
 
   @override
   void didChangeDependencies() {
@@ -53,11 +34,13 @@ class RadioWidgetState<T> extends State<RadioWidget<T>> with RadioClient<T> {
   }
 
   void _handleTap() {
+    final registry = this.registry;
+    if (registry == null) return;
     if (checked) {
-      if (tristate) registry!.onChanged(null);
+      if (widget.tristate) registry.onChanged(null);
       return;
     }
-    registry!.onChanged(radioValue);
+    registry.onChanged(widget.value);
   }
 
   @override
@@ -65,21 +48,13 @@ class RadioWidgetState<T> extends State<RadioWidget<T>> with RadioClient<T> {
     final child = Row(
       mainAxisSize: widget.mainAxisSize,
       children: [
-        ExcludeFocus(
-          child: Radio<T>(
-            value: radioValue,
-            groupRegistry: _radioRegistry,
-            materialTapTargetSize: PlatformUtils.isDesktop
-                ? .padded
-                : .shrinkWrap,
-          ),
-        ),
+        GlassRadioMark(value: checked),
+        const SizedBox(width: 8),
         Text(widget.title),
       ],
     );
     return InkWell(
       onTap: _handleTap,
-      focusNode: focusNode,
       child: widget.padding == null
           ? child
           : Padding(padding: widget.padding!, child: child),
@@ -127,28 +102,4 @@ class WrapRadioOptionsGroup<T> extends StatelessWidget {
       ],
     );
   }
-}
-
-/// A registry to controls internal [Radio] and hides it from [RadioGroup]
-/// ancestor.
-///
-/// [RadioListTile] implements the [RadioClient] directly to register to
-/// [RadioGroup] ancestor. Therefore, it has to hide the internal [Radio] from
-/// participate in the [RadioGroup] ancestor.
-class _RadioRegistry<T> extends RadioGroupRegistry<T> {
-  _RadioRegistry(this.state);
-
-  final RadioWidgetState<T> state;
-
-  @override
-  T? get groupValue => state.registry!.groupValue;
-
-  @override
-  ValueChanged<T?> get onChanged => state.registry!.onChanged;
-
-  @override
-  void registerClient(RadioClient<T> radio) {}
-
-  @override
-  void unregisterClient(RadioClient<T> radio) {}
 }

@@ -97,10 +97,12 @@
 
 ### 3.3 提交三: 控件替换
 
-- 9 处页面内 `Slider` 换 `GlassSliderControl`; 3 处对话框内的留给提交四
-- 7 处 `Checkbox` 换 `GlassCheckMark`, 包含收藏夹, 分组, 登录等非设置页 (同一个 wrapper)
-- `display_mode` 保留列表形态, 换 `GlassRadioMark`; 举报对话框内的单选同样替换, 账号切换列表属于登录页, 本轮不动
-- `video_settings.dart` 与 `fullscreen_sc.dart` 的 `Switch` 换 `GlassToggleSwitch`
+- 9 处页面内 `Slider` 换 `GlassSliderControl`, 其中颜色选择器的辅助方法一处同时支撑 3 条 RGB 滑杆; 3 处对话框内的留给提交四
+- `common_dyn_page.dart` 的紧凑滑杆只有 32 高, 换成 44 高的玻璃滑杆会撑破浮动条, 本轮跳过
+- 7 处 `Checkbox` 换 `GlassCheckMark`, 包含收藏夹, 分组, 登录等非设置页; `bar_set` 的 `CheckboxListTile` 同步换成 `ListTile` + `GlassCheckMark`
+- `display_mode` 保留列表形态, 换 `GlassRadioMark`; `radio_widget` 内部的 `Radio` 一并替换, 因此举报对话框与登录页的账号切换列表同步生效
+- `video_settings.dart` 的 `Switch` 是带锁的只读指示, 换成 `onChanged: null` 的 `GlassToggleSwitch` 并补一个锁图标; `fullscreen_sc.dart` 的 `Switch` 换 `GlassToggleSwitch`
+- 勋章展示设置的两处 `SwitchListTile` 换成 `ListTile` + `GlassToggleSwitch`
 - 4 处 `CircularProgressIndicator` 换 `GlassProgress`
 
 ### 3.4 提交四: 选择类设置的展开动画

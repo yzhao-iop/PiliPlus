@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models_new/dynamic/dyn_mention/item.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
@@ -41,11 +42,11 @@ class DynMentionItem extends StatelessWidget {
               ),
         trailing: onCheck == null
             ? null
-            : Checkbox(
-                tristate: false,
+            : GlassCheckMark(
                 value: item.checked,
-                onChanged: (value) {
-                  item.checked = value!;
+                onTap: () {
+                  final value = !item.checked;
+                  item.checked = value;
                   (context as Element).markNeedsBuild();
                   onCheck!(value);
                 },

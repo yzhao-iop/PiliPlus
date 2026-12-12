@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/fav/fav_folder/list.dart';
@@ -109,14 +110,9 @@ class _FavPanelState extends State<FavPanel> {
                               Icons.indeterminate_check_box_outlined,
                             ),
                           )
-                        : Transform.scale(
-                            scale: 0.9,
-                            alignment: .centerRight,
-                            child: Checkbox(
-                              value: isChecked,
-                              materialTapTargetSize: .shrinkWrap,
-                              onChanged: (bool? checkValue) => onTap(),
-                            ),
+                        : GlassCheckMark(
+                            value: isChecked,
+                            onTap: onTap,
                           ),
                   );
                 },

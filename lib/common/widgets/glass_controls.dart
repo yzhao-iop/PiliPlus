@@ -309,11 +309,14 @@ class GlassProgress extends StatelessWidget {
       valueListenable: GlassEffect.revision,
       builder: (context, _, _) {
         if (!GlassEffect.isActive) {
-          return CircularProgressIndicator(
-            value: value,
-            strokeWidth: strokeWidth,
-            color: color,
-            semanticsLabel: semanticLabel,
+          return SizedBox.square(
+            dimension: size,
+            child: CircularProgressIndicator(
+              value: value,
+              strokeWidth: strokeWidth,
+              color: color,
+              semanticsLabel: semanticLabel,
+            ),
           );
         }
         return GlassProgressIndicator.circular(
