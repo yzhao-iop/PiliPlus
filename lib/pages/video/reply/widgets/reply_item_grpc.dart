@@ -10,8 +10,10 @@ import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/emote_tooltip.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
@@ -98,7 +100,7 @@ Widget _replyItemLayout({
   int depth = -1,
   bool needDivider = true,
   VoidCallback? onTap,
-  VoidCallback? onLongPress,
+  void Function(Offset globalPosition)? onLongPress,
   VoidCallback? onTapLine,
   VoidCallback? onScrollLeft,
 }) {
@@ -135,13 +137,25 @@ Widget _replyItemLayout({
     );
   }
 
+  // The long press opens an anchored context menu, so it has to know where
+  // the finger is; a Listener records that without joining the gesture arena,
+  // and the tap stays on the InkWell for its ripple.
+  Offset lastPointerPosition = Offset.zero;
+
   return Material(
     type: MaterialType.transparency,
-    child: InkWell(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
-      child: child,
+    child: Listener(
+      onPointerDown: (event) => lastPointerPosition = event.position,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress == null
+            ? null
+            : () => onLongPress(lastPointerPosition),
+        onSecondaryTap: PlatformUtils.isMobile || onLongPress == null
+            ? null
+            : () => onLongPress(lastPointerPosition),
+        child: child,
+      ),
     ),
   );
 }
@@ -450,20 +464,35 @@ class ReplyItemGrpc extends StatelessWidget {
   static bool enableWordRe = Pref.enableWordRe;
   static int? replyLengthLimit = Pref.replyLengthLimit;
 
-  void _showMore(BuildContext context) => showGlassModalBottomSheet(
-    context: context,
-    useSafeArea: true,
-    isScrollControlled: true,
-    constraints: BoxConstraints(
-      maxWidth: min(640, MediaQuery.shortestSideOf(context)),
-    ),
-    builder: (context) => _morePanel(
+  void _showMore(BuildContext context, Offset position) {
+    final items = _moreItems(
       context: context,
       item: replyItem,
       onDelete: onDelete == null ? null : () => onDelete!(replyItem, null),
       isSubReply: false,
-    ),
-  );
+    );
+    if (GlassEffect.isActive) {
+      showAppContextMenu(
+        context: context,
+        targetRect: contextMenuAnchor(position),
+        items: items,
+      );
+      return;
+    }
+    _showMoreSheet(context, items);
+  }
+
+  /// The glass-off path: the same rows as a Material bottom sheet.
+  void _showMoreSheet(BuildContext context, List<AppContextMenuItem> items) =>
+      showGlassModalBottomSheet(
+        context: context,
+        useSafeArea: true,
+        isScrollControlled: true,
+        constraints: BoxConstraints(
+          maxWidth: min(640, MediaQuery.shortestSideOf(context)),
+        ),
+        builder: (context) => _morePanel(context: context, items: items),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -516,7 +545,9 @@ class ReplyItemGrpc extends StatelessWidget {
       depth: depth,
       needDivider: needDivider,
       onTap: replyReply == null ? null : () => replyReply!(replyItem, null),
-      onLongPress: replyLevel == 0 ? null : () => _showMore(context),
+      onLongPress: replyLevel == 0
+          ? null
+          : (position) => _showMore(context, position),
       onTapLine: toggleCollapse,
       onScrollLeft: onScrollLeft,
       content: _replyContentLayout(
@@ -885,74 +916,87 @@ class ReplyItemGrpc extends StatelessWidget {
   }) {
     final (padding, borderRadius) = _subReplyDecoration(index, length);
 
-    void showMore() => showGlassModalBottomSheet(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      constraints: BoxConstraints(
-        maxWidth: min(640, MediaQuery.shortestSideOf(context)),
-      ),
-      builder: (context) => _morePanel(
+    // The long press opens an anchored context menu, so it has to know where
+    // the finger is; a Listener records that without joining the gesture
+    // arena, and the tap stays on the InkWell for its ripple.
+    Offset lastPointerPosition = Offset.zero;
+
+    void showMore(Offset position) {
+      final items = _moreItems(
         context: context,
         item: childReply,
         onDelete: onDelete == null ? null : () => onDelete!(replyItem, index),
         isSubReply: true,
-      ),
-    );
+      );
+      if (GlassEffect.isActive) {
+        showAppContextMenu(
+          context: context,
+          targetRect: contextMenuAnchor(position),
+          items: items,
+        );
+        return;
+      }
+      _showMoreSheet(context, items);
+    }
 
-    return InkWell(
-      borderRadius: borderRadius,
-      onTap: () => replyReply?.call(replyItem, childReply.id.toInt()),
-      onLongPress: showMore,
-      onSecondaryTap: PlatformUtils.isMobile ? null : showMore,
-      child: Padding(
-        padding: padding,
-        child: TextEllipsis.rich(
-          style: TextStyle(
-            height: 1.6,
-            fontSize: 14,
-            color: colorScheme.onSurface.withValues(alpha: 0.85),
-          ),
-          overflow: TextOverflow.ellipsis,
-          maxLines: 2,
-          TextSpan(
-            children: [
-              TextSpan(
-                text: childReply.member.name,
-                style: TextStyle(color: colorScheme.primary),
-                recognizer: NoDeadlineTapGestureRecognizer()
-                  ..onTap = () {
-                    feedBack();
-                    Get.toNamed(
-                      '/member?mid=${childReply.member.mid}',
-                    );
-                  },
-              ),
-              if (childReply.mid == upMid) ...[
-                const TextSpan(text: ' '),
-                const WidgetSpan(
-                  alignment: .middle,
-                  child: PBadge(
-                    text: 'UP',
-                    size: .small,
-                    isStack: false,
-                    fontSize: 9,
-                    textScaleFactor: 1,
-                  ),
+    return Listener(
+      onPointerDown: (event) => lastPointerPosition = event.position,
+      child: InkWell(
+        borderRadius: borderRadius,
+        onTap: () => replyReply?.call(replyItem, childReply.id.toInt()),
+        onLongPress: () => showMore(lastPointerPosition),
+        onSecondaryTap: PlatformUtils.isMobile
+            ? null
+            : () => showMore(lastPointerPosition),
+        child: Padding(
+          padding: padding,
+          child: TextEllipsis.rich(
+            style: TextStyle(
+              height: 1.6,
+              fontSize: 14,
+              color: colorScheme.onSurface.withValues(alpha: 0.85),
+            ),
+            overflow: TextOverflow.ellipsis,
+            maxLines: 2,
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: childReply.member.name,
+                  style: TextStyle(color: colorScheme.primary),
+                  recognizer: NoDeadlineTapGestureRecognizer()
+                    ..onTap = () {
+                      feedBack();
+                      Get.toNamed(
+                        '/member?mid=${childReply.member.mid}',
+                      );
+                    },
                 ),
-                const TextSpan(text: ' '),
+                if (childReply.mid == upMid) ...[
+                  const TextSpan(text: ' '),
+                  const WidgetSpan(
+                    alignment: .middle,
+                    child: PBadge(
+                      text: 'UP',
+                      size: .small,
+                      isStack: false,
+                      fontSize: 9,
+                      textScaleFactor: 1,
+                    ),
+                  ),
+                  const TextSpan(text: ' '),
+                ],
+                if (childReply.root == childReply.parent)
+                  const TextSpan(text: ': ')
+                else if (childReply.mid != upMid)
+                  const TextSpan(text: ' '),
+                _buildMessage(
+                  context,
+                  colorScheme,
+                  childReply.content,
+                  childReply.replyControl,
+                ),
               ],
-              if (childReply.root == childReply.parent)
-                const TextSpan(text: ': ')
-              else if (childReply.mid != upMid)
-                const TextSpan(text: ' '),
-              _buildMessage(
-                context,
-                colorScheme,
-                childReply.content,
-                childReply.replyControl,
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1266,7 +1310,9 @@ class ReplyItemGrpc extends StatelessWidget {
     return TextSpan(children: spanChildren);
   }
 
-  Widget _morePanel({
+  /// The long-press menu as data, so the glass platter and the glass-off
+  /// sheet render the same rows from one description.
+  List<AppContextMenuItem> _moreItems({
     required BuildContext context,
     required ReplyInfo item,
     required VoidCallback? onDelete,
@@ -1274,219 +1320,210 @@ class ReplyItemGrpc extends StatelessWidget {
   }) {
     late final message = item.content.message;
     final ownerMid = Int64(Accounts.main.mid);
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final errorColor = colorScheme.error;
+    final colorScheme = Theme.of(context).colorScheme;
 
-    return _morePanelLayout(
-      context: context,
-      items: [
-        if (kDebugMode && GStorage.reply != null) ...[
-          GlassMenuRow(
-            title: 'save to local',
-            titleColor: colorScheme.primary,
-            onTap: () {
-              Get.back();
-              GStorage.reply!.put(
-                item.id.toString(),
+    return [
+      if (kDebugMode && GStorage.reply != null) ...[
+        AppContextMenuItem(
+          'save to local',
+          onPressed: () {
+            GStorage.reply!.put(
+              item.id.toString(),
+              (item.deepCopy()
+                    ..unknownFields.clear()
+                    ..replies.clear()
+                    ..clearTrackInfo())
+                  .writeToBuffer(),
+            );
+          },
+        ),
+        AppContextMenuItem(
+          'remove from local',
+          onPressed: () {
+            onDelete?.call();
+            GStorage.reply!.delete(item.id.toString());
+          },
+        ),
+        AppContextMenuItem(
+          'save to local (x1000)',
+          onPressed: () {
+            final oid = item.oid.toInt();
+            final data =
                 (item.deepCopy()
                       ..unknownFields.clear()
                       ..replies.clear()
                       ..clearTrackInfo())
-                    .writeToBuffer(),
-              );
-            },
-          ),
-          GlassMenuRow(
-            title: 'remove from local',
-            titleColor: colorScheme.primary,
-            onTap: () {
-              Get.back();
-              onDelete?.call();
-              GStorage.reply!.delete(item.id.toString());
-            },
-          ),
-          GlassMenuRow(
-            title: 'save to local (x1000)',
-            titleColor: colorScheme.primary,
-            onTap: () {
-              Get.back();
-              final oid = item.oid.toInt();
-              final data =
-                  (item.deepCopy()
-                        ..unknownFields.clear()
-                        ..replies.clear()
-                        ..clearTrackInfo())
-                      .writeToBuffer();
-              GStorage.reply!.putAll({
-                for (var i = oid; i < oid + 1000; i++) i.toString(): data,
-              });
-            },
-          ),
-        ],
-        if (ownerMid == upMid || ownerMid == item.member.mid)
-          GlassMenuRow(
-            title: '删除',
-            icon: Icons.delete_outlined,
-            iconColor: errorColor,
-            titleColor: errorColor,
-            onTap: () async {
-              Get.back();
-              bool? isDelete = await showGlassDialog<bool>(
-                context: context,
-                builder: (context) {
-                  final colorScheme = ColorScheme.of(context);
-                  return GlassAlertDialog(
-                    title: const Text('删除评论'),
-                    content: Text.rich(
-                      TextSpan(
-                        children: [
-                          const TextSpan(text: '确定删除这条评论吗？\n\n'),
-                          if (ownerMid != item.member.mid) ...[
-                            TextSpan(
-                              text: '@${item.member.name}',
-                              style: TextStyle(color: colorScheme.primary),
-                            ),
-                            const TextSpan(text: ':\n'),
-                          ],
-                          TextSpan(text: message),
+                    .writeToBuffer();
+            GStorage.reply!.putAll({
+              for (var i = oid; i < oid + 1000; i++) i.toString(): data,
+            });
+          },
+        ),
+      ],
+      if (ownerMid == upMid || ownerMid == item.member.mid)
+        AppContextMenuItem(
+          '删除',
+          icon: Icons.delete_outlined,
+          isDestructive: true,
+          onPressed: () async {
+            bool? isDelete = await showGlassDialog<bool>(
+              context: context,
+              builder: (context) {
+                final colorScheme = ColorScheme.of(context);
+                return GlassAlertDialog(
+                  title: const Text('删除评论'),
+                  content: Text.rich(
+                    TextSpan(
+                      children: [
+                        const TextSpan(text: '确定删除这条评论吗？\n\n'),
+                        if (ownerMid != item.member.mid) ...[
+                          TextSpan(
+                            text: '@${item.member.name}',
+                            style: TextStyle(color: colorScheme.primary),
+                          ),
+                          const TextSpan(text: ':\n'),
                         ],
+                        TextSpan(text: message),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Get.back(result: false),
+                      child: Text(
+                        '取消',
+                        style: TextStyle(color: colorScheme.outline),
                       ),
                     ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Get.back(result: false),
-                        child: Text(
-                          '取消',
-                          style: TextStyle(color: colorScheme.outline),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => Get.back(result: true),
-                        child: const Text('确定'),
-                      ),
-                    ],
-                  );
-                },
-              );
-              if (isDelete == null || !isDelete) {
-                return;
-              }
-              SmartDialog.showLoading(msg: '删除中...');
-              final res = await VideoHttp.replyDel(
-                type: item.type.toInt(),
-                oid: item.oid.toInt(),
-                rpid: item.id.toInt(),
-              );
-              SmartDialog.dismiss();
-              if (res.isSuccess) {
-                SmartDialog.showToast('删除成功');
-                onDelete?.call();
-              } else {
-                SmartDialog.showToast('删除失败, $res');
-              }
-            },
-          ),
-        if (ownerMid.isZero)
-          GlassMenuRow(
-            title: '屏蔽',
-            icon: Icons.error_outline,
-            iconColor: errorColor,
-            titleColor: errorColor,
-            onTap: () {
-              Get.back();
-              Pref.setBlackMid(item.mid.toInt());
-              onDelete?.call();
-              SmartDialog.showToast('屏蔽成功');
+                    TextButton(
+                      onPressed: () => Get.back(result: true),
+                      child: const Text('确定'),
+                    ),
+                  ],
+                );
+              },
+            );
+            if (isDelete == null || !isDelete) {
               return;
-            },
-          )
-        else
-          GlassMenuRow(
-            title: '举报',
-            icon: Icons.error_outline,
-            iconColor: errorColor,
-            titleColor: errorColor,
-            onTap: () {
-              Get.back();
-
-              final oid = item.oid;
-              final rpid = item.id;
-
-              autoWrapReportDialog(
-                context,
-                onRemove: onDelete,
-                mid: () => item.mid.toInt(),
-                ReportOptions.commentReport,
-                withContent: ReportOptions.withContentReply,
-                contentRequired: ReportOptions.contentRequiredReply,
-                reportUrl:
-                    'https://www.bilibili.com/h5/comment/report?oid=$oid&pageType=${item.type}&rpid=$rpid&platform=android&build=8430300&${ThemeUtils.themeUrl(colorScheme.isDark)}',
-                (reasonType, reasonDesc, banUid) async {
-                  final res = await ReplyHttp.report(
-                    rpid: rpid,
-                    oid: oid,
-                    reasonType: reasonType,
-                    reasonDesc: reasonDesc,
-                    banUid: banUid,
-                  );
-                  if (res.isSuccess) {
-                    onDelete?.call();
-                  }
-                  return res;
-                },
-              );
-            },
-          ),
-        if (replyLevel == 1 && !isSubReply && ownerMid == upMid)
-          GlassMenuRow(
-            title: '${replyItem.replyControl.isUpTop ? '取消' : ''}置顶',
-            icon: Icons.vertical_align_top,
-            onTap: () {
-              Get.back();
-              onToggleTop?.call(item);
-            },
-          ),
-        GlassMenuRow(
-          title: '复制全部',
-          icon: Icons.copy_all_outlined,
-          onTap: () {
-            Get.back();
-            Utils.copyText(message);
+            }
+            SmartDialog.showLoading(msg: '删除中...');
+            final res = await VideoHttp.replyDel(
+              type: item.type.toInt(),
+              oid: item.oid.toInt(),
+              rpid: item.id.toInt(),
+            );
+            SmartDialog.dismiss();
+            if (res.isSuccess) {
+              SmartDialog.showToast('删除成功');
+              onDelete?.call();
+            } else {
+              SmartDialog.showToast('删除失败, $res');
+            }
           },
         ),
-        GlassMenuRow(
-          title: '自由复制',
-          icon: Icons.copy_outlined,
-          onTap: () {
-            Get.back();
-            showReplyCopyDialog(context, message, item.content.emotes);
+      if (ownerMid.isZero)
+        AppContextMenuItem(
+          '屏蔽',
+          icon: Icons.error_outline,
+          isDestructive: true,
+          onPressed: () {
+            Pref.setBlackMid(item.mid.toInt());
+            onDelete?.call();
+            SmartDialog.showToast('屏蔽成功');
+          },
+        )
+      else
+        AppContextMenuItem(
+          '举报',
+          icon: Icons.error_outline,
+          isDestructive: true,
+          onPressed: () {
+            final oid = item.oid;
+            final rpid = item.id;
+
+            autoWrapReportDialog(
+              context,
+              onRemove: onDelete,
+              mid: () => item.mid.toInt(),
+              ReportOptions.commentReport,
+              withContent: ReportOptions.withContentReply,
+              contentRequired: ReportOptions.contentRequiredReply,
+              reportUrl:
+                  'https://www.bilibili.com/h5/comment/report?oid=$oid&pageType=${item.type}&rpid=$rpid&platform=android&build=8430300&${ThemeUtils.themeUrl(colorScheme.isDark)}',
+              (reasonType, reasonDesc, banUid) async {
+                final res = await ReplyHttp.report(
+                  rpid: rpid,
+                  oid: oid,
+                  reasonType: reasonType,
+                  reasonDesc: reasonDesc,
+                  banUid: banUid,
+                );
+                if (res.isSuccess) {
+                  onDelete?.call();
+                }
+                return res;
+              },
+            );
           },
         ),
-        GlassMenuRow(
-          title: '保存评论',
+      if (replyLevel == 1 && !isSubReply && ownerMid == upMid)
+        AppContextMenuItem(
+          '${replyItem.replyControl.isUpTop ? '取消' : ''}置顶',
+          icon: Icons.vertical_align_top,
+          onPressed: () => onToggleTop?.call(item),
+        ),
+      AppContextMenuItem(
+        '复制全部',
+        icon: Icons.copy_all_outlined,
+        onPressed: () => Utils.copyText(message),
+      ),
+      AppContextMenuItem(
+        '自由复制',
+        icon: Icons.copy_outlined,
+        onPressed: () =>
+            showReplyCopyDialog(context, message, item.content.emotes),
+      ),
+      AppContextMenuItem(
+        '保存评论',
+        icon: Icons.save_alt,
+        onPressed: () => SavePanel.toSavePanel(upMid: upMid, item: item),
+      ),
+      if (getReplyChain != null && item.id != item.root)
+        AppContextMenuItem(
+          '保存评论链',
           icon: Icons.save_alt,
-          onTap: () {
-            Get.back();
-            SavePanel.toSavePanel(upMid: upMid, item: item);
-          },
+          onPressed: () =>
+              SavePanel.toSavePanel(upMid: upMid, item: getReplyChain!()),
         ),
-        if (getReplyChain != null && item.id != item.root)
+      if (kDebugMode || item.mid == ownerMid)
+        AppContextMenuItem(
+          '检查评论',
+          icon: CustomIcons.shield_reply,
+          onPressed: () => onCheckReply?.call(item),
+        ),
+    ];
+  }
+
+  /// The glass-off path: the same rows as a Material bottom sheet.
+  Widget _morePanel({
+    required BuildContext context,
+    required List<AppContextMenuItem> items,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return _morePanelLayout(
+      context: context,
+      items: [
+        for (final item in items)
           GlassMenuRow(
-            title: '保存评论链',
-            icon: Icons.save_alt,
+            title: item.label,
+            icon: item.icon,
+            enabled: item.enabled,
+            selected: item.isSelected,
+            titleColor: item.isDestructive ? colorScheme.error : null,
+            iconColor: item.isDestructive ? colorScheme.error : null,
             onTap: () {
               Get.back();
-              SavePanel.toSavePanel(upMid: upMid, item: getReplyChain!());
-            },
-          ),
-        if (kDebugMode || item.mid == ownerMid)
-          GlassMenuRow(
-            title: '检查评论',
-            icon: CustomIcons.shield_reply,
-            onTap: () {
-              Get.back();
-              onCheckReply?.call(item);
+              item.onPressed?.call();
             },
           ),
       ],
