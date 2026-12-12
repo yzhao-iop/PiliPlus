@@ -152,6 +152,8 @@ class NormalModel extends SettingsModel {
     this.getSubtitle,
     this.getTrailing,
   }) : onTap = null,
+       popoverBuilder = null,
+       popoverOnClose = null,
        assert(title != null || getTitle != null);
 
   @override
