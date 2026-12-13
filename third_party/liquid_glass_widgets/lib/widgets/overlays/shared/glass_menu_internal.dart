@@ -955,6 +955,12 @@ class _GlassMenuState extends State<GlassMenu> with TickerProviderStateMixin {
     if (!_overlayController.isShowing) {
       _overlayController.show();
     }
+    // A taller menu covers more pixels in the same calibrated spring, which
+    // reads as opening faster than a short one; hand the controller its
+    // extent so only the large menus get a stretched spring.
+    _morphController.setMorphExtent(
+      Offset(widget.menuWidth.toDouble(), menuHeight).distance / 2,
+    );
     // GlassMorphController.open() uses 0.0 velocity — spring starts from rest
     // for a clean, smooth teardrop expansion with no artificial kick.
     _morphController.open();

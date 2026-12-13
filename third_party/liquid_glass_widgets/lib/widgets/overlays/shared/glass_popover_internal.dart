@@ -581,6 +581,12 @@ class _GlassPopoverState extends State<GlassPopover>
     final Rect? prevRect = hasPrev ? _lastPlatterRect : null;
     final double? prevRadius = hasPrev ? _lastPlatterRadius : null;
 
+    // A taller popover covers more pixels in the same calibrated spring,
+    // which reads as opening faster than a short one; hand the controller its
+    // extent so only the large ones get a stretched spring.
+    _morphController.setMorphExtent(
+      Offset(widget.popoverWidth, _effectivePopoverHeight()).distance / 2,
+    );
     _morphController.open();
     if (prevRect != null) {
       final nextBase = _computeBasePopoverGeometry();
