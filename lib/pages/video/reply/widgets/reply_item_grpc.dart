@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
+import 'package:PiliPlus/common/widgets/dialog/user_tag_dialog.dart';
 import 'package:PiliPlus/common/widgets/emote_tooltip.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
@@ -58,6 +59,7 @@ import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:PiliPlus/utils/url_utils.dart';
+import 'package:PiliPlus/utils/user_tag_store.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:collection/collection.dart' show IterableExtension;
@@ -1467,6 +1469,24 @@ class ReplyItemGrpc extends StatelessWidget {
             } else {
               SmartDialog.showToast('删除失败, $res');
             }
+          },
+        ),
+      if (item.mid != ownerMid)
+        AppContextMenuItem(
+          '标记为…',
+          icon: Icons.label_outline,
+          isDestructive: true,
+          onPressed: () async {
+            final mid = item.mid.toInt();
+            final tag = await showUserTagPicker(
+              context: context,
+              mid: mid,
+              name: item.member.name,
+            );
+            if (tag == null) return;
+            UserTagStore.tag(mid, tag);
+            onDelete?.call();
+            SmartDialog.showToast('已标记为 ${tag.label}');
           },
         ),
       if (item.mid != ownerMid)
