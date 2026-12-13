@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/login.dart';
@@ -203,10 +204,18 @@ class _SettingPageState extends State<SettingPage> {
         Obx(
           () => _noAccount.value
               ? const SizedBox.shrink()
-              : ListTile(
-                  leading: const Icon(Icons.logout_outlined),
-                  onTap: () => _logoutDialog(context),
-                  title: Text('退出登录', style: titleStyle),
+              : GlassPopoverTrigger(
+                  onPressed: () => _logoutDialog(context),
+                  builder: (context, toggle) => ListTile(
+                    leading: const Icon(Icons.logout_outlined),
+                    onTap: toggle,
+                    title: Text('退出登录', style: titleStyle),
+                  ),
+                  contentBuilder: (context, close) => _LogoutPopover(
+                    close: close,
+                    onRemove: _removeAccounts,
+                    onLogout: _logoutAccounts,
+                  ),
                 ),
         ),
         ListTile(
@@ -232,6 +241,19 @@ class _SettingPageState extends State<SettingPage> {
       Utils.reportError(e, s);
       return null;
     }
+  }
+
+  /// Signs [accounts] out on the server and reports the ones that succeeded.
+  ///
+  /// The card that hosts this owns the failure toast, so this only does the
+  /// network work and the loading veil.
+  static Future<Set<LoginAccount>> _logoutAccounts(
+    Set<LoginAccount> accounts,
+  ) async {
+    SmartDialog.showLoading();
+    final res = await Future.wait(accounts.map(_logoutWrapper));
+    SmartDialog.dismiss();
+    return res.nonNulls.toSet();
   }
 
   Future<void> _logoutDialog(BuildContext context) async {
@@ -389,4 +411,117 @@ class _SettingPageState extends State<SettingPage> {
       ),
     ),
   );
+}
+
+/// The two steps of logging out, inside one card that grows out of the row.
+///
+/// The dialog flow asked for the accounts, closed, then asked to confirm in a
+/// second card; here the confirm replaces the picker inside the same platter,
+/// so the whole flow keeps one anchor and one morph.
+class _LogoutPopover extends StatefulWidget {
+  const _LogoutPopover({
+    required this.close,
+    required this.onRemove,
+    required this.onLogout,
+  });
+
+  /// Dismisses the card.
+  final VoidCallback close;
+
+  /// Drops the accounts from this device, without touching the server.
+  final Future<void> Function(Set<LoginAccount> accounts) onRemove;
+
+  /// Signs the accounts out on the server, returning the ones that succeeded.
+  final Future<Set<LoginAccount>> Function(Set<LoginAccount> accounts)
+      onLogout;
+
+  @override
+  State<_LogoutPopover> createState() => _LogoutPopoverState();
+}
+
+class _LogoutPopoverState extends State<_LogoutPopover> {
+  final Set<LoginAccount> _selected = {};
+  bool _confirming = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (_confirming) {
+      return GlassDialogBody(
+        title: '提示',
+        actions: [
+          TextButton(
+            onPressed: () => setState(() => _confirming = false),
+            child: Text(
+              '点错了',
+              style: TextStyle(color: theme.colorScheme.outline),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              widget.close();
+              widget.onRemove(Set.of(_selected));
+            },
+            child: Text(
+              '仅登出',
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          ),
+          TextButton(onPressed: _logout, child: const Text('确认')),
+        ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            "确认要退出以下账号登录吗\n\n${_selected.map((i) => i.mid).join('\n')}",
+          ),
+        ),
+      );
+    }
+    return GlassDialogBody(
+      title: '选择要登出的账号uid',
+      onCancel: widget.close,
+      // Nothing to confirm until an account is picked.
+      onConfirm: _selected.isEmpty
+          ? null
+          : () => setState(() => _confirming = true),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 380),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final account in Accounts.account.values)
+                SettingOverlayRow(
+                  title: account.mid.toString(),
+                  selected: _selected.contains(account),
+                  onTap: () => setState(() {
+                    if (!_selected.remove(account)) {
+                      _selected.add(account);
+                    }
+                  }),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _logout() async {
+    final accounts = Set<LoginAccount>.of(_selected);
+    final loggedOut = await widget.onLogout(accounts);
+    if (!mounted) return;
+    if (loggedOut.isEmpty) {
+      SmartDialog.showToast('所选账号均退出登录失败');
+      return;
+    }
+    widget.close();
+    await widget.onRemove(loggedOut);
+    if (loggedOut.length != accounts.length) {
+      final failed = accounts.difference(loggedOut);
+      SmartDialog.showToast(
+        '账号 ${failed.map((i) => i.mid).join(",")} 退出登录失败',
+      );
+    }
+  }
 }

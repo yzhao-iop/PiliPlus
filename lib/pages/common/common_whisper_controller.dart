@@ -7,10 +7,18 @@ import 'package:PiliPlus/pages/common/common_list_controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:material_ui/material_ui.dart';
 
 abstract class CommonWhisperController<R>
     extends CommonListController<R, Session> {
   SessionPageType get sessionPageType;
+
+  /// Opens the page's own IM settings card, when it hosts one.
+  ///
+  /// The message list morphs the card out of its three-dot button, so 设置
+  /// grows from where it was picked instead of fading in over the list. A page
+  /// that does not host a card leaves this null and 设置 opens as a dialog.
+  VoidCallback? onOpenSettings;
 
   Future<void> onRemove(int index, int talkerId) async {
     final res = await MsgHttp.removeMsg(talkerId);

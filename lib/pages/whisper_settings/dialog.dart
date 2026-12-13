@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
@@ -9,6 +11,9 @@ import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens one IM settings group as a popup instead of a second-level page.
+///
+/// Used when no card hosts the group, e.g. with the glass effect off or from a
+/// nested row whose host cannot swap its own level.
 Future<void> showWhisperSettingsDialog(
   BuildContext context, {
   required IMSettingType imSettingType,
@@ -95,6 +100,138 @@ class _WhisperSettingsDialogState extends State<WhisperSettingsDialog> {
                 glass: true,
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One IM settings group as an anchored card, hosted by the message list.
+///
+/// The card grows out of the three-dot button the menu was opened from instead
+/// of fading in over the list, and a nested group swaps the rows inside the
+/// same platter rather than stacking a second dialog: 返回 walks back up one
+/// level and 完成 closes the card.
+class WhisperSettingsPopover extends StatefulWidget {
+  const WhisperSettingsPopover({super.key, required this.close});
+
+  /// Dismisses the card, e.g. after 完成.
+  final VoidCallback close;
+
+  @override
+  State<WhisperSettingsPopover> createState() => _WhisperSettingsPopoverState();
+}
+
+/// One settings group in the card's stack, with the controller it owns.
+class _WhisperSettingsLevel {
+  const _WhisperSettingsLevel({
+    required this.tag,
+    required this.controller,
+    this.onUpdate,
+  });
+
+  final String tag;
+  final WhisperSettingsController controller;
+  final ValueChanged<Map<int, Setting>>? onUpdate;
+
+  void dispose() {
+    Get.delete<WhisperSettingsController>(tag: tag, force: true);
+  }
+}
+
+class _WhisperSettingsPopoverState extends State<WhisperSettingsPopover> {
+  /// Tags every level of every card apart, so a card opened while the last one
+  /// is still morphing out cannot delete the new card's controllers.
+  static int _cards = 0;
+  final int _card = _cards++;
+
+  /// Every level this card created, so all of them are released with it;
+  /// [_depth] is the one on screen.
+  final List<_WhisperSettingsLevel> _levels = [];
+  int _depth = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _levels.add(_create(IMSettingType.SETTING_TYPE_NEED_ALL, null));
+  }
+
+  @override
+  void dispose() {
+    for (final level in _levels) {
+      level.dispose();
+    }
+    super.dispose();
+  }
+
+  _WhisperSettingsLevel _create(
+    IMSettingType imSettingType,
+    ValueChanged<Map<int, Setting>>? onUpdate,
+  ) {
+    final tag = 'whisper_settings_popover_${_card}_'
+        '${_levels.length}_${imSettingType.name}';
+    return _WhisperSettingsLevel(
+      tag: tag,
+      controller: Get.put(
+        WhisperSettingsController(imSettingType: imSettingType),
+        tag: tag,
+      ),
+      onUpdate: onUpdate,
+    );
+  }
+
+  void _push(
+    IMSettingType imSettingType,
+    ValueChanged<Map<int, Setting>> onUpdate,
+  ) {
+    setState(() {
+      _levels.add(_create(imSettingType, onUpdate));
+      _depth = _levels.length - 1;
+    });
+  }
+
+  void _pop() {
+    if (_depth == 0) {
+      widget.close();
+    } else {
+      setState(() => _depth--);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final level = _levels[_depth];
+    final mediaQuery = MediaQuery.of(context);
+    // The platter is clamped to the safe areas, so the rows have to fit the
+    // screen they land on: a fixed 460 would be cut instead of scrolling on a
+    // short one.
+    final maxBodyHeight = math.max(
+      200.0,
+      math.min(
+        460.0,
+        mediaQuery.size.height -
+            mediaQuery.padding.vertical -
+            mediaQuery.viewInsets.bottom -
+            160,
+      ),
+    );
+    return GlassDialogBody(
+      key: ValueKey(level.tag),
+      titleWidget: Obx(() => Text(level.controller.title.value)),
+      onCancel: _pop,
+      cancelText: _depth > 0 ? '返回' : '取消',
+      onConfirm: widget.close,
+      confirmText: '完成',
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxBodyHeight),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: WhisperSettingsBody(
+            controller: level.controller,
+            onUpdate: level.onUpdate,
+            glass: true,
+            onOpenSubSettings: _push,
           ),
         ),
       ),

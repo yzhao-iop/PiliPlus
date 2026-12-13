@@ -59,10 +59,14 @@ extension ThreeDotItemTypeExt on ThreeDotItemType {
           onConfirm: controller.onDeleteList,
         );
       case ThreeDotItemType.THREE_DOT_ITEM_TYPE_MSG_SETTING:
-        showWhisperSettingsDialog(
-          context,
-          imSettingType: IMSettingType.SETTING_TYPE_NEED_ALL,
-        );
+        if (controller.onOpenSettings case final openSettings?) {
+          openSettings();
+        } else {
+          showWhisperSettingsDialog(
+            context,
+            imSettingType: IMSettingType.SETTING_TYPE_NEED_ALL,
+          );
+        }
       case ThreeDotItemType.THREE_DOT_ITEM_TYPE_UP_HELPER:
         dynamic talkerId = RegExp(r'/(\d{3,})').firstMatch(item.url)?.group(1);
         if (talkerId != null) {

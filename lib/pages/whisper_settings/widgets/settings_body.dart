@@ -14,6 +14,15 @@ import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/protobuf.dart' show PbMap;
 
+/// Opens a nested IM settings group inside the card that hosts the rows.
+///
+/// [onUpdate] carries the sub group's changes back to the parent row, so the
+/// parent keeps showing the summary the sub group set.
+typedef WhisperSubSettingsOpener = void Function(
+  IMSettingType imSettingType,
+  ValueChanged<Map<int, Setting>> onUpdate,
+);
+
 /// The rows of one IM settings page, shared by the page and its dialog.
 ///
 /// [glass] switches the rows to [SettingOverlayRow] metrics so the dialog
@@ -23,11 +32,16 @@ class WhisperSettingsBody extends StatelessWidget {
     super.key,
     required this.controller,
     this.onUpdate,
+    this.onOpenSubSettings,
     this.glass = false,
   });
 
   final WhisperSettingsController controller;
   final ValueChanged<Map<int, Setting>>? onUpdate;
+
+  /// Swaps the host card to a nested group; null opens it as a dialog.
+  final WhisperSubSettingsOpener? onOpenSubSettings;
+
   final bool glass;
 
   Future<bool> _onSet(
@@ -51,15 +65,22 @@ class WhisperSettingsBody extends StatelessWidget {
     Setting item,
   ) {
     if (item.redirect.settingPage.hasParentSettingType()) {
-      showWhisperSettingsDialog(
-        context,
-        imSettingType: item.redirect.settingPage.parentSettingType,
-        onUpdate: (value) {
-          controller.loadingState
-            ..value.data[key]?.redirect.settingPage.subSettings.addAll(value)
-            ..refresh();
-        },
-      );
+      final parentSettingType = item.redirect.settingPage.parentSettingType;
+      void onSubUpdate(Map<int, Setting> value) {
+        controller.loadingState
+          ..value.data[key]?.redirect.settingPage.subSettings.addAll(value)
+          ..refresh();
+      }
+
+      if (onOpenSubSettings case final open?) {
+        open(parentSettingType, onSubUpdate);
+      } else {
+        showWhisperSettingsDialog(
+          context,
+          imSettingType: parentSettingType,
+          onUpdate: onSubUpdate,
+        );
+      }
     } else if (item.redirect.hasWindowSelect()) {
       String? selected;
       final items = item.redirect.windowSelect.item.map((e) {
