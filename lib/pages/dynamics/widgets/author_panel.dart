@@ -9,6 +9,8 @@ import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:PiliPlus/common/widgets/glass_typography.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/common/widgets/translucent_row.dart';
 import 'package:PiliPlus/http/constants.dart';
@@ -36,6 +38,7 @@ import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 class AuthorPanel extends StatelessWidget {
@@ -148,17 +151,50 @@ class AuthorPanel extends StatelessWidget {
     }
     Widget? moreBtn = isSave
         ? null
-        : SizedBox(
-            width: 32,
-            height: 32,
-            child: IconButton(
-              tooltip: '更多',
-              style: const ButtonStyle(
-                padding: WidgetStatePropertyAll(EdgeInsets.zero),
-              ),
-              onPressed: () => morePanel(context),
-              icon: const Icon(Icons.more_vert_outlined, size: 18),
-            ),
+        : ValueListenableBuilder<int>(
+            valueListenable: GlassEffect.revision,
+            builder: (_, _, _) {
+              if (!GlassEffect.isActive) {
+                return SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: IconButton(
+                    tooltip: '更多',
+                    style: const ButtonStyle(
+                      padding: WidgetStatePropertyAll(EdgeInsets.zero),
+                    ),
+                    onPressed: () => morePanel(context),
+                    icon: const Icon(Icons.more_vert_outlined, size: 18),
+                  ),
+                );
+              }
+              // The menu every other three-dot in the app opens, morphed out
+              // of the button. Unlike the platter it scrolls, so this card's
+              // longer menu still fits on screen.
+              return GlassMenu(
+                trigger: SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: ColoredBox(
+                    color: Colors.transparent,
+                    child: Center(
+                      child: Icon(
+                        Icons.more_vert_outlined,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                semanticLabel: '更多',
+                autoAdjustToScreen: true,
+                menuPadding: const EdgeInsets.all(12),
+                settings: glassOverlaySettings(context),
+                quality: GlassQuality.standard,
+                morphSpeed: MorphSpeed.fast,
+                items: _glassItems(context),
+              );
+            },
           );
     final moduleTagText = !isDetail ? item.modules.moduleTag?.text : null;
     if (moduleTagText != null) {
@@ -248,24 +284,26 @@ class AuthorPanel extends StatelessWidget {
     return header;
   }
 
-  void morePanel(BuildContext context) {
-    String? bvid;
-    try {
-      String? getBvid(String? type, DynamicMajorModel? major) => switch (type) {
-        'DYNAMIC_TYPE_AV' => major?.archive?.bvid,
-        'DYNAMIC_TYPE_UGC_SEASON' => major?.ugcSeason?.bvid,
-        _ => null,
-      };
-      bvid = getBvid(item.type, item.modules.moduleDynamic?.major);
-      if (bvid == null && item.orig != null) {
-        bvid = getBvid(
-          item.orig!.type,
-          item.orig!.modules.moduleDynamic?.major,
-        );
-      }
-    } catch (_) {}
-    final commentType = item.basic!.commentType;
+  /// Opens the card's more menu at [anchor], for the long press that opens it
+  /// from the finger.
+  ///
+  /// With the glass effect on this is the anchored platter the reply list uses;
+  /// with it off the Material sheet stays exactly as it was. The three-dot
+  /// does not come through here: it is a [GlassMenu] trigger, so the menu
+  /// scrolls and stays on screen however many rows it has.
+  void morePanel(BuildContext context, [Rect? anchor]) {
+    final target = anchor ?? contextMenuRectOf(context);
+    final items = _moreItems(context, () => target);
+    if (GlassEffect.isActive) {
+      showAppContextMenu(context: context, targetRect: target, items: items);
+      return;
+    }
+    _moreSheet(context, items);
+  }
 
+  /// The Material sheet, kept as the glass-off appearance of [morePanel].
+  void _moreSheet(BuildContext context, List<AppContextMenuItem> items) {
+    final theme = Theme.of(context);
     showGlassModalBottomSheet(
       context: context,
       useSafeArea: true,
@@ -274,8 +312,6 @@ class AuthorPanel extends StatelessWidget {
         maxWidth: min(640, MediaQuery.shortestSideOf(context)),
       ),
       builder: (context1) {
-        final theme = Theme.of(context);
-        final moduleAuthor = item.modules.moduleAuthor!;
         return Padding(
           padding: EdgeInsets.only(
             bottom: MediaQuery.viewPaddingOf(context1).bottom,
@@ -300,405 +336,20 @@ class AuthorPanel extends StatelessWidget {
                   ),
                 ),
               ),
-              if (bvid != null)
+              for (final menuItem in items)
                 GlassMenuRow(
-                  title: '稍后再看',
-                  icon: Icons.watch_later_outlined,
+                  title: menuItem.label,
+                  icon: menuItem.icon,
+                  enabled: menuItem.enabled,
+                  titleColor: menuItem.isDestructive
+                      ? theme.colorScheme.error
+                      : null,
+                  iconColor: menuItem.isDestructive
+                      ? theme.colorScheme.error
+                      : null,
                   onTap: () {
                     Get.back();
-                    UserHttp.toViewLater(bvid: bvid);
-                  },
-                ),
-              GlassMenuRow(
-                title: '保存动态',
-                icon: Icons.save_alt,
-                onTap: () {
-                  Get.back();
-                  SavePanel.toSavePanel(item: item);
-                },
-              ),
-              GlassMenuRow(
-                title: '分享动态',
-                icon: Icons.share_outlined,
-                onTap: () {
-                  Get.back();
-                  ShareUtils.shareText(
-                    '${HttpString.opusBaseUrl}/${item.idStr}',
-                  );
-                },
-              ),
-              if (BiliUtils.isDynOrArticle(commentType) &&
-                  item.modules.moduleDynamic?.major?.blocked == null)
-                GlassMenuRow(
-                  title: '分享至消息',
-                  icon: Icons.forward_to_inbox,
-                  onTap: () {
-                    Get.back();
-                    try {
-                      final isDyn = commentType == 17;
-                      final id = isDyn ? item.idStr : item.basic!.ridStr!;
-                      final source = switch (commentType) {
-                        11 => 2,
-                        12 => 6,
-                        17 => 11,
-                        _ => throw UnsupportedError(commentType.toString()),
-                      };
-                      final moduleDynamic = item.modules.moduleDynamic!;
-                      final title =
-                          moduleDynamic.desc?.text ??
-                          moduleDynamic.major!.opus!.summary!.text!;
-                      final thumb = isDyn
-                          ? moduleAuthor.face
-                          : moduleDynamic.major?.opus?.pics?.firstOrNull?.url;
-                      PageUtils.pmShare(
-                        context,
-                        content: {
-                          "id": id,
-                          "title": title,
-                          "headline": "",
-                          "source": source,
-                          if (thumb?.isNotEmpty == true) "thumb": thumb,
-                          "author": moduleAuthor.name,
-                          "author_id": moduleAuthor.mid.toString(),
-                        },
-                      );
-                    } catch (e) {
-                      SmartDialog.showToast(e.toString());
-                    }
-                  },
-                ),
-              GlassMenuRow(
-                title: '临时屏蔽：${moduleAuthor.name}',
-                icon: Icons.visibility_off_outlined,
-                onTap: () {
-                  Get.back();
-                  onBlock?.call();
-                  try {
-                    Get.find<DynamicsController>().tempBannedList.add(
-                      moduleAuthor.mid!,
-                    );
-                    SmartDialog.showToast(
-                      '已临时屏蔽${moduleAuthor.name}(${moduleAuthor.mid!})，重启恢复',
-                    );
-                  } catch (_) {}
-                },
-              ),
-              GlassMenuRow(
-                title: '屏蔽关键词',
-                icon: Icons.filter_alt_off_outlined,
-                onTap: () {
-                  Get.back();
-                  BanWordUtils.showShortcut(
-                    context: context,
-                    scope: '动态关键词过滤',
-                    append: BanWordUtils.appendForDyn,
-                  );
-                },
-              ),
-              if (kDebugMode || moduleAuthor.mid == Accounts.main.mid) ...[
-                GlassMenuRow(
-                  title: '检查动态',
-                  icon: CustomIcons.shield_published,
-                  onTap: () {
-                    Get.back();
-                    RequestUtils.checkCreatedDyn(
-                      id: item.idStr,
-                      isManual: true,
-                    );
-                  },
-                ),
-                if (onSetTop != null)
-                  GlassMenuRow(
-                    title: '${moduleAuthor.isTop == true ? '取消' : ''}置顶',
-                    icon: Icons.vertical_align_top,
-                    onTap: () {
-                      Get.back();
-                      onSetTop!(moduleAuthor.isTop ?? false, item.idStr);
-                    },
-                  ),
-                if (onSetReplySubject != null)
-                  Builder(
-                    builder: (rowContext) => GlassMenuRow(
-                      title: '互动设置',
-                      icon: Icons.mark_unread_chat_alt_outlined,
-                      onTap: () async {
-                        // The sheet closes before the request comes back, so
-                        // take the row's box now: the submenu grows out of
-                        // where that row was.
-                        final anchor = contextMenuRectOf(rowContext);
-                        Get.back();
-                        final res = await ReplyHttp.replyInteraction(
-                          oid: item.basic!.commentIdStr!,
-                          type: commentType!,
-                        );
-                        if (res case Success(:final response)) {
-                          if (context.mounted) {
-                            final selection = response.upReplySelection;
-                            final enableSelection = selection.status == 1;
-
-                            final reply = response.upReply;
-                            final enableReply = reply.status == 1;
-
-                            showAnchoredMenuOr(
-                              context: context,
-                              targetRect: anchor,
-                              items: [
-                                AppContextMenuItem(
-                                  '${enableSelection ? '停止' : '开启'}评论精选',
-                                  enabled: selection.canModify,
-                                  onPressed: () => onSetReplySubject!(
-                                    enableSelection ? 2 : 1,
-                                  ),
-                                ),
-                                AppContextMenuItem(
-                                  '${enableReply ? '关闭' : '恢复'}评论',
-                                  enabled: reply.canModify,
-                                  onPressed: () =>
-                                      onSetReplySubject!(enableReply ? 3 : 4),
-                                ),
-                              ],
-                              fallback: () => showGlassDialog(
-                                context: context,
-                                builder: (context) => GlassAdaptive(
-                                  material: (context) => GlassSimpleDialog(
-                                    clipBehavior: .hardEdge,
-                                    contentPadding: const .symmetric(
-                                      vertical: 12,
-                                    ),
-                                    children: [
-                                      ListTile(
-                                        dense: true,
-                                        enabled: selection.canModify,
-                                        title: Text(
-                                          '${enableSelection ? '停止' : '开启'}评论精选',
-                                          style: const TextStyle(fontSize: 14),
-                                        ),
-                                        onTap: () {
-                                          Get.back();
-                                          onSetReplySubject!(
-                                            enableSelection ? 2 : 1,
-                                          );
-                                        },
-                                      ),
-                                      ListTile(
-                                        dense: true,
-                                        enabled: reply.canModify,
-                                        title: Text(
-                                          '${enableReply ? '关闭' : '恢复'}评论',
-                                          style: const TextStyle(fontSize: 14),
-                                        ),
-                                        onTap: () {
-                                          Get.back();
-                                          onSetReplySubject!(
-                                            enableReply ? 3 : 4,
-                                          );
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                  glass: (context) => GlassSimpleDialog(
-                                    clipBehavior: .hardEdge,
-                                    contentPadding: const .symmetric(
-                                      vertical: 8,
-                                    ),
-                                    children: [
-                                      SettingOverlayRow(
-                                        title:
-                                            '${enableSelection ? '停止' : '开启'}评论精选',
-                                        enabled: selection.canModify,
-                                        onTap: () {
-                                          Get.back();
-                                          onSetReplySubject!(
-                                            enableSelection ? 2 : 1,
-                                          );
-                                        },
-                                      ),
-                                      SettingOverlayRow(
-                                        title: '${enableReply ? '关闭' : '恢复'}评论',
-                                        enabled: reply.canModify,
-                                        onTap: () {
-                                          Get.back();
-                                          onSetReplySubject!(
-                                            enableReply ? 3 : 4,
-                                          );
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-                        } else {
-                          res.toast();
-                        }
-                      },
-                    ),
-                  ),
-                if (onSetPubSetting != null)
-                  Builder(
-                    builder: (rowContext) => GlassMenuRow(
-                      title: '可见范围',
-                      icon: Icons.visibility,
-                      onTap: () {
-                        // Capture the row before the sheet closes: the choice
-                        // menu grows out of where that row was.
-                        final anchor = contextMenuRectOf(rowContext);
-                        Get.back();
-
-                        final isPrivate = moduleAuthor.badgeText != null;
-                        Future<void> apply() async {
-                          if ((await onSetPubSetting!(
-                            isPrivate,
-                            item.idStr,
-                          )).isSuccess) {
-                            if (context.mounted) {
-                              (context as Element).markNeedsBuild();
-                            }
-                          }
-                        }
-
-                        showAnchoredMenuOr(
-                          context: context,
-                          targetRect: anchor,
-                          items: [
-                            AppContextMenuItem(
-                              '所有用户可见',
-                              enabled: isPrivate,
-                              onPressed: apply,
-                            ),
-                            AppContextMenuItem(
-                              '仅自己可见',
-                              enabled: !isPrivate,
-                              onPressed: apply,
-                            ),
-                          ],
-                          fallback: () => showGlassDialog(
-                            context: context,
-                            builder: (context) => GlassAdaptive(
-                              material: (context) => GlassSimpleDialog(
-                                clipBehavior: Clip.hardEdge,
-                                contentPadding: const .symmetric(vertical: 12),
-                                children: [
-                                  ListTile(
-                                    dense: true,
-                                    enabled: isPrivate,
-                                    title: const Text(
-                                      '所有用户可见',
-                                      style: TextStyle(fontSize: 14),
-                                    ),
-                                    onTap: () {
-                                      Get.back();
-                                      apply();
-                                    },
-                                  ),
-                                  ListTile(
-                                    dense: true,
-                                    enabled: !isPrivate,
-                                    title: const Text(
-                                      '仅自己可见',
-                                      style: TextStyle(fontSize: 14),
-                                    ),
-                                    onTap: () {
-                                      Get.back();
-                                      apply();
-                                    },
-                                  ),
-                                ],
-                              ),
-                              glass: (context) => GlassSimpleDialog(
-                                clipBehavior: Clip.hardEdge,
-                                contentPadding: const .symmetric(vertical: 8),
-                                children: [
-                                  SettingOverlayRow(
-                                    title: '所有用户可见',
-                                    enabled: isPrivate,
-                                    onTap: () {
-                                      Get.back();
-                                      apply();
-                                    },
-                                  ),
-                                  SettingOverlayRow(
-                                    title: '仅自己可见',
-                                    enabled: !isPrivate,
-                                    onTap: () {
-                                      Get.back();
-                                      apply();
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                if (onEdit != null)
-                  GlassMenuRow(
-                    title: '编辑动态',
-                    icon: Icons.edit_note,
-                    onTap: () {
-                      Get.back();
-                      onEdit!();
-                    },
-                  ),
-                if (onRemove != null)
-                  GlassMenuRow(
-                    title: '删除',
-                    icon: Icons.delete_outline,
-                    iconColor: theme.colorScheme.error,
-                    titleColor: theme.colorScheme.error,
-                    onTap: () {
-                      Get.back();
-                      showConfirmDialog(
-                        context: context,
-                        title: const Text('确定删除该动态?'),
-                        onConfirm: () => onRemove!(item.idStr),
-                      );
-                    },
-                  ),
-              ],
-              if (!Accounts.main.isLogin)
-                GlassMenuRow(
-                  title: '屏蔽',
-                  icon: Icons.error_outline_outlined,
-                  iconColor: theme.colorScheme.error,
-                  titleColor: theme.colorScheme.error,
-                  onTap: () {
-                    Get.back();
-                    Pref.setBlackMid(moduleAuthor.mid!);
-                    SmartDialog.showToast('屏蔽成功');
-                  },
-                )
-              else
-                GlassMenuRow(
-                  title: '举报',
-                  icon: Icons.error_outline_outlined,
-                  iconColor: theme.colorScheme.error,
-                  titleColor: theme.colorScheme.error,
-                  onTap: () {
-                    Get.back();
-                    autoWrapReportDialog(
-                      context,
-                      mid: () => moduleAuthor.mid!,
-                      ReportOptions.dynamicReport,
-                      (reasonType, reasonDesc, banUid) {
-                        if (banUid) {
-                          VideoHttp.relationMod(
-                            mid: moduleAuthor.mid!,
-                            act: 5,
-                            reSrc: 11,
-                          );
-                        }
-                        return UserHttp.dynamicReport(
-                          mid: moduleAuthor.mid!,
-                          dynId: item.idStr,
-                          reasonType: reasonType,
-                          reasonDesc: reasonDesc,
-                        );
-                      },
-                    );
+                    menuItem.onPressed?.call();
                   },
                 ),
               const Divider(thickness: 0.1, height: 1),
@@ -717,5 +368,398 @@ class AuthorPanel extends StatelessWidget {
         );
       },
     );
+  }
+
+  /// The rows of [morePanel], shared by the platter, the sheet and the
+  /// three-dot's menu.
+  ///
+  /// [anchor] is read when a row that opens a submenu is tapped, not when the
+  /// list is built: the menu has grown out of that place, and the panel may
+  /// have scrolled since this list was built.
+  List<AppContextMenuItem> _moreItems(
+    BuildContext context,
+    Rect Function() anchor,
+  ) {
+    String? bvid;
+    try {
+      String? getBvid(String? type, DynamicMajorModel? major) => switch (type) {
+        'DYNAMIC_TYPE_AV' => major?.archive?.bvid,
+        'DYNAMIC_TYPE_UGC_SEASON' => major?.ugcSeason?.bvid,
+        _ => null,
+      };
+      bvid = getBvid(item.type, item.modules.moduleDynamic?.major);
+      if (bvid == null && item.orig != null) {
+        bvid = getBvid(
+          item.orig!.type,
+          item.orig!.modules.moduleDynamic?.major,
+        );
+      }
+    } catch (_) {}
+    // Built during build for the three-dot's menu, so it must not throw on a
+    // card without a basic block; the rows that need one keep their `!`.
+    final commentType = item.basic?.commentType;
+    final moduleAuthor = item.modules.moduleAuthor!;
+
+    return [
+      if (bvid != null)
+        AppContextMenuItem(
+          '稍后再看',
+          icon: Icons.watch_later_outlined,
+          onPressed: () => UserHttp.toViewLater(bvid: bvid),
+        ),
+      AppContextMenuItem(
+        '保存动态',
+        icon: Icons.save_alt,
+        onPressed: () => SavePanel.toSavePanel(item: item),
+      ),
+      AppContextMenuItem(
+        '分享动态',
+        icon: Icons.share_outlined,
+        onPressed: () => ShareUtils.shareText(
+          '${HttpString.opusBaseUrl}/${item.idStr}',
+        ),
+      ),
+      if (BiliUtils.isDynOrArticle(commentType) &&
+          item.modules.moduleDynamic?.major?.blocked == null)
+        AppContextMenuItem(
+          '分享至消息',
+          icon: Icons.forward_to_inbox,
+          onPressed: () {
+            try {
+              final isDyn = commentType == 17;
+              final id = isDyn ? item.idStr : item.basic!.ridStr!;
+              final source = switch (commentType) {
+                11 => 2,
+                12 => 6,
+                17 => 11,
+                _ => throw UnsupportedError(commentType.toString()),
+              };
+              final moduleDynamic = item.modules.moduleDynamic!;
+              final title =
+                  moduleDynamic.desc?.text ??
+                  moduleDynamic.major!.opus!.summary!.text!;
+              final thumb = isDyn
+                  ? moduleAuthor.face
+                  : moduleDynamic.major?.opus?.pics?.firstOrNull?.url;
+              PageUtils.pmShare(
+                context,
+                content: {
+                  "id": id,
+                  "title": title,
+                  "headline": "",
+                  "source": source,
+                  if (thumb?.isNotEmpty == true) "thumb": thumb,
+                  "author": moduleAuthor.name,
+                  "author_id": moduleAuthor.mid.toString(),
+                },
+              );
+            } catch (e) {
+              SmartDialog.showToast(e.toString());
+            }
+          },
+        ),
+      AppContextMenuItem(
+        '临时屏蔽：${moduleAuthor.name}',
+        icon: Icons.visibility_off_outlined,
+        onPressed: () {
+          onBlock?.call();
+          try {
+            Get.find<DynamicsController>().tempBannedList.add(
+              moduleAuthor.mid!,
+            );
+            SmartDialog.showToast(
+              '已临时屏蔽${moduleAuthor.name}(${moduleAuthor.mid!})，重启恢复',
+            );
+          } catch (_) {}
+        },
+      ),
+      AppContextMenuItem(
+        '屏蔽关键词',
+        icon: Icons.filter_alt_off_outlined,
+        onPressed: () => BanWordUtils.showShortcut(
+          context: context,
+          scope: '动态关键词过滤',
+          append: BanWordUtils.appendForDyn,
+        ),
+      ),
+      if (kDebugMode || moduleAuthor.mid == Accounts.main.mid) ...[
+        AppContextMenuItem(
+          '检查动态',
+          icon: CustomIcons.shield_published,
+          onPressed: () => RequestUtils.checkCreatedDyn(
+            id: item.idStr,
+            isManual: true,
+          ),
+        ),
+        if (onSetTop != null)
+          AppContextMenuItem(
+            '${moduleAuthor.isTop == true ? '取消' : ''}置顶',
+            icon: Icons.vertical_align_top,
+            onPressed: () => onSetTop!(moduleAuthor.isTop ?? false, item.idStr),
+          ),
+        if (onSetReplySubject != null)
+          AppContextMenuItem(
+            '互动设置',
+            icon: Icons.mark_unread_chat_alt_outlined,
+            onPressed: () async {
+              final res = await ReplyHttp.replyInteraction(
+                oid: item.basic!.commentIdStr!,
+                type: commentType!,
+              );
+              if (res case Success(:final response)) {
+                if (context.mounted) {
+                  final selection = response.upReplySelection;
+                  final enableSelection = selection.status == 1;
+
+                  final reply = response.upReply;
+                  final enableReply = reply.status == 1;
+
+                  showAnchoredMenuOr(
+                    context: context,
+                    targetRect: anchor(),
+                    items: [
+                      AppContextMenuItem(
+                        '${enableSelection ? '停止' : '开启'}评论精选',
+                        enabled: selection.canModify,
+                        onPressed: () =>
+                            onSetReplySubject!(enableSelection ? 2 : 1),
+                      ),
+                      AppContextMenuItem(
+                        '${enableReply ? '关闭' : '恢复'}评论',
+                        enabled: reply.canModify,
+                        onPressed: () => onSetReplySubject!(enableReply ? 3 : 4),
+                      ),
+                    ],
+                    fallback: () => showGlassDialog(
+                      context: context,
+                      builder: (context) => GlassAdaptive(
+                        material: (context) => GlassSimpleDialog(
+                          clipBehavior: .hardEdge,
+                          contentPadding: const .symmetric(vertical: 12),
+                          children: [
+                            ListTile(
+                              dense: true,
+                              enabled: selection.canModify,
+                              title: Text(
+                                '${enableSelection ? '停止' : '开启'}评论精选',
+                                style: const TextStyle(fontSize: 14),
+                              ),
+                              onTap: () {
+                                Get.back();
+                                onSetReplySubject!(enableSelection ? 2 : 1);
+                              },
+                            ),
+                            ListTile(
+                              dense: true,
+                              enabled: reply.canModify,
+                              title: Text(
+                                '${enableReply ? '关闭' : '恢复'}评论',
+                                style: const TextStyle(fontSize: 14),
+                              ),
+                              onTap: () {
+                                Get.back();
+                                onSetReplySubject!(enableReply ? 3 : 4);
+                              },
+                            ),
+                          ],
+                        ),
+                        glass: (context) => GlassSimpleDialog(
+                          clipBehavior: .hardEdge,
+                          contentPadding: const .symmetric(vertical: 8),
+                          children: [
+                            SettingOverlayRow(
+                              title: '${enableSelection ? '停止' : '开启'}评论精选',
+                              enabled: selection.canModify,
+                              onTap: () {
+                                Get.back();
+                                onSetReplySubject!(enableSelection ? 2 : 1);
+                              },
+                            ),
+                            SettingOverlayRow(
+                              title: '${enableReply ? '关闭' : '恢复'}评论',
+                              enabled: reply.canModify,
+                              onTap: () {
+                                Get.back();
+                                onSetReplySubject!(enableReply ? 3 : 4);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }
+              } else {
+                res.toast();
+              }
+            },
+          ),
+        if (onSetPubSetting != null)
+          AppContextMenuItem(
+            '可见范围',
+            icon: Icons.visibility,
+            onPressed: () {
+              final isPrivate = moduleAuthor.badgeText != null;
+              Future<void> apply() async {
+                if ((await onSetPubSetting!(isPrivate, item.idStr)).isSuccess) {
+                  if (context.mounted) {
+                    (context as Element).markNeedsBuild();
+                  }
+                }
+              }
+
+              showAnchoredMenuOr(
+                context: context,
+                targetRect: anchor(),
+                items: [
+                  AppContextMenuItem(
+                    '所有用户可见',
+                    enabled: isPrivate,
+                    onPressed: apply,
+                  ),
+                  AppContextMenuItem(
+                    '仅自己可见',
+                    enabled: !isPrivate,
+                    onPressed: apply,
+                  ),
+                ],
+                fallback: () => showGlassDialog(
+                  context: context,
+                  builder: (context) => GlassAdaptive(
+                    material: (context) => GlassSimpleDialog(
+                      clipBehavior: Clip.hardEdge,
+                      contentPadding: const .symmetric(vertical: 12),
+                      children: [
+                        ListTile(
+                          dense: true,
+                          enabled: isPrivate,
+                          title: const Text(
+                            '所有用户可见',
+                            style: TextStyle(fontSize: 14),
+                          ),
+                          onTap: () {
+                            Get.back();
+                            apply();
+                          },
+                        ),
+                        ListTile(
+                          dense: true,
+                          enabled: !isPrivate,
+                          title: const Text(
+                            '仅自己可见',
+                            style: TextStyle(fontSize: 14),
+                          ),
+                          onTap: () {
+                            Get.back();
+                            apply();
+                          },
+                        ),
+                      ],
+                    ),
+                    glass: (context) => GlassSimpleDialog(
+                      clipBehavior: Clip.hardEdge,
+                      contentPadding: const .symmetric(vertical: 8),
+                      children: [
+                        SettingOverlayRow(
+                          title: '所有用户可见',
+                          enabled: isPrivate,
+                          onTap: () {
+                            Get.back();
+                            apply();
+                          },
+                        ),
+                        SettingOverlayRow(
+                          title: '仅自己可见',
+                          enabled: !isPrivate,
+                          onTap: () {
+                            Get.back();
+                            apply();
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        if (onEdit != null)
+          AppContextMenuItem(
+            '编辑动态',
+            icon: Icons.edit_note,
+            onPressed: onEdit!,
+          ),
+        if (onRemove != null)
+          AppContextMenuItem(
+            '删除',
+            icon: Icons.delete_outline,
+            isDestructive: true,
+            onPressed: () => showConfirmDialog(
+              context: context,
+              title: const Text('确定删除该动态?'),
+              onConfirm: () => onRemove!(item.idStr),
+            ),
+          ),
+      ],
+      if (!Accounts.main.isLogin)
+        AppContextMenuItem(
+          '屏蔽',
+          icon: Icons.error_outline_outlined,
+          isDestructive: true,
+          onPressed: () {
+            Pref.setBlackMid(moduleAuthor.mid!);
+            SmartDialog.showToast('屏蔽成功');
+          },
+        )
+      else
+        AppContextMenuItem(
+          '举报',
+          icon: Icons.error_outline_outlined,
+          isDestructive: true,
+          onPressed: () => autoWrapReportDialog(
+            context,
+            mid: () => moduleAuthor.mid!,
+            ReportOptions.dynamicReport,
+            (reasonType, reasonDesc, banUid) {
+              if (banUid) {
+                VideoHttp.relationMod(
+                  mid: moduleAuthor.mid!,
+                  act: 5,
+                  reSrc: 11,
+                );
+              }
+              return UserHttp.dynamicReport(
+                mid: moduleAuthor.mid!,
+                dynId: item.idStr,
+                reasonType: reasonType,
+                reasonDesc: reasonDesc,
+              );
+            },
+          ),
+        ),
+    ];
+  }
+
+  /// The same rows as [GlassMenu] items, for the three-dot's trigger.
+  List<GlassMenuItem> _glassItems(BuildContext context) {
+    final labelStyle = GlassTypography.primary(
+      context,
+      const TextStyle(fontSize: GlassOverlayMetrics.titleSize),
+    );
+    return [
+      for (final item in _moreItems(context, () => contextMenuRectOf(context)))
+        GlassMenuItem(
+          title: item.label,
+          icon: item.icon == null
+              ? null
+              : Icon(item.icon, size: GlassOverlayMetrics.iconSize),
+          isDestructive: item.isDestructive,
+          isSelected: item.isSelected,
+          enabled: item.enabled && item.onPressed != null,
+          height: GlassOverlayMetrics.rowHeight,
+          titleStyle: labelStyle,
+          onTap: item.onPressed ?? () {},
+        ),
+    ];
   }
 }
