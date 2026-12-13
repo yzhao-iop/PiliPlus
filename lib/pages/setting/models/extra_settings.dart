@@ -890,7 +890,7 @@ class _FavFolderPopoverListState extends State<_FavFolderPopoverList> {
     if (_loading) {
       return const SizedBox(
         height: 80,
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: GlassProgress(size: 36)),
       );
     }
     if (_loggedOut) {
