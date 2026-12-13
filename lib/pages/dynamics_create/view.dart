@@ -1,4 +1,4 @@
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
@@ -138,6 +138,9 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
       ..delete<DynMentionController>();
     super.dispose();
   }
+
+  @override
+  bool get embeddedPanel => widget.embedded;
 
   @override
   Widget build(BuildContext context) {
@@ -614,6 +617,9 @@ class _CreateDynPanelState extends CommonRichTextPubPageState<CreateDynPanel> {
     final keyboardHeight = controller.keyboardHeight;
     if (keyboardHeight != 0) {
       height = max(height, keyboardHeight);
+    }
+    if (embeddedPanel) {
+      height = min(height, embeddedPanelMaxHeight);
     }
 
     Widget item({

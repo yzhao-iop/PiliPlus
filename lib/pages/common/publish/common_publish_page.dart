@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:PiliPlus/models/common/publish_panel_type.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -42,6 +42,18 @@ abstract class CommonPublishPageState<T extends CommonPublishPage>
   void initPubState();
 
   bool get handleKeyboard => Platform.isAndroid && widget.autofocus;
+
+  /// Whether the composer lives in a floating popover rather than in a sheet
+  /// or a full page.
+  ///
+  /// A popover already sits above the keyboard and sizes itself, so its panel
+  /// container must not reserve the keyboard height again: that placeholder
+  /// would squeeze the text field to a few pixels. The emoji and more panels
+  /// are capped for the same reason.
+  bool get embeddedPanel => false;
+
+  /// The tallest the emoji or more panel may grow inside an embedded composer.
+  double get embeddedPanelMaxHeight => 220;
 
   late ThemeData theme;
 
@@ -146,6 +158,9 @@ abstract class CommonPublishPageState<T extends CommonPublishPage>
     if (keyboardHeight != 0) {
       height = max(height, keyboardHeight);
     }
+    if (embeddedPanel) {
+      height = min(height, embeddedPanelMaxHeight);
+    }
     return SizedBox(
       height: height,
       child: customPanel,
@@ -185,6 +200,10 @@ abstract class CommonPublishPageState<T extends CommonPublishPage>
       otherPanelWidget: _buildPanel,
       onPanelTypeChange: _onPanelTypeChange,
       panelBgColor: panelBgColor ?? theme.colorScheme.surface,
+      // The popover floats above the keyboard, so reserving the inset inside
+      // it would only take height away from the field.
+      changeKeyboardPanelHeight: embeddedPanel ? (_) => 0.0 : null,
+      safeAreaBottom: embeddedPanel ? 0.0 : null,
     );
   }
 

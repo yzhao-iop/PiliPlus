@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:PiliPlus/common/widgets/button/toolbar_icon_button.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
@@ -94,6 +94,9 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
       ..delete<DynMentionController>();
     super.dispose();
   }
+
+  @override
+  bool get embeddedPanel => widget.embedded;
 
   @override
   void initTheme() {
@@ -276,6 +279,9 @@ class _ReplyPageState extends CommonRichTextPubPageState<ReplyPage> {
     final keyboardHeight = controller.keyboardHeight;
     if (keyboardHeight != 0) {
       height = max(height, keyboardHeight);
+    }
+    if (embeddedPanel) {
+      height = min(height, embeddedPanelMaxHeight);
     }
 
     Widget item({

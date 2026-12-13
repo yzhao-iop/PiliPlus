@@ -103,6 +103,9 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
     super.dispose();
   }
 
+  @override
+  bool get embeddedPanel => widget.embedded;
+
   Widget get _buildColorPanel => Expanded(
     child: Obx(
       () {

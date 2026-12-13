@@ -52,6 +52,9 @@ class _ReplyPageState extends CommonRichTextPubPageState<LiveSendDmPanel>
   ColorScheme get colorScheme => theme.colorScheme;
 
   @override
+  bool get embeddedPanel => widget.embedded;
+
+  @override
   void dispose() {
     Get.delete<LiveEmotePanelController>(
       tag: liveController.roomId.toString(),
