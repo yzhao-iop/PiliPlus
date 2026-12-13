@@ -11,6 +11,7 @@ import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:PiliPlus/common/widgets/glass_typography.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart'
     show ImageGridView, ImageModel;
 import 'package:PiliPlus/common/widgets/stateful_builder.dart';
@@ -255,14 +256,21 @@ List<SettingsModel> get extraSettings => [
   ),
   const SwitchModel(
     title: '启用AI总结',
-    subtitle: '视频详情页开启AI总结',
+    subtitle: '视频页显示B站官方的AI视频总结，与下方的AI文案检测无关',
     leading: Icon(Icons.engineering_outlined),
     setKey: SettingBoxKey.enableAi,
     defaultVal: false,
   ),
   NormalModel(
+    title: 'AI 文案检测',
+    subtitle: '判断视频标题和简介是否像 AI 生成的营销文案',
+    leading: const Icon(Icons.auto_awesome_outlined),
+    onTap: _showAiCopyHelp,
+    popoverBuilder: _aiCopyHelpPopoverBuilder,
+  ),
+  NormalModel(
     title: 'AI 检测接口',
-    subtitle: Pref.aiBaseUrl.isEmpty ? '未配置，视频页不显示 AI 检测文案' : Pref.aiBaseUrl,
+    subtitle: Pref.aiBaseUrl.isEmpty ? '未配置，视频页暂不显示「AI 检测文案」' : Pref.aiBaseUrl,
     leading: const Icon(Icons.link),
     onTap: (context, setState) => _showAiTextDialog(
       context,
@@ -1223,4 +1231,86 @@ Future<void> _testAiConnection() async {
   final error = await AiCopyService.testConnection();
   SmartDialog.dismiss();
   SmartDialog.showToast(error ?? '连接成功');
+}
+
+/// What the AI copy check is, where it runs and what it sends.
+///
+/// The interface, model and key rows only say how to configure the feature,
+/// never what it does, which left the section unreadable on its own. This
+/// row explains it in the same popover every other settings row uses.
+Widget _aiCopyHelpContent(BuildContext context) {
+  final theme = Theme.of(context);
+  final heading = GlassTypography.primary(context, theme.textTheme.titleSmall);
+  final body = GlassTypography.body(context, theme.textTheme.bodySmall);
+  Widget section(String title, String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: heading),
+        const SizedBox(height: 2),
+        Text(text, style: body.copyWith(height: 1.5)),
+      ],
+    ),
+  );
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      section(
+        '用途',
+        '在视频页「更多」菜单里判断标题和简介是否像批量生成的营销或引流文案，'
+            '给出 0-100 分。70 分及以上显示为「疑似 AI 文案」，'
+            '可一键把 UP 主标记为「疑似 AI 文案」，同时加入本地黑名单。',
+      ),
+      section(
+        '触发方式',
+        '填写接口地址和模型后，视频页三点菜单出现「AI 检测文案」。'
+            '只在点击时请求，不会在后台自动检测。',
+      ),
+      section(
+        '发送的数据',
+        '只发送视频标题和简介（简介最多 800 字）到你填写的接口，不发送账号信息。'
+            '结果按视频缓存，同一视频再次检测不会重复请求，缓存最多保留 200 条。',
+      ),
+      section(
+        '接口要求',
+        '任意 OpenAI 兼容的 /chat/completions 接口都可以，例如 OpenAI、DeepSeek、'
+            'Ollama、LM Studio；本地模型密钥可以留空。',
+      ),
+    ],
+  );
+}
+
+void _showAiCopyHelp(BuildContext context, VoidCallback setState) {
+  showGlassDialog<void>(
+    context: context,
+    builder: (context) => GlassAlertDialog(
+      title: const Text('AI 文案检测'),
+      content: SingleChildScrollView(child: _aiCopyHelpContent(context)),
+      actions: [
+        TextButton(onPressed: Get.back, child: const Text('知道了')),
+      ],
+    ),
+  );
+}
+
+Widget _aiCopyHelpPopoverBuilder(
+  BuildContext context,
+  VoidCallback close,
+  VoidCallback setState,
+) {
+  return GlassDialogBody(
+    title: 'AI 文案检测',
+    onConfirm: close,
+    confirmText: '知道了',
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 420),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: _aiCopyHelpContent(context),
+      ),
+    ),
+  );
 }
