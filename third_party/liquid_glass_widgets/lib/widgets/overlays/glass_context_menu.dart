@@ -12,6 +12,7 @@ import '../../theme/glass_theme.dart';
 import '../../theme/glass_theme_helpers.dart';
 import '../../types/glass_quality.dart';
 import '../../types/glass_style.dart';
+import '../../utils/glass_motion.dart';
 import '../containers/glass_container.dart';
 import '../shared/glass_accessibility_scope.dart';
 import '../shared/glass_focus_region.dart';
@@ -655,16 +656,19 @@ class _GlassContextMenuRoute<T> extends PopupRoute<T> {
   final bool isInteractive;
   final Duration commitDuration;
 
-  // Non-interactive presentations (secondary click) play the lift (~126ms) and
-  // the iOS 27 spring morph (~450ms) back to back; Reduce Motion snaps at 0ms.
+  // Non-interactive presentations (secondary click) play the lift and the
+  // spring morph back to back inside the app's one overlay window, so a menu
+  // opens as fast as the popovers it sits beside; Reduce Motion snaps at 0ms.
   @override
-  Duration get transitionDuration =>
-      capturedReduceMotion ? Duration.zero : const Duration(milliseconds: 575);
+  Duration get transitionDuration => capturedReduceMotion
+      ? Duration.zero
+      : GlassMotion.scaleDuration(GlassMotion.morphDuration);
 
-  // The return spring morph + parallel ~180ms catch recoil settle (~480ms).
+  // The return spring morph + parallel catch recoil settle, on the same clock.
   @override
-  Duration get reverseTransitionDuration =>
-      capturedReduceMotion ? Duration.zero : const Duration(milliseconds: 480);
+  Duration get reverseTransitionDuration => capturedReduceMotion
+      ? Duration.zero
+      : GlassMotion.scaleDuration(GlassMotion.menuCloseDuration);
 
   @override
   bool get barrierDismissible => true;
@@ -699,12 +703,15 @@ class _GlassContextMenuRoute<T> extends PopupRoute<T> {
       } else {
         ticker = controller!.animateTo(
           _kLiftSplit,
-          duration: const Duration(milliseconds: 360),
+          duration: GlassMotion.scaleDuration(
+            const Duration(milliseconds: 267),
+          ),
           curve: Curves.easeOutCubic,
         );
       }
-      if (commitDuration > Duration.zero) {
-        _commitTimer = Timer(commitDuration, commitMenu);
+      final scaledCommit = GlassMotion.scaleDuration(commitDuration);
+      if (scaledCommit > Duration.zero) {
+        _commitTimer = Timer(scaledCommit, commitMenu);
       } else {
         commitMenu();
       }
@@ -733,7 +740,7 @@ class _GlassContextMenuRoute<T> extends PopupRoute<T> {
     }
     controller!.animateTo(
       1.0,
-      duration: Duration(milliseconds: _kOpenSpringDurationMs.round()),
+      duration: GlassMotion.scaleDuration(GlassMotion.morphDuration),
       curve: Curves.linear,
     );
   }
