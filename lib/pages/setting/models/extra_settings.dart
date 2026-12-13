@@ -25,6 +25,7 @@ import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/ai_copy_service.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/app_icon.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
@@ -258,6 +259,81 @@ List<SettingsModel> get extraSettings => [
     leading: Icon(Icons.engineering_outlined),
     setKey: SettingBoxKey.enableAi,
     defaultVal: false,
+  ),
+  NormalModel(
+    title: 'AI 检测接口',
+    subtitle: Pref.aiBaseUrl.isEmpty ? '未配置，视频页不显示 AI 检测文案' : Pref.aiBaseUrl,
+    leading: const Icon(Icons.link),
+    onTap: (context, setState) => _showAiTextDialog(
+      context,
+      setState,
+      title: 'AI 检测接口',
+      key: SettingBoxKey.aiBaseUrl,
+      initialValue: Pref.aiBaseUrl,
+      description: 'OpenAI 兼容的接口地址，例如 https://api.openai.com/v1',
+      hintText: 'https://api.openai.com/v1',
+    ),
+    popoverBuilder: (context, close, setState) => GlassTextInputPopover(
+      title: 'AI 检测接口',
+      description: 'OpenAI 兼容的接口地址，例如 https://api.openai.com/v1',
+      close: close,
+      initialValue: Pref.aiBaseUrl,
+      hintText: 'https://api.openai.com/v1',
+      keyboardType: TextInputType.url,
+      onConfirm: (value) => _saveAiText(SettingBoxKey.aiBaseUrl, value, setState),
+    ),
+  ),
+  NormalModel(
+    title: 'AI 检测模型',
+    subtitle: Pref.aiModel.isEmpty ? '未配置' : Pref.aiModel,
+    leading: const Icon(Icons.smart_toy_outlined),
+    onTap: (context, setState) => _showAiTextDialog(
+      context,
+      setState,
+      title: 'AI 检测模型',
+      key: SettingBoxKey.aiModel,
+      initialValue: Pref.aiModel,
+      description: '接口支持的模型名，例如 gpt-4o-mini、deepseek-chat 或本地模型名',
+      hintText: 'gpt-4o-mini',
+    ),
+    popoverBuilder: (context, close, setState) => GlassTextInputPopover(
+      title: 'AI 检测模型',
+      description: '接口支持的模型名，例如 gpt-4o-mini、deepseek-chat 或本地模型名',
+      close: close,
+      initialValue: Pref.aiModel,
+      hintText: 'gpt-4o-mini',
+      onConfirm: (value) => _saveAiText(SettingBoxKey.aiModel, value, setState),
+    ),
+  ),
+  NormalModel(
+    title: 'AI 接口密钥',
+    subtitle: Pref.aiApiKey.isEmpty ? '未配置，本地模型可留空' : '已配置',
+    leading: const Icon(Icons.key_outlined),
+    onTap: (context, setState) => _showAiTextDialog(
+      context,
+      setState,
+      title: 'AI 接口密钥',
+      key: SettingBoxKey.aiApiKey,
+      initialValue: Pref.aiApiKey,
+      description: '作为 Bearer 令牌发送，只保存在本机；Ollama 等本地接口可留空',
+      hintText: 'sk-...',
+      obscureText: true,
+    ),
+    popoverBuilder: (context, close, setState) => GlassTextInputPopover(
+      title: 'AI 接口密钥',
+      description: '作为 Bearer 令牌发送，只保存在本机；Ollama 等本地接口可留空',
+      close: close,
+      initialValue: Pref.aiApiKey,
+      hintText: 'sk-...',
+      obscureText: true,
+      onConfirm: (value) => _saveAiText(SettingBoxKey.aiApiKey, value, setState),
+    ),
+  ),
+  NormalModel(
+    title: '测试 AI 连接',
+    subtitle: '确认地址、模型和密钥可用',
+    leading: const Icon(Icons.network_check),
+    onTap: (context, setState) => _testAiConnection(),
   ),
   const SwitchModel(
     title: '消息页禁用"收到的赞"功能',
@@ -1109,4 +1185,42 @@ bool _saveMaxCacheSize(String value, VoidCallback setState) {
       .put(SettingBoxKey.maxCacheSize, val * 1024 * 1024)
       .whenComplete(setState);
   return true;
+}
+
+void _showAiTextDialog(
+  BuildContext context,
+  VoidCallback setState, {
+  required String title,
+  required String key,
+  required String initialValue,
+  String? description,
+  String? hintText,
+  bool obscureText = false,
+}) {
+  showGlassInputDialog(
+    context: context,
+    title: title,
+    description: description,
+    initialValue: initialValue,
+    hintText: hintText,
+    obscureText: obscureText,
+    keyboardType: obscureText ? null : TextInputType.url,
+    onConfirm: (value) => _saveAiText(key, value, setState),
+  );
+}
+
+bool _saveAiText(String key, String value, VoidCallback setState) {
+  GStorage.setting.put(key, value.trim()).whenComplete(setState);
+  return true;
+}
+
+Future<void> _testAiConnection() async {
+  if (!AiCopyService.isConfigured) {
+    SmartDialog.showToast('请先填写接口地址和模型');
+    return;
+  }
+  SmartDialog.showLoading(msg: '正在测试 AI 连接');
+  final error = await AiCopyService.testConnection();
+  SmartDialog.dismiss();
+  SmartDialog.showToast(error ?? '连接成功');
 }

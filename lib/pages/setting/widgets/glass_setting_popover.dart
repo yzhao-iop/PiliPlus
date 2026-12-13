@@ -468,6 +468,7 @@ class GlassTextInputPopover extends StatefulWidget {
     this.keyboardType,
     this.inputFormatters,
     this.autofocus = true,
+    this.obscureText = false,
     this.suffixIcon,
     this.suffixText,
     this.confirmText = '保存',
@@ -493,6 +494,10 @@ class GlassTextInputPopover extends StatefulWidget {
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
   final bool autofocus;
+
+  /// Hides the text, for secrets such as an API key.
+  final bool obscureText;
+
   final Widget? suffixIcon;
   final String? suffixText;
   final String confirmText;
@@ -556,6 +561,7 @@ class _GlassTextInputPopoverState extends State<GlassTextInputPopover> {
               keyboardType: widget.keyboardType,
               inputFormatters: widget.inputFormatters,
               autofocus: widget.autofocus,
+              obscureText: widget.obscureText,
               suffixIcon: widget.suffixIcon,
               suffixText: widget.suffixText,
               onChanged: widget.onChanged,

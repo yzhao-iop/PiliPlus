@@ -70,6 +70,9 @@ abstract final class SettingBoxKey {
       enableSearchWord = 'enableSearchWord',
       enableSystemProxy = 'enableSystemProxy',
       enableAi = 'enableAi',
+      aiBaseUrl = 'aiBaseUrl',
+      aiApiKey = 'aiApiKey',
+      aiModel = 'aiModel',
       disableLikeMsg = 'disableLikeMsg',
       defaultHomePage = 'defaultHomePage',
       previewQuality = 'previewQuality',
@@ -269,6 +272,7 @@ abstract final class LocalCacheKey {
   static const String historyPause = 'historyPause',
       blackMids = 'blackMids',
       userTags = 'userTags',
+      aiCopyCache = 'aiCopyCache',
       danmakuFilterRules = 'danmakuFilterRules',
       mixinKey = 'mixinKey',
       timeStamp = 'timeStamp';

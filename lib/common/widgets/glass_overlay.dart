@@ -560,6 +560,7 @@ Future<String?> showGlassInputDialog({
   int? minLines,
   int? maxLength,
   bool autofocus = true,
+  bool obscureText = false,
   TextInputType? keyboardType,
   List<TextInputFormatter>? inputFormatters,
   String confirmText = '确定',
@@ -603,6 +604,7 @@ Future<String?> showGlassInputDialog({
                 TextField(
                   controller: controller,
                   autofocus: autofocus,
+                  obscureText: obscureText,
                   maxLines: maxLines,
                   minLines: minLines,
                   maxLength: maxLength,
@@ -674,6 +676,7 @@ Future<String?> showGlassInputDialog({
                       minLines: minLines,
                       maxLength: maxLength,
                       autofocus: autofocus,
+                      obscureText: obscureText,
                       keyboardType: keyboardType,
                       inputFormatters: inputFormatters,
                     ),

@@ -939,6 +939,15 @@ abstract final class Pref {
   static bool get enableAi =>
       _setting.get(SettingBoxKey.enableAi, defaultValue: false);
 
+  static String get aiBaseUrl =>
+      _setting.get(SettingBoxKey.aiBaseUrl, defaultValue: '');
+
+  static String get aiApiKey =>
+      _setting.get(SettingBoxKey.aiApiKey, defaultValue: '');
+
+  static String get aiModel =>
+      _setting.get(SettingBoxKey.aiModel, defaultValue: '');
+
   static bool get enableOnlineTotal =>
       _setting.get(SettingBoxKey.enableOnlineTotal, defaultValue: false);
 
