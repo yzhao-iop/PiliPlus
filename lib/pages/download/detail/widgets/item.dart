@@ -100,7 +100,7 @@ class DetailItem extends StatelessWidget {
     }
   }
 
-  List<AppContextMenuItem> _menuItems() => [
+  List<AppContextMenuItem> _menuItems(BuildContext context) => [
     AppContextMenuItem(
       '删除',
       isDestructive: true,
@@ -163,17 +163,18 @@ class DetailItem extends StatelessWidget {
     final enableMultiSelect = controller.enableMultiSelect.value;
     void onLongPress() {
       if (!canDel || enableMultiSelect) return;
+      final items = _menuItems(context);
       showAnchoredMenuOr(
         context: context,
         targetRect: contextMenuRectOf(context),
-        items: _menuItems(),
+        items: items,
         fallback: () => showGlassDialog(
           context: context,
           builder: (context) => GlassSimpleDialog(
             clipBehavior: Clip.hardEdge,
             contentPadding: const EdgeInsets.symmetric(vertical: 12),
             children: [
-              for (final entry in _menuItems())
+              for (final entry in items)
                 DialogOption(
                   onPressed: () {
                     Get.back();
