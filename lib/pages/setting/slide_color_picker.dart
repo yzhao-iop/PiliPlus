@@ -9,12 +9,29 @@ class SlideColorPicker extends StatefulWidget {
   const SlideColorPicker({
     super.key,
     required this.color,
-    required this.onChanged,
+    this.onChanged,
+    this.onPreview,
+    this.showActions = true,
     this.showResetBtn = false,
   });
 
   final Color color;
-  final Function(Color? color) onChanged;
+
+  /// Called with the committed colour, or null for a reset, when the picker's
+  /// own 重置/取消/确定 row is used. Unused when [showActions] is false.
+  final Function(Color? color)? onChanged;
+
+  /// Called on every change, so a host that draws its own action row can show
+  /// the colour live and commit it itself.
+  final ValueChanged<Color>? onPreview;
+
+  /// Whether the picker draws its own 重置/取消/确定 row.
+  ///
+  /// A settings popover passes its own row through `GlassDialogBody`. The
+  /// picker's buttons close with `Get.back()`, which dismisses the page route
+  /// rather than an in-tree popover, so they must not be drawn there.
+  final bool showActions;
+
   final bool showResetBtn;
 
   @override
@@ -39,6 +56,9 @@ class _SlideColorPickerState extends State<SlideColorPicker> {
   }
 
   String get _convert => _rgb.toRadixString(16).toUpperCase().padLeft(6, '0');
+
+  /// Reports the colour in the sliders to a host that previews it live.
+  void _preview() => widget.onPreview?.call(DmUtils.decimalToColor(_rgb));
 
   Widget _slider({
     required String title,
@@ -104,6 +124,7 @@ class _SlideColorPickerState extends State<SlideColorPicker> {
                   setState(() {
                     _rgb = int.tryParse(value, radix: 16) ?? 0;
                   });
+                  _preview();
                 }
               },
             ),
@@ -116,6 +137,7 @@ class _SlideColorPickerState extends State<SlideColorPicker> {
                 _rgb = _rgb.setByte(value.round(), 16);
                 _textController.text = _convert;
               });
+              _preview();
             },
           ),
           _slider(
@@ -126,6 +148,7 @@ class _SlideColorPickerState extends State<SlideColorPicker> {
                 _rgb = _rgb.setByte(value.round(), 8);
                 _textController.text = _convert;
               });
+              _preview();
             },
           ),
           _slider(
@@ -136,40 +159,42 @@ class _SlideColorPickerState extends State<SlideColorPicker> {
                 _rgb = _rgb.setByte(value.round(), 0);
                 _textController.text = _convert;
               });
+              _preview();
             },
           ),
-          Row(
-            children: [
-              if (widget.showResetBtn) ...[
-                const SizedBox(width: 16),
+          if (widget.showActions)
+            Row(
+              children: [
+                if (widget.showResetBtn) ...[
+                  const SizedBox(width: 16),
+                  TextButton(
+                    onPressed: () {
+                      Get.back();
+                      widget.onChanged?.call(null);
+                    },
+                    child: const Text('重置'),
+                  ),
+                ],
+                const Spacer(),
+                TextButton(
+                  onPressed: Get.back,
+                  child: Text(
+                    '取消',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
+                  ),
+                ),
                 TextButton(
                   onPressed: () {
                     Get.back();
-                    widget.onChanged(null);
+                    widget.onChanged?.call(DmUtils.decimalToColor(_rgb));
                   },
-                  child: const Text('重置'),
+                  child: const Text('确定'),
                 ),
+                const SizedBox(width: 16),
               ],
-              const Spacer(),
-              TextButton(
-                onPressed: Get.back,
-                child: Text(
-                  '取消',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: () {
-                  Get.back();
-                  widget.onChanged(DmUtils.decimalToColor(_rgb));
-                },
-                child: const Text('确定'),
-              ),
-              const SizedBox(width: 16),
-            ],
-          ),
+            ),
         ],
       ),
     );

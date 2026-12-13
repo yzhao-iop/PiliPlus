@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
+import 'package:PiliPlus/common/widgets/glass_typography.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -51,6 +52,11 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
   final _userInfo = LoadingState<UserInfo>.loading().obs;
   LocalSegmentDbStatus? _localDbStatus;
   bool _localDbBusy = false;
+
+  /// The colour the open picker is previewing, held apart from [_blockColor]
+  /// so a dismissed picker leaves nothing behind: the array is only written
+  /// when the colour is committed.
+  Color? _colorPreview;
 
   Box setting = GStorage.setting;
 
@@ -392,84 +398,109 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
   Widget _blockServerItem(
     TextStyle titleStyle,
     TextStyle subTitleStyle,
-  ) => Builder(
-    builder: (context) {
-      return ListTile(
-        dense: true,
-        onTap: () async {
-          final result = await showSponsorBlockServerPicker(
-            context,
-            current: _blockServer,
-            titleStyle: titleStyle,
-          );
-          if (result == null || !context.mounted) {
-            return;
-          }
-          final server = SponsorBlockServer.normalize(result);
-          if (server == SponsorBlockServer.normalize(_blockServer)) {
-            return;
-          }
-          _blockServer = server;
-          setting.put(SettingBoxKey.blockServer, server);
-          AccountManager.blockServer = server;
-          _serverStatus.value = null;
-          _checkServerStatus();
-          _getUserInfo();
-          (context as Element).markNeedsBuild();
-        },
-        title: Text(
-          '服务器地址',
-          style: titleStyle,
-        ),
-        subtitle: Text(
-          _blockServer,
-          style: subTitleStyle,
-        ),
+  ) => GlassPopoverTrigger(
+    onPressed: () async {
+      final result = await showSponsorBlockServerPicker(
+        context,
+        current: _blockServer,
+        titleStyle: titleStyle,
       );
+      if (result == null || !mounted) {
+        return;
+      }
+      _applyServer(result);
     },
+    builder: (context, toggle) => ListTile(
+      dense: true,
+      onTap: toggle,
+      title: Text(
+        '服务器地址',
+        style: titleStyle,
+      ),
+      subtitle: Text(
+        _blockServer,
+        style: subTitleStyle,
+      ),
+    ),
+    contentBuilder: (context, close) => SponsorBlockServerPickerPopover(
+      current: _blockServer,
+      close: close,
+      onSelected: _applyServer,
+    ),
   );
+
+  /// Stores the chosen address and refreshes everything that was read from the
+  /// old one.
+  void _applyServer(String result) {
+    final server = SponsorBlockServer.normalize(result);
+    if (server == SponsorBlockServer.normalize(_blockServer)) {
+      return;
+    }
+    _blockServer = server;
+    setting.put(SettingBoxKey.blockServer, server);
+    AccountManager.blockServer = server;
+    _serverStatus.value = null;
+    _checkServerStatus();
+    _getUserInfo();
+    if (mounted) {
+      setState(() {});
+    }
+  }
 
   /// The second address a read falls back to. Clearing it turns the fallback
   /// off, so the row reads "未启用" rather than pretending to have a server.
   Widget _blockFallbackServerItem(
     TextStyle titleStyle,
     TextStyle subTitleStyle,
-  ) => Builder(
-    builder: (context) {
-      final fallback = SponsorBlockServer.normalize(_blockFallbackServer);
-      final String subtitle;
-      if (fallback.isEmpty) {
-        subtitle = '未启用';
-      } else if (fallback == SponsorBlockServer.normalize(_blockServer)) {
-        subtitle = '与服务器地址相同, 不会启用';
-      } else {
-        subtitle = fallback;
-      }
-      return ListTile(
+  ) {
+    final fallback = SponsorBlockServer.normalize(_blockFallbackServer);
+    final String subtitle;
+    if (fallback.isEmpty) {
+      subtitle = '未启用';
+    } else if (fallback == SponsorBlockServer.normalize(_blockServer)) {
+      subtitle = '与服务器地址相同, 不会启用';
+    } else {
+      subtitle = fallback;
+    }
+    return GlassPopoverTrigger(
+      onPressed: () async {
+        final result = await showSponsorBlockServerPicker(
+          context,
+          current: fallback,
+          allowDisable: true,
+          titleStyle: titleStyle,
+        );
+        if (result == null || !mounted) {
+          return;
+        }
+        _applyFallbackServer(result);
+      },
+      builder: (context, toggle) => ListTile(
         dense: true,
-        onTap: () async {
-          final result = await showSponsorBlockServerPicker(
-            context,
-            current: fallback,
-            allowDisable: true,
-            titleStyle: titleStyle,
-          );
-          if (result == null || !context.mounted) {
-            return;
-          }
-          final server = SponsorBlockServer.normalize(result);
-          if (server == fallback) {
-            return;
-          }
-          _blockFallbackServer = server;
-          setting.put(SettingBoxKey.blockFallbackServer, server);
-          (context as Element).markNeedsBuild();
-        },
+        onTap: toggle,
         title: Text('备用服务器地址', style: titleStyle),
         subtitle: Text(subtitle, style: subTitleStyle),
-      );
-    },
-  );
+      ),
+      contentBuilder: (context, close) => SponsorBlockServerPickerPopover(
+        current: fallback,
+        allowDisable: true,
+        close: close,
+        onSelected: _applyFallbackServer,
+      ),
+    );
+  }
+
+  void _applyFallbackServer(String result) {
+    final server = SponsorBlockServer.normalize(result);
+    if (server == SponsorBlockServer.normalize(_blockFallbackServer)) {
+      return;
+    }
+    _blockFallbackServer = server;
+    setting.put(SettingBoxKey.blockFallbackServer, server);
+    if (mounted) {
+      setState(() {});
+    }
+  }
 
   Widget _localDbItem(
     ThemeData theme,
@@ -477,30 +508,95 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     TextStyle subTitleStyle,
   ) {
     final status = _localDbStatus;
-    return ListTile(
-      dense: true,
-      enabled: !_localDbBusy,
-      onTap: _localDbBusy
+    return GlassPopoverTrigger(
+      onPressed: _localDbBusy
           ? null
           : () => _showLocalDbDialog(theme, titleStyle),
-      title: Text('本地数据库', style: titleStyle),
-      subtitle: Text(
-        status == null
-            ? '下载社区快照后可离线匹配历史视频，并减少服务器请求'
-            : '${status.count} 条片段 · ${status.videos} 个视频 · 快照 ${status.version}',
-        style: subTitleStyle,
+      builder: (context, toggle) => ListTile(
+        dense: true,
+        enabled: !_localDbBusy,
+        onTap: _localDbBusy ? null : toggle,
+        title: Text('本地数据库', style: titleStyle),
+        subtitle: Text(
+          status == null
+              ? '下载社区快照后可离线匹配历史视频，并减少服务器请求'
+              : '${status.count} 条片段 · ${status.videos} 个视频 · 快照 ${status.version}',
+          style: subTitleStyle,
+        ),
+        trailing: _localDbBusy
+            ? const GlassProgress(size: 16, strokeWidth: 2)
+            : Text(
+                status == null ? '未导入' : '已导入',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: status == null
+                      ? theme.colorScheme.outline
+                      : theme.colorScheme.primary,
+                ),
+              ),
       ),
-      trailing: _localDbBusy
-          ? const GlassProgress(size: 16, strokeWidth: 2)
-          : Text(
-              status == null ? '未导入' : '已导入',
-              style: TextStyle(
-                fontSize: 13,
-                color: status == null
-                    ? theme.colorScheme.outline
-                    : theme.colorScheme.primary,
+      contentBuilder: (context, close) => _localDbPopover(context, close),
+    );
+  }
+
+  /// The local database card, grown out of its row.
+  ///
+  /// It carries the same three actions the dialog did, in the same order, but
+  /// drawn by [GlassDialogBody] so the title, the secondary text and the
+  /// buttons match every other settings platter.
+  Widget _localDbPopover(BuildContext context, VoidCallback close) {
+    final theme = Theme.of(context);
+    final status = _localDbStatus;
+    return GlassDialogBody(
+      title: '本地数据库',
+      leadingAction: status == null
+          ? null
+          : TextButton(
+              onPressed: () {
+                close();
+                _deleteLocalDb();
+              },
+              child: Text(
+                '删除',
+                style: TextStyle(color: theme.colorScheme.error),
               ),
             ),
+      onCancel: close,
+      cancelText: '关闭',
+      onConfirm: () {
+        close();
+        _importLocalDb();
+      },
+      confirmText: status == null ? '下载' : '更新',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 420),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                status == null
+                    ? '下载社区公开快照（约 7 MB）并建立本地索引。之后查询片段时先查本地再合并在线结果，服务器不可用时也能跳过历史视频的片段。'
+                    : '已导入 ${status.count} 条片段，覆盖 ${status.videos} 个视频，快照版本 ${status.version}。',
+                style: GlassTypography.body(
+                  context,
+                  theme.textTheme.bodySmall?.copyWith(height: 1.5),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                LocalSegmentDatabase.snapshotLicense,
+                style: GlassTypography.secondary(
+                  context,
+                  theme.textTheme.labelSmall,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -727,113 +823,177 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
     Pair<SegmentType, SkipType> item,
   ) {
     return Builder(
-      builder: (context) {
+      builder: (rowContext) {
         Color color = _blockColor[index];
         final isDisable = item.second == SkipType.disable;
-        return ListTile(
-          dense: true,
-          enabled: item.second != SkipType.disable,
-          onTap: () => onSelectColor(context, index, color, item),
-          title: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text.rich(
-                TextSpan(
-                  children: [
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: Container(
-                        height: 10,
-                        width: 10,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: color,
-                        ),
-                      ),
-                      style: const TextStyle(fontSize: 14, height: 1),
-                    ),
-                    TextSpan(
-                      text: ' ${item.first.title}',
-                      style: const TextStyle(fontSize: 14, height: 1),
-                    ),
-                  ],
-                ),
-              ),
-              Builder(
-                builder: (btnContext) {
-                  return GlassPopupMenuButton<SkipType>(
-                    initialValue: item.second,
-                    onSelected: (e) {
-                      final updateItem = isDisable || e == SkipType.disable;
-                      item.second = e;
-                      setting.put(
-                        SettingBoxKey.blockSettings,
-                        _blockSettings.map((e) => e.second.index).toList(),
-                      );
-                      if (updateItem) {
-                        (context as Element).markNeedsBuild();
-                      } else {
-                        (btnContext as Element).markNeedsBuild();
-                      }
-                    },
-                    itemBuilder: (context) => SkipType.values
-                        .map(
-                          (item) => PopupMenuItem<SkipType>(
-                            value: item,
-                            child: Text(item.label),
+        return GlassPopoverTrigger(
+          onPressed: isDisable
+              ? null
+              : () => onSelectColor(rowContext, index, color, item),
+          onOpen: () => _colorPreview = null,
+          builder: (context, toggle) => ListTile(
+            dense: true,
+            enabled: !isDisable,
+            onTap: isDisable ? null : toggle,
+            title: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.middle,
+                        child: Container(
+                          height: 10,
+                          width: 10,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: color,
                           ),
-                        )
-                        .toList(),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Text.rich(
-                        style: TextStyle(
-                          height: 1,
-                          fontSize: 14,
-                          color: isDisable
-                              ? theme.colorScheme.outline.withValues(
-                                  alpha: 0.7,
-                                )
-                              : theme.colorScheme.secondary,
                         ),
-                        strutStyle: const StrutStyle(
-                          height: 1,
-                          leading: 0,
-                          fontSize: 14,
-                        ),
-                        TextSpan(
-                          children: [
-                            TextSpan(text: item.second.label),
-                            WidgetSpan(
-                              alignment: .middle,
-                              child: Icon(
-                                size: 14,
-                                MdiIcons.unfoldMoreHorizontal,
-                                color: isDisable
-                                    ? theme.colorScheme.outline.withValues(
-                                        alpha: 0.7,
-                                      )
-                                    : theme.colorScheme.secondary,
-                              ),
+                        style: const TextStyle(fontSize: 14, height: 1),
+                      ),
+                      TextSpan(
+                        text: ' ${item.first.title}',
+                        style: const TextStyle(fontSize: 14, height: 1),
+                      ),
+                    ],
+                  ),
+                ),
+                Builder(
+                  builder: (btnContext) {
+                    return GlassPopupMenuButton<SkipType>(
+                      initialValue: item.second,
+                      onSelected: (e) {
+                        final updateItem = isDisable || e == SkipType.disable;
+                        item.second = e;
+                        setting.put(
+                          SettingBoxKey.blockSettings,
+                          _blockSettings.map((e) => e.second.index).toList(),
+                        );
+                        if (updateItem) {
+                          (rowContext as Element).markNeedsBuild();
+                        } else {
+                          (btnContext as Element).markNeedsBuild();
+                        }
+                      },
+                      itemBuilder: (context) => SkipType.values
+                          .map(
+                            (item) => PopupMenuItem<SkipType>(
+                              value: item,
+                              child: Text(item.label),
                             ),
-                          ],
+                          )
+                          .toList(),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text.rich(
+                          style: TextStyle(
+                            height: 1,
+                            fontSize: 14,
+                            color: isDisable
+                                ? theme.colorScheme.outline.withValues(
+                                    alpha: 0.7,
+                                  )
+                                : theme.colorScheme.secondary,
+                          ),
+                          strutStyle: const StrutStyle(
+                            height: 1,
+                            leading: 0,
+                            fontSize: 14,
+                          ),
+                          TextSpan(
+                            children: [
+                              TextSpan(text: item.second.label),
+                              WidgetSpan(
+                                alignment: .middle,
+                                child: Icon(
+                                  size: 14,
+                                  MdiIcons.unfoldMoreHorizontal,
+                                  color: isDisable
+                                      ? theme.colorScheme.outline.withValues(
+                                          alpha: 0.7,
+                                        )
+                                      : theme.colorScheme.secondary,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
+              ],
+            ),
+            subtitle: Text(
+              item.first.description,
+              style: TextStyle(
+                fontSize: 12,
+                color: isDisable ? null : theme.colorScheme.outline,
               ),
-            ],
-          ),
-          subtitle: Text(
-            item.first.description,
-            style: TextStyle(
-              fontSize: 12,
-              color: isDisable ? null : theme.colorScheme.outline,
             ),
           ),
+          contentBuilder: (context, close) =>
+              _blockColorPopover(context, index, item, close),
         );
       },
     );
+  }
+
+  /// The colour picker, grown out of its row.
+  ///
+  /// The picker previews live through [onPreview] and nothing is written until
+  /// 完成, so dismissing the card by tapping outside leaves the stored colour
+  /// alone — the same outcome the dialog's 取消 had.
+  Widget _blockColorPopover(
+    BuildContext context,
+    int index,
+    Pair<SegmentType, SkipType> item,
+    VoidCallback close,
+  ) {
+    final original = _blockColor[index];
+    return GlassDialogBody(
+      title: item.first.title,
+      leadingAction: TextButton(
+        onPressed: () {
+          _commitBlockColor(index, item.first.color);
+          _colorPreview = null;
+          close();
+        },
+        child: const Text('重置'),
+      ),
+      onCancel: () {
+        _colorPreview = null;
+        close();
+      },
+      onConfirm: () {
+        _commitBlockColor(index, _colorPreview ?? original);
+        _colorPreview = null;
+        close();
+      },
+      confirmText: '完成',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: SlideColorPicker(
+          color: original,
+          showActions: false,
+          onPreview: (color) => _colorPreview = color,
+        ),
+      ),
+    );
+  }
+
+  void _commitBlockColor(int index, Color color) {
+    _blockColor[index] = color;
+    setting.put(
+      SettingBoxKey.blockColor,
+      _blockColor
+          .map((item) => item.toARGB32().toRadixString(16).substring(2))
+          .toList(),
+    );
+    if (mounted) {
+      setState(() {});
+    }
   }
 }
