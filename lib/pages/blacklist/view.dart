@@ -397,7 +397,9 @@ class _BlackListPageState extends State<BlackListPage>
                           item.mid,
                         );
                         if (mounted && removed) {
-                          UserTagStore.untag(item.mid);
+                          if (item.mid case final mid?) {
+                            UserTagStore.untag(mid);
+                          }
                           if (_blackListController.blackMids.remove(item.mid)) {
                             setState(() {});
                           }
