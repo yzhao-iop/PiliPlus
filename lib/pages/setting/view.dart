@@ -479,11 +479,23 @@ class _LogoutPopoverState extends State<_LogoutPopover> {
     }
     return GlassDialogBody(
       title: '选择要登出的账号uid',
-      onCancel: widget.close,
-      // Nothing to confirm until an account is picked.
-      onConfirm: _selected.isEmpty
-          ? null
-          : () => setState(() => _confirming = true),
+      actions: [
+        TextButton(
+          onPressed: widget.close,
+          child: Text(
+            '取消',
+            style: TextStyle(color: theme.colorScheme.outline),
+          ),
+        ),
+        // Nothing to confirm until an account is picked, so 确定 stays
+        // disabled rather than disappearing.
+        TextButton(
+          onPressed: _selected.isEmpty
+              ? null
+              : () => setState(() => _confirming = true),
+          child: const Text('确定'),
+        ),
+      ],
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 380),
         child: SingleChildScrollView(
