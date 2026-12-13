@@ -39,6 +39,7 @@ import 'package:catcher_2/catcher_2.dart';
 import 'package:collection/collection.dart';
 import 'package:dynamic_color/dynamic_color.dart' show DynamicColorPlugin;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show PaintingBinding;
 import 'package:flutter/services.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -96,6 +97,7 @@ Future<void> _initAppPath() async {
 
 void main() async {
   ScaledWidgetsFlutterBinding.ensureInitialized();
+  WidgetsBinding.instance.addObserver(_MemoryPressureTrimmer());
   MediaKit.ensureInitialized();
   await _initAppPath();
   try {
@@ -469,5 +471,19 @@ class _CustomHttpOverrides extends HttpOverrides {
       client.badCertificateCallback = (cert, host, port) => true;
     }
     return client;
+  }
+}
+
+/// Releases the decoded-image cache when Android reports memory pressure.
+///
+/// A feed holds up to 100 MiB of decoded covers, the largest block the app can
+/// give back on demand. Dropping it keeps the process from being killed while
+/// it sits in the background and takes pressure off the rest of the phone.
+class _MemoryPressureTrimmer with WidgetsBindingObserver {
+  @override
+  void didHaveMemoryPressure() {
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
   }
 }
