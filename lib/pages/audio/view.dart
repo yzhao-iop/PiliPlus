@@ -10,6 +10,8 @@ import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:PiliPlus/common/widgets/glass_typography.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/audio_video_progress_bar.dart';
@@ -171,9 +173,7 @@ class _AudioPageState extends State<AudioPage> {
                 children: [
                   Expanded(child: _buildInfo(colorScheme, isPortrait)),
                   const SizedBox(height: 25),
-                  _buildProgressBar(colorScheme),
-                  _buildDuration(colorScheme),
-                  _buildControls(),
+                  _buildPlayerDeck(colorScheme),
                 ],
               )
             : Row(
@@ -195,9 +195,7 @@ class _AudioPageState extends State<AudioPage> {
                           return const SizedBox.shrink();
                         }),
                         const SizedBox(height: 25),
-                        _buildProgressBar(colorScheme),
-                        _buildDuration(colorScheme),
-                        _buildControls(),
+                        _buildPlayerDeck(colorScheme),
                       ],
                     ),
                   ),
@@ -222,6 +220,23 @@ class _AudioPageState extends State<AudioPage> {
         ),
         builder: (context) {
           final colorScheme = ColorScheme.of(context);
+          // Rows on the glass sheet take the designed glass tones; with the
+          // effect off the Material sheet keeps the Material styles.
+          final glass = GlassEffect.isActive;
+          final titleStyle = glass
+              ? GlassTypography.primary(context, const TextStyle(fontSize: 14))
+              : const TextStyle(fontSize: 14);
+          final partStyle = glass
+              ? GlassTypography.secondary(
+                  context,
+                  const TextStyle(fontSize: 14),
+                )
+              : TextStyle(fontSize: 14, color: colorScheme.onSurfaceVariant);
+          final currentStyle = TextStyle(
+            fontSize: 14,
+            color: colorScheme.primary,
+            fontWeight: FontWeight.bold,
+          );
           Widget child = CustomScrollView(
             controller: scrollController,
             physics: _controller.reachStart
@@ -252,13 +267,7 @@ class _AudioPageState extends State<AudioPage> {
                           item.arc.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: isCurr
-                              ? TextStyle(
-                                  fontSize: 14,
-                                  color: colorScheme.primary,
-                                  fontWeight: FontWeight.bold,
-                                )
-                              : const TextStyle(fontSize: 14),
+                          style: isCurr ? currentStyle : titleStyle,
                         ),
                         trailing: isCurr
                             ? null
@@ -296,16 +305,7 @@ class _AudioPageState extends State<AudioPage> {
                             title: Text.rich(
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: isCurr
-                                  ? TextStyle(
-                                      fontSize: 14,
-                                      color: colorScheme.primary,
-                                      fontWeight: FontWeight.bold,
-                                    )
-                                  : TextStyle(
-                                      fontSize: 14,
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
+                              style: isCurr ? currentStyle : partStyle,
                               TextSpan(
                                 children: [
                                   if (isCurr) ...[
@@ -343,13 +343,7 @@ class _AudioPageState extends State<AudioPage> {
                       title: Text.rich(
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: isCurr
-                            ? TextStyle(
-                                fontSize: 14,
-                                color: colorScheme.primary,
-                                fontWeight: FontWeight.bold,
-                              )
-                            : const TextStyle(fontSize: 14),
+                        style: isCurr ? currentStyle : titleStyle,
                         TextSpan(
                           children: [
                             if (isCurr) ...[
@@ -447,7 +441,9 @@ class _AudioPageState extends State<AudioPage> {
                       child: Center(
                         child: Text(
                           '关闭',
-                          style: TextStyle(color: colorScheme.outline),
+                          style: glass
+                              ? GlassTypography.secondary(context)
+                              : TextStyle(color: colorScheme.outline),
                         ),
                       ),
                     ),
@@ -471,6 +467,12 @@ class _AudioPageState extends State<AudioPage> {
       ),
       builder: (context) {
         final colorScheme = ColorScheme.of(context);
+        // The sheet's section labels are plain texts, so they do not pick up
+        // the platter's typography on their own; with the effect off the
+        // theme's own style is kept.
+        final labelStyle = GlassEffect.isActive
+            ? GlassTypography.primary(context, const TextStyle(fontSize: 14))
+            : null;
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -510,7 +512,10 @@ class _AudioPageState extends State<AudioPage> {
                       spacing: 12,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('播放倍速(${_controller.speed})'),
+                        Text(
+                          '播放倍速(${_controller.speed})',
+                          style: labelStyle,
+                        ),
                         GlassSliderControl(
                           padding: EdgeInsets.zero,
                           min: 0.5,
@@ -527,7 +532,7 @@ class _AudioPageState extends State<AudioPage> {
                       ],
                     ),
                   ),
-                  const Text('播放模式'),
+                  Text('播放模式', style: labelStyle),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: PlayRepeat.values
@@ -554,7 +559,33 @@ class _AudioPageState extends State<AudioPage> {
     required PlayRepeat playMode,
   }) {
     final isCurr = playMode == _controller.playMode.value;
-    final color = isCurr ? colorScheme.primary : colorScheme.outline;
+    final glass = GlassEffect.isActive;
+    final color = isCurr
+        ? colorScheme.primary
+        : glass
+        ? GlassTypography.secondaryColor(context)
+        : colorScheme.outline;
+    // On glass the lens is the surface, so only the current mode carries a
+    // tint; an unselected chip stays a clear piece of the sheet.
+    Widget disc() => DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: isCurr
+            ? colorScheme.primary.withValues(alpha: glass ? 0.18 : 0.15)
+            : glass
+            ? null
+            : colorScheme.onInverseSurface.withValues(alpha: 0.8),
+      ),
+      child: SizedBox(
+        width: 40,
+        height: 40,
+        child: Icon(
+          size: 26,
+          playMode.icon,
+          color: color,
+        ),
+      ),
+    );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
@@ -567,23 +598,13 @@ class _AudioPageState extends State<AudioPage> {
       child: Column(
         spacing: 6,
         children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isCurr
-                  ? colorScheme.primary.withValues(alpha: 0.15)
-                  : colorScheme.onInverseSurface.withValues(alpha: 0.8),
-            ),
-            child: SizedBox(
-              width: 40,
-              height: 40,
-              child: Icon(
-                size: 26,
-                playMode.icon,
-                color: color,
-              ),
-            ),
-          ),
+          if (glass)
+            GlassSurface(
+              borderRadius: GlassRadii.capsule(40),
+              child: disc(),
+            )
+          else
+            disc(),
           Text(
             playMode.label,
             style: TextStyle(fontSize: 13, color: color),
@@ -828,6 +849,42 @@ class _AudioPageState extends State<AudioPage> {
       ..onSeek(Duration(milliseconds: milliseconds));
   }
 
+  /// The seek bar, elapsed time and transport keys on one glass platter.
+  ///
+  /// The video player keeps its controls bare because they sit on the video
+  /// texture; this page has nothing behind them but the ambient gradient, so
+  /// the deck can take the app's floating platter. With the effect off the
+  /// three children stack exactly as they did before, so MD3 is untouched.
+  Widget _buildPlayerDeck(ColorScheme colorScheme) {
+    return ValueListenableBuilder<int>(
+      valueListenable: GlassEffect.revision,
+      builder: (context, _, _) {
+        final glass = GlassEffect.isActive;
+        final deck = Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildProgressBar(colorScheme),
+            _buildDuration(colorScheme, glass: glass),
+            _buildControls(),
+          ],
+        );
+        if (!glass) {
+          return deck;
+        }
+        return GlassSurface(
+          borderRadius: GlassRadii.platter,
+          child: Material(
+            type: .transparency,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
+              child: deck,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildProgressBar(ColorScheme colorScheme) {
     final primary = colorScheme.primary;
     final thumbGlowColor = primary.withAlpha(80);
@@ -885,11 +942,15 @@ class _AudioPageState extends State<AudioPage> {
     return child;
   }
 
-  Widget _buildDuration(ColorScheme colorScheme) {
+  Widget _buildDuration(ColorScheme colorScheme, {required bool glass}) {
     return SizedBox(
       height: 30,
       child: DefaultTextStyle(
-        style: TextStyle(fontSize: 13, color: colorScheme.outline),
+        // `outline` is a border token; on the platter the times take the
+        // designed secondary tone instead, which stays legible over frost.
+        style: glass
+            ? GlassTypography.secondary(context, const TextStyle(fontSize: 13))
+            : TextStyle(fontSize: 13, color: colorScheme.outline),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
