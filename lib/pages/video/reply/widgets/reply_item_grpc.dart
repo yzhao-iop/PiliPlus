@@ -37,6 +37,7 @@ import 'package:PiliPlus/pages/video/reply/widgets/zan_grpc.dart';
 import 'package:PiliPlus/pages/video/reply_reply/tree.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
+import 'package:PiliPlus/utils/ban_word_utils.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
 import 'package:PiliPlus/utils/danmaku_utils.dart';
@@ -201,12 +202,16 @@ Widget _replyHeaderLayout({
   required Widget avatar,
   required Widget userInfo,
   VoidCallback? onTap,
+  void Function(Offset position)? onLongPress,
   String? cardImage,
   String? cardNumber,
   Color? cardFanColor,
 }) {
   final header = GestureDetector(
     onTap: onTap,
+    onLongPressStart: onLongPress == null
+        ? null
+        : (details) => onLongPress(details.globalPosition),
     child: TranslucentRow(
       spacing: 12,
       extraWidth: 46,
@@ -599,6 +604,10 @@ class ReplyItemGrpc extends StatelessWidget {
               feedBack();
               Get.toNamed('/member?mid=${replyItem.mid}');
             },
+      // The avatar and the name open the same menu as the rest of the card.
+      onLongPress: replyItem.mid.isZero
+          ? null
+          : (position) => _showMore(context, position),
       avatar: PendantAvatar(
         member.face,
         size: 34,
@@ -1460,18 +1469,18 @@ class ReplyItemGrpc extends StatelessWidget {
             }
           },
         ),
-      if (ownerMid.isZero)
+      if (item.mid != ownerMid)
         AppContextMenuItem(
-          '屏蔽',
-          icon: Icons.error_outline,
+          '加入黑名单',
+          icon: Icons.block,
           isDestructive: true,
-          onPressed: () {
-            Pref.setBlackMid(item.mid.toInt());
-            onDelete?.call();
-            SmartDialog.showToast('屏蔽成功');
-          },
-        )
-      else
+          onPressed: () => showReplyBlacklistDialog(
+            context: context,
+            item: item,
+            onRemove: onDelete,
+          ),
+        ),
+      if (!ownerMid.isZero)
         AppContextMenuItem(
           '举报',
           icon: Icons.error_outline,
@@ -1505,6 +1514,11 @@ class ReplyItemGrpc extends StatelessWidget {
             );
           },
         ),
+      AppContextMenuItem(
+        '选取关键词屏蔽',
+        icon: Icons.filter_alt_off_outlined,
+        onPressed: () => showReplyKeywordFilterDialog(context, message),
+      ),
       if (replyLevel == 1 && !isSubReply && ownerMid == upMid)
         AppContextMenuItem(
           '${replyItem.replyControl.isUpTop ? '取消' : ''}置顶',

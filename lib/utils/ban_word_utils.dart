@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/grpc/reply.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/utils/recommend_filter.dart';
 import 'package:PiliPlus/utils/storage.dart';
@@ -49,6 +50,17 @@ abstract final class BanWordUtils {
     final regex = RegExp(next, caseSensitive: false);
     RecommendFilter.rcmdRegExp = regex;
     RecommendFilter.enableFilter = regex.pattern.isNotEmpty;
+    return true;
+  }
+
+  static bool appendForReply(String keyword) {
+    final next = _append(SettingBoxKey.banWordForReply, keyword);
+    if (next == null) {
+      return false;
+    }
+    final regex = RegExp(next, caseSensitive: false);
+    ReplyGrpc.replyRegExp = regex;
+    ReplyGrpc.enableFilter = regex.pattern.isNotEmpty;
     return true;
   }
 
