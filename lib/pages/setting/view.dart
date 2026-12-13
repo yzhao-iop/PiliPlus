@@ -3,6 +3,8 @@ import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:PiliPlus/common/widgets/glass_typography.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/login.dart';
@@ -376,41 +378,74 @@ class _SettingPageState extends State<SettingPage> {
     );
   }
 
-  Widget _buildSearchItem(ThemeData theme) => Padding(
-    padding: const EdgeInsets.only(
-      left: 16,
-      right: 16,
-      bottom: 8,
-    ),
-    child: Material(
-      color: theme.colorScheme.onInverseSurface,
-      borderRadius: const BorderRadius.all(Radius.circular(50)),
-      child: InkWell(
-        onTap: () => Get.toNamed('/settingsSearch'),
-        borderRadius: const BorderRadius.all(Radius.circular(50)),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
-          child: Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  size: 18,
-                  applyTextScaling: true,
-                  Icons.search,
-                ),
-                Text(
-                  ' 搜索',
-                  style: TextStyle(height: 1),
-                  strutStyle: StrutStyle(height: 1, leading: 0),
-                ),
-              ],
+  /// The 搜索 pill above the settings list.
+  ///
+  /// It used to be a plain Material chip, which left one opaque control on a
+  /// glass page. It is now a glass capsule while the effect is on and the
+  /// original pill when it is off. The capsule is a nominal 40dp tall, so the
+  /// radius comes from [GlassRadii.capsule] and the ends stay perfect
+  /// semicircles; a larger text scale grows the pill while the corners keep
+  /// that radius.
+  Widget _buildSearchItem(ThemeData theme) {
+    final radius = GlassRadii.capsule(40);
+    final shape = BorderRadius.all(Radius.circular(radius));
+    void openSearch() => Get.toNamed('/settingsSearch');
+    Widget content({required bool glass}) => ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 40),
+      child: Center(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              size: 18,
+              applyTextScaling: true,
+              Icons.search,
+              color: glass ? GlassTypography.iconColor(context) : null,
             ),
+            Text(
+              ' 搜索',
+              style: glass
+                  ? GlassTypography.primary(
+                      context,
+                      const TextStyle(height: 1),
+                    )
+                  : const TextStyle(height: 1),
+              strutStyle: const StrutStyle(height: 1, leading: 0),
+            ),
+          ],
+        ),
+      ),
+    );
+    final materialPill = Material(
+      color: theme.colorScheme.onInverseSurface,
+      borderRadius: shape,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: openSearch,
+        borderRadius: shape,
+        child: content(glass: false),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(
+        left: 16,
+        right: 16,
+        bottom: 8,
+      ),
+      child: GlassSurface(
+        borderRadius: radius,
+        fallback: materialPill,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: openSearch,
+            borderRadius: shape,
+            child: content(glass: true),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// The two steps of logging out, inside one card that grows out of the row.
