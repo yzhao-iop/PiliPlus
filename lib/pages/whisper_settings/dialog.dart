@@ -107,17 +107,25 @@ class _WhisperSettingsDialogState extends State<WhisperSettingsDialog> {
   }
 }
 
-/// One IM settings group as an anchored card, hosted by the message list.
+/// One IM settings group as an anchored card, hosted by the control that
+/// opened it: a message list's three-dot menu, or a feed page's gear.
 ///
-/// The card grows out of the three-dot button the menu was opened from instead
-/// of fading in over the list, and a nested group swaps the rows inside the
-/// same platter rather than stacking a second dialog: 返回 walks back up one
-/// level and 完成 closes the card.
+/// The card grows out of the button instead of fading in over the page, and a
+/// nested group swaps the rows inside the same platter rather than stacking a
+/// second dialog: 返回 walks back up one level and 完成 closes the card.
 class WhisperSettingsPopover extends StatefulWidget {
-  const WhisperSettingsPopover({super.key, required this.close});
+  const WhisperSettingsPopover({
+    super.key,
+    required this.close,
+    this.imSettingType = IMSettingType.SETTING_TYPE_NEED_ALL,
+  });
 
   /// Dismisses the card, e.g. after 完成.
   final VoidCallback close;
+
+  /// The group the card opens on; the message lists start at every setting,
+  /// while a feed page such as @我的 starts at its own group.
+  final IMSettingType imSettingType;
 
   @override
   State<WhisperSettingsPopover> createState() => _WhisperSettingsPopoverState();
@@ -154,7 +162,7 @@ class _WhisperSettingsPopoverState extends State<WhisperSettingsPopover> {
   @override
   void initState() {
     super.initState();
-    _levels.add(_create(IMSettingType.SETTING_TYPE_NEED_ALL, null));
+    _levels.add(_create(widget.imSettingType, null));
   }
 
   @override

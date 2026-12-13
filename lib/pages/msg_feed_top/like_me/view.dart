@@ -16,7 +16,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/msg/msg_like/item.dart';
 import 'package:PiliPlus/pages/msg_feed_top/like_me/controller.dart';
-import 'package:PiliPlus/pages/whisper_settings/dialog.dart';
+import 'package:PiliPlus/pages/msg_feed_top/widgets/settings_button.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -40,16 +40,8 @@ class _LikeMePageState extends State<LikeMePage> {
       appBar: AppBar(
         title: const Text('收到的赞'),
         actions: [
-          IconButton(
-            onPressed: () => showWhisperSettingsDialog(
-              context,
-              imSettingType: IMSettingType.SETTING_TYPE_OLD_RECEIVE_LIKE,
-            ),
-            icon: Icon(
-              size: 20,
-              Icons.settings,
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-            ),
+          MsgFeedSettingsButton(
+            imSettingType: IMSettingType.SETTING_TYPE_OLD_RECEIVE_LIKE,
           ),
           const SizedBox(width: 10),
         ],

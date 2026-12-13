@@ -12,7 +12,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
 import 'package:PiliPlus/models_new/msg/msg_reply/item.dart';
 import 'package:PiliPlus/pages/msg_feed_top/reply_me/controller.dart';
-import 'package:PiliPlus/pages/whisper_settings/dialog.dart';
+import 'package:PiliPlus/pages/msg_feed_top/widgets/settings_button.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -36,16 +36,8 @@ class _ReplyMePageState extends State<ReplyMePage> {
       appBar: AppBar(
         title: const Text('回复我的'),
         actions: [
-          IconButton(
-            onPressed: () => showWhisperSettingsDialog(
-              context,
-              imSettingType: IMSettingType.SETTING_TYPE_OLD_REPLY_ME,
-            ),
-            icon: Icon(
-              size: 20,
-              Icons.settings,
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-            ),
+          MsgFeedSettingsButton(
+            imSettingType: IMSettingType.SETTING_TYPE_OLD_REPLY_ME,
           ),
           const SizedBox(width: 10),
         ],
