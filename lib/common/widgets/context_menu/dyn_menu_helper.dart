@@ -49,39 +49,54 @@ void _showEmoteDialog(ModuleDynamicModel? moduleDynamic) {
     }
   }
   if (emotes == null || emotes.isEmpty) return;
-  showDialog(
+  final content = SelectionArea(
+    contextMenuBuilder: openUrlMenuBuilder,
+    child: Text.rich(
+      TextSpan(
+        children: emotes!.entries.mapIndexed(
+          (i, e) {
+            final emoji = e.value;
+            final size = emoji.size * 25.0;
+            return TextSpan(
+              children: [
+                if (i != 0) const TextSpan(text: '\n\n'),
+                WidgetSpan(
+                  child: NetworkImgLayer(
+                    src: emoji.url,
+                    type: .emote,
+                    width: size,
+                    height: size,
+                  ),
+                ),
+                TextSpan(text: '\n${e.key}\n${emoji.url}'),
+              ],
+            );
+          },
+        ).toList(),
+      ),
+      style: const TextStyle(fontSize: 15, height: 1.7),
+    ),
+  );
+  showGlassDialog(
     context: Get.context!,
-    builder: (context) => Dialog(
-      child: Padding(
-        padding: const .symmetric(horizontal: 20, vertical: 16),
-        child: SelectionArea(
-          contextMenuBuilder: openUrlMenuBuilder,
-          child: SingleChildScrollView(
-            child: Text.rich(
-              TextSpan(
-                children: emotes!.entries.mapIndexed(
-                  (i, e) {
-                    final emoji = e.value;
-                    final size = emoji.size * 25.0;
-                    return TextSpan(
-                      children: [
-                        if (i != 0) const TextSpan(text: '\n\n'),
-                        WidgetSpan(
-                          child: NetworkImgLayer(
-                            src: emoji.url,
-                            type: .emote,
-                            width: size,
-                            height: size,
-                          ),
-                        ),
-                        TextSpan(text: '\n${e.key}\n${emoji.url}'),
-                      ],
-                    );
-                  },
-                ).toList(),
-              ),
-              style: const TextStyle(fontSize: 15, height: 1.7),
-            ),
+    builder: (context) => GlassAdaptive(
+      material: (context) => Dialog(
+        child: Padding(
+          padding: const .symmetric(horizontal: 20, vertical: 16),
+          child: SingleChildScrollView(child: content),
+        ),
+      ),
+      glass: (context) => GlassAlertDialog(
+        contentPadding: EdgeInsets.zero,
+        scrollable: true,
+        constraints: const BoxConstraints.tightFor(width: 380),
+        content: GlassDialogBody(
+          title: '表情',
+          onConfirm: Get.back,
+          confirmText: '关闭',
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: content,
           ),
         ),
       ),
@@ -90,18 +105,33 @@ void _showEmoteDialog(ModuleDynamicModel? moduleDynamic) {
 }
 
 void _showTextDialog(String text) {
-  showDialog(
+  final content = SelectionArea(
+    contextMenuBuilder: openUrlMenuBuilder,
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 15, height: 1.7),
+    ),
+  );
+  showGlassDialog(
     context: Get.context!,
-    builder: (context) => Dialog(
-      child: Padding(
-        padding: const .symmetric(horizontal: 20, vertical: 16),
-        child: SelectionArea(
-          contextMenuBuilder: openUrlMenuBuilder,
-          child: SingleChildScrollView(
-            child: Text(
-              text,
-              style: const TextStyle(fontSize: 15, height: 1.7),
-            ),
+    builder: (context) => GlassAdaptive(
+      material: (context) => Dialog(
+        child: Padding(
+          padding: const .symmetric(horizontal: 20, vertical: 16),
+          child: SingleChildScrollView(child: content),
+        ),
+      ),
+      glass: (context) => GlassAlertDialog(
+        contentPadding: EdgeInsets.zero,
+        scrollable: true,
+        constraints: const BoxConstraints.tightFor(width: 380),
+        content: GlassDialogBody(
+          title: '文本',
+          onConfirm: Get.back,
+          confirmText: '关闭',
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: content,
           ),
         ),
       ),

@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/glass_typography.dart';
 import 'package:PiliPlus/http/user.dart';
@@ -142,16 +143,48 @@ class VideoPopupMenu extends StatelessWidget {
                           videoItem.owner.mid,
                         );
                         if (res != null && context.mounted) {
-                          showDialog(
+                          showGlassDialog(
                             context: context,
-                            builder: (context) => Dialog(
-                              child: Padding(
-                                padding: const .symmetric(vertical: 14),
-                                child: AiConclusionPanel.buildContent(
-                                  context,
-                                  Theme.of(context),
-                                  res,
-                                  tap: false,
+                            builder: (context) => GlassAdaptive(
+                              material: (context) => Dialog(
+                                child: Padding(
+                                  padding: const .symmetric(vertical: 14),
+                                  child: AiConclusionPanel.buildContent(
+                                    context,
+                                    Theme.of(context),
+                                    res,
+                                    tap: false,
+                                  ),
+                                ),
+                              ),
+                              glass: (context) => GlassAlertDialog(
+                                contentPadding: EdgeInsets.zero,
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 420,
+                                ),
+                                content: GlassDialogBody(
+                                  title: 'AI总结',
+                                  onConfirm: Get.back,
+                                  confirmText: '关闭',
+                                  // The panel draws its own shrink-wrapped
+                                  // scroll view, so the body bounds it here
+                                  // instead of scrolling it a second time.
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxHeight: 420,
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 8,
+                                      ),
+                                      child: AiConclusionPanel.buildContent(
+                                        context,
+                                        Theme.of(context),
+                                        res,
+                                        tap: false,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),

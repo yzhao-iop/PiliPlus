@@ -134,7 +134,7 @@ void showPgcFollowDialog({
         ),
       AppContextMenuItem('取消$type', onPressed: () => onUpdateStatus(-1)),
     ],
-    fallback: () => showDialog(
+    fallback: () => showGlassDialog(
       context: context,
       builder: (context) {
         final children = <Widget>[

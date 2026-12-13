@@ -678,7 +678,7 @@ class _MemberPageState extends State<MemberPage> {
   Future<void> _showLiveMedalWall() async {
     void onShow() {
       if (!mounted) return;
-      showDialog(
+      showGlassDialog(
         context: context,
         builder: (context) => MedalWall(response: _cacheMedalData!),
       );
