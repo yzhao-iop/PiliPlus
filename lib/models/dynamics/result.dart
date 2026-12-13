@@ -11,6 +11,7 @@ import 'package:PiliPlus/utils/parse_bool.dart';
 import 'package:PiliPlus/utils/parse_int.dart';
 import 'package:PiliPlus/utils/parse_string.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 
 class DynamicsDataModel {
   bool? hasMore;
@@ -19,24 +20,60 @@ class DynamicsDataModel {
   int? total;
   bool? loadNext;
 
+  /// Everything a dynamics card draws as text, so a keyword matches whichever
+  /// field actually carries it: an opus body often arrives only as
+  /// `rich_text_nodes` with `text` left empty, and the topic name is drawn
+  /// above the body.
   static String _getMatchText(DynamicItemModel item) {
     final moduleDynamic = item.modules.moduleDynamic;
-    final opus = moduleDynamic?.major?.opus;
-    return (opus?.title ?? '') +
-        (opus?.summary?.text ?? '') +
-        (moduleDynamic?.desc?.text ?? '') +
-        _getArcTitle(moduleDynamic?.major);
+    if (moduleDynamic == null) {
+      return '';
+    }
+    final buffer = StringBuffer();
+    if (moduleDynamic.desc case final desc?) {
+      _writeBody(buffer, desc.text, desc.richTextNodes);
+    }
+    if (moduleDynamic.major case final major?) {
+      if (major.opus case final opus?) {
+        buffer.write(opus.title ?? '');
+        if (opus.summary case final summary?) {
+          _writeBody(buffer, summary.text, summary.richTextNodes);
+        }
+      }
+      buffer
+        ..write(major.archive?.title ?? '')
+        ..write(major.ugcSeason?.title ?? '')
+        ..write(major.pgc?.title ?? '')
+        ..write(major.courses?.title ?? '')
+        ..write(major.common?.title ?? '')
+        ..write(major.common?.desc ?? '')
+        ..write(major.upowerCommon?.title ?? '')
+        ..write(major.music?.title ?? '')
+        ..write(major.medialist?.title ?? '')
+        ..write(major.live?.title ?? '')
+        ..write(major.liveRcmd?.title ?? '');
+    }
+    buffer.write(moduleDynamic.topic?.name ?? '');
+    return buffer.toString();
   }
 
-  static String _getArcTitle(DynamicMajorModel? major) {
-    final title = switch (major?.type) {
-      'MAJOR_TYPE_ARCHIVE' => major?.archive?.title,
-      'MAJOR_TYPE_UGC_SEASON' => major?.ugcSeason?.title,
-      'MAJOR_TYPE_PGC' => major?.pgc?.title,
-      'MAJOR_TYPE_COURSES' => major?.courses?.title,
-      _ => null,
-    };
-    return title ?? '';
+  /// Writes a body and the rich nodes that stand in for it, since either one
+  /// can be the only populated form.
+  static void _writeBody(
+    StringBuffer buffer,
+    String? text,
+    List<RichTextNodeItem>? nodes,
+  ) {
+    if (text case final text?) {
+      buffer.write(text);
+    }
+    if (nodes case final nodes?) {
+      for (final node in nodes) {
+        buffer
+          ..write(node.text ?? '')
+          ..write(node.origText ?? '');
+      }
+    }
   }
 
   static RegExp banWordForDyn = RegExp(
@@ -44,6 +81,10 @@ class DynamicsDataModel {
     caseSensitive: false,
   );
   static bool enableFilter = banWordForDyn.pattern.isNotEmpty;
+
+  /// Bumped when the ban-word list changes, so a feed already on screen
+  /// refetches instead of keeping the items the new list rejects.
+  static final ValueNotifier<int> filterRevision = ValueNotifier(0);
 
   static bool antiGoodsDyn = Pref.antiGoodsDyn;
 

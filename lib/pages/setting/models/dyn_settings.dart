@@ -50,6 +50,7 @@ List<SettingsModel> get dynSettings => [
     onChanged: (value) {
       DynamicsDataModel.banWordForDyn = value;
       DynamicsDataModel.enableFilter = value.pattern.isNotEmpty;
+      DynamicsDataModel.filterRevision.value++;
     },
   ),
   const SwitchModel(

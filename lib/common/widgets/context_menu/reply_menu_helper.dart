@@ -180,9 +180,11 @@ void showReplyCopyDialog(
                       ),
                       onConfirm: () {
                         final filter = ReplyGrpc.replyRegExp.pattern + text;
+                        // Matches the settings dialog and every other ban-word
+                        // path, which all compile case-insensitively.
                         ReplyGrpc.replyRegExp = RegExp(
                           filter,
-                          caseSensitive: true,
+                          caseSensitive: false,
                         );
                         ReplyGrpc.enableFilter = true;
                         GStorage.setting.put(
