@@ -116,6 +116,11 @@ Future<void> showAppContextMenu({
   await showGlassContextMenu<void>(
     context: context,
     targetRect: targetRect,
+    // The platter adds no haptics of its own: the row tap's selection click
+    // landed right after the long press's system feedback and read as one
+    // quick double vibration, while the glass-off showMenu path vibrates on
+    // neither. This flag silences the glide ticks; each row silences its tap.
+    enableHaptics: false,
     menuWidth: _menuWidth(context, items),
     borderRadius: GlassRadii.platter,
     rowBorderRadius: GlassOverlayMetrics.rowRadius,
@@ -125,6 +130,7 @@ Future<void> showAppContextMenu({
       for (final item in items)
         GlassContextMenuAction(
           enabled: item.enabled,
+          enableHaptics: false,
           isDestructive: item.isDestructive,
           height: GlassOverlayMetrics.rowHeight,
           icon: item.isSelected
