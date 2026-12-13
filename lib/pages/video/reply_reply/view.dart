@@ -226,6 +226,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
             replyLevel: 2,
             needDivider: false,
             onReply: (replyItem) => controller.onReply(replyItem, index: -1),
+            replyPanelBuilder: controller.replyPanelBuilderAt(-1),
             upMid: widget.upMid ?? controller.upMid,
             onCheckReply: controller.onCheckReply,
           ),
@@ -363,6 +364,8 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
                 depth: node.depth,
                 reason: node.reason,
                 onReply: (reply) => controller.onReplyByTreeNode(index, reply),
+                replyPanelBuilder:
+                    controller.replyPanelBuilderForTreeNode(index),
                 onDelete: (reply, _) =>
                     controller.onRemoveByTreeNode(index, reply),
                 collapsed: node.collapsed,
@@ -409,6 +412,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
       replyItem: replyItem,
       replyLevel: isDialogue ? 3 : 2,
       onReply: (replyItem) => controller.onReply(replyItem, index: index),
+      replyPanelBuilder: controller.replyPanelBuilderAt(index),
       onDelete: (item, subIndex) => controller.onRemove(index, item, subIndex),
       upMid: controller.upMid,
       dialogueCallback: isDialogue

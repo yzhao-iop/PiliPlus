@@ -8,6 +8,8 @@ import 'package:PiliPlus/models/common/reply/reply_sort_type.dart';
 import 'package:PiliPlus/models_new/dynamic/dyn_mention/item.dart';
 import 'package:PiliPlus/pages/common/common_list_controller.dart';
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
+import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart'
+    show ReplyPanelBuilder;
 import 'package:PiliPlus/pages/video/reply_new/view.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/reply_scheme_helper.dart';
@@ -375,6 +377,12 @@ abstract class ReplyController<R> extends CommonListController<R, ReplyInfo> {
       },
     );
   }
+
+  /// The 回复 button's composer, or null when the comment box is closed.
+  ReplyPanelBuilder? get replyPanelBuilder => inputDisabled
+      ? null
+      : (context, close, item) =>
+            buildReplyPanel(close: close, replyItem: item);
 
   void onRemove(int index, ReplyInfo item, int? subIndex) {
     if (subIndex == null) {

@@ -13,6 +13,7 @@ import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart';
@@ -415,6 +416,14 @@ Widget _morePanelLayout({
   );
 }
 
+/// Builds the reply composer as a card anchored to a 回复 button; [close]
+/// dismisses it, and [replyItem] is the comment the button belongs to.
+typedef ReplyPanelBuilder = Widget Function(
+  BuildContext context,
+  VoidCallback close,
+  ReplyInfo replyItem,
+);
+
 // TODO: refa
 class ReplyItemGrpc extends StatelessWidget {
   const ReplyItemGrpc({
@@ -424,6 +433,7 @@ class ReplyItemGrpc extends StatelessWidget {
     this.replyReply,
     this.needDivider = true,
     this.onReply,
+    this.replyPanelBuilder,
     this.onDelete,
     this.upMid,
     this.dialogueCallback,
@@ -444,6 +454,11 @@ class ReplyItemGrpc extends StatelessWidget {
   final void Function(ReplyInfo replyItem, int? rpid)? replyReply;
   final bool needDivider;
   final ValueChanged<ReplyInfo>? onReply;
+
+  /// Builds the reply composer as a card anchored to the 回复 button.
+  ///
+  /// When null the button calls [onReply] and the host pushes a route.
+  final ReplyPanelBuilder? replyPanelBuilder;
   final void Function(ReplyInfo replyItem, int? subIndex)? onDelete;
   final Int64? upMid;
   final ValueChanged<ReplyInfo>? dialogueCallback;
@@ -848,19 +863,43 @@ class ReplyItemGrpc extends StatelessWidget {
       noPad: noPad,
       leftButtons: [
         if (onReply != null)
-          _replyTextButton(
-            label: '回复',
-            textStyle: textStyle,
-            icon: Icon(
-              Icons.reply,
-              size: 18,
-              color: colorScheme.outline.withValues(alpha: 0.8),
+          if (replyPanelBuilder case final builder?)
+            GlassPopoverTrigger(
+              width: 450,
+              height: 480,
+              onPressed: () => onReply!(replyItem),
+              // The composer grows out of the button that was pressed
+              // instead of a page sliding up from the bottom edge.
+              builder: (context, toggle) => _replyTextButton(
+                label: '回复',
+                textStyle: textStyle,
+                icon: Icon(
+                  Icons.reply,
+                  size: 18,
+                  color: colorScheme.outline.withValues(alpha: 0.8),
+                ),
+                onPressed: () {
+                  feedBack();
+                  toggle();
+                },
+              ),
+              contentBuilder: (context, close) =>
+                  builder(context, close, replyItem),
+            )
+          else
+            _replyTextButton(
+              label: '回复',
+              textStyle: textStyle,
+              icon: Icon(
+                Icons.reply,
+                size: 18,
+                color: colorScheme.outline.withValues(alpha: 0.8),
+              ),
+              onPressed: () {
+                feedBack();
+                onReply!(replyItem);
+              },
             ),
-            onPressed: () {
-              feedBack();
-              onReply!(replyItem);
-            },
-          ),
         if (replyControl.translationSwitch ==
             .TRANSLATION_SWITCH_SHOW_TRANSLATION)
           _buildTranslateBtn(

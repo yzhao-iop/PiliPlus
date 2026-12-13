@@ -10,6 +10,8 @@ import 'package:PiliPlus/models_new/dynamic/dyn_mention/item.dart';
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
 import 'package:PiliPlus/pages/common/reply/fold/reply_fold_mixin.dart';
 import 'package:PiliPlus/pages/common/reply/reply_controller.dart';
+import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart'
+    show ReplyPanelBuilder;
 import 'package:PiliPlus/pages/video/reply_new/view.dart';
 import 'package:PiliPlus/pages/video/reply_reply/tree.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
@@ -229,11 +231,109 @@ class VideoReplyReplyController extends ReplyController
     assert(index != -1 || replyItem.root == replyItem.id);
 
     if (await _sendReply(replyItem) case final replyInfo?) {
-      loadingState
-        ..value.dataOrNull?.insert(index + 1, replyInfo)
-        ..refresh();
+      _insertReply(replyInfo, index);
     }
   }
+
+  /// Puts a sent reply back into the list it was written from.
+  void _insertReply(ReplyInfo replyInfo, int index) {
+    loadingState
+      ..value.dataOrNull?.insert(index + 1, replyInfo)
+      ..refresh();
+  }
+
+  /// The reply composer as a card for the 回复 button on a list item.
+  ///
+  /// Same page and same draft as [_sendReply], only hosted by a popover;
+  /// [onSent] puts the sent reply back into the list the button came from.
+  Widget _buildReplyPanel({
+    required VoidCallback close,
+    required ReplyInfo replyItem,
+    required ValueChanged<ReplyInfo> onSent,
+  }) {
+    final (_, String? hint) = replyHint;
+    final oid = replyItem.oid.toInt();
+    final root = replyItem.id.toInt();
+    final key = oid + root;
+    return ReplyPage(
+      hint: hint,
+      oid: oid,
+      root: root,
+      parent: root,
+      replyType: replyType,
+      replyItem: replyItem,
+      items: savedReplies[key],
+      embedded: true,
+      onClose: close,
+      onResult: (replyInfo) {
+        if (replyInfo == null) return;
+        savedReplies.remove(key);
+        count.value += 1;
+        if (enableCommAntifraud) {
+          onCheckReply(replyInfo, isManual: false);
+        }
+        onSent(replyInfo);
+      },
+      onSave: (reply) {
+        if (reply.isEmpty) {
+          savedReplies.remove(key);
+        } else {
+          savedReplies[key] = reply.toList();
+        }
+      },
+    );
+  }
+
+  /// The reply composer for the 回复 button on the item at [index].
+  Widget buildReplyPanelAt({
+    required VoidCallback close,
+    required ReplyInfo replyItem,
+    required int index,
+  }) {
+    return _buildReplyPanel(
+      close: close,
+      replyItem: replyItem,
+      onSent: (replyInfo) => _insertReply(replyInfo, index),
+    );
+  }
+
+  /// The reply composer for the 回复 button on the tree node at [index].
+  Widget buildReplyPanelForTreeNode({
+    required VoidCallback close,
+    required ReplyInfo replyItem,
+    required int index,
+  }) {
+    return _buildReplyPanel(
+      close: close,
+      replyItem: replyItem,
+      onSent: (replyInfo) {
+        replyTree
+          ..rawValue!.appendLeaf(replyInfo, index)
+          ..refresh();
+
+        final data = loadingState.rawValue.dataOrNull;
+        if (data != null) {
+          data.insert(data.reverseIdentityIndexOf(replyItem) + 1, replyInfo);
+        }
+      },
+    );
+  }
+
+  /// The 回复 button's composer for the item at [index], or null when the
+  /// comment box is closed.
+  ReplyPanelBuilder? replyPanelBuilderAt(int index) => inputDisabled
+      ? null
+      : (context, close, item) =>
+            buildReplyPanelAt(close: close, replyItem: item, index: index);
+
+  /// The 回复 button's composer for the tree node at [index].
+  ReplyPanelBuilder? replyPanelBuilderForTreeNode(int index) => inputDisabled
+      ? null
+      : (context, close, item) => buildReplyPanelForTreeNode(
+          close: close,
+          replyItem: item,
+          index: index,
+        );
 
   Timer? _replyTimer;
   Future<void>? _inflightReply;
