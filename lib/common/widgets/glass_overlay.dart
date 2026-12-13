@@ -434,6 +434,7 @@ class GlassTextField extends StatelessWidget {
     this.keyboardType,
     this.inputFormatters,
     this.autofocus = false,
+    this.obscureText = false,
     this.suffixIcon,
     this.suffixText,
     this.textAlign = TextAlign.start,
@@ -453,6 +454,7 @@ class GlassTextField extends StatelessWidget {
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
   final bool autofocus;
+  final bool obscureText;
   final Widget? suffixIcon;
   final String? suffixText;
   final TextAlign textAlign;
@@ -492,15 +494,19 @@ class GlassTextField extends StatelessWidget {
         ),
       ),
     );
+    // A password-style field must stay single line: `TextField` asserts it.
+    final effectiveMaxLines = obscureText ? 1 : maxLines;
+    final effectiveMinLines = obscureText ? null : minLines;
     final Widget field = controller == null
         ? TextFormField(
             initialValue: initialValue,
-            maxLines: maxLines,
-            minLines: minLines,
+            maxLines: effectiveMaxLines,
+            minLines: effectiveMinLines,
             maxLength: maxLength,
             keyboardType: keyboardType,
             inputFormatters: inputFormatters,
             autofocus: autofocus,
+            obscureText: obscureText,
             textAlign: textAlign,
             onChanged: onChanged,
             onFieldSubmitted: onSubmitted,
@@ -509,12 +515,13 @@ class GlassTextField extends StatelessWidget {
           )
         : TextField(
             controller: controller,
-            maxLines: maxLines,
-            minLines: minLines,
+            maxLines: effectiveMaxLines,
+            minLines: effectiveMinLines,
             maxLength: maxLength,
             keyboardType: keyboardType,
             inputFormatters: inputFormatters,
             autofocus: autofocus,
+            obscureText: obscureText,
             textAlign: textAlign,
             onChanged: onChanged,
             onSubmitted: onSubmitted,
