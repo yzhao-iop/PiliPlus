@@ -34,6 +34,7 @@
 - 切换: `CFBundleAlternateIcons` 声明多套图标, 运行时用 `setAlternateIconName` 切换, 自签 IPA 同样可用, 不需要上架 App Store. 系统会弹一次"已更改图标"的确认框, 这是 `UIApplication` 的既定行为, 无法绕过.
 - 透明度: SpringBoard 会把图标里的透明像素渲染成黑色, 所以"透出壁纸"的档位在 iOS 上无法用透明 PNG 实现. 因此 iOS 只提供款式切换, 不提供 60/75/90/100% 档位, 并在图标选择界面注明"调整透明度暂不适配 iOS".
 - 真正的系统级液态玻璃图标需要 iOS 26 的 Icon Composer 生成 `.icon` 包, 属于后续增强, 不是切换功能的前置条件.
+- 页面内的玻璃不接原生 `UIGlassEffect`: 最低版本与双实现成本都不划算. 长期备选方案单独记录在 `docs/glass-native-ios-plan.md`.
 
 ### 2.2 macOS
 
