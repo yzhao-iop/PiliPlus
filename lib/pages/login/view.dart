@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/dial_prefix.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
@@ -286,116 +287,149 @@ class _LoginPageState extends State<LoginPage> {
             ),
             const Text('显示密码'),
             const Spacer(),
-            TextButton(
-              onPressed: () {
-                //https://passport.bilibili.com/h5-app/passport/login/findPassword
-                //https://passport.bilibili.com/passport/findPassword
-                showGlassDialog(
-                  context: context,
-                  builder: (context) => GlassAdaptive(
-                    material: (context) => GlassSimpleDialog(
-                      clipBehavior: Clip.hardEdge,
-                      title: const Text('忘记密码？'),
-                      contentPadding: const .only(top: 2, bottom: 16),
-                      children: [
-                        const Padding(
-                          padding: .fromLTRB(25, 0, 25, 10),
-                          child: Text("试试扫码、手机号登录，或选择"),
+            Builder(
+              builder: (buttonContext) => TextButton(
+                onPressed: () {
+                  //https://passport.bilibili.com/h5-app/passport/login/findPassword
+                  //https://passport.bilibili.com/passport/findPassword
+                  showAnchoredMenuOr(
+                    context: buttonContext,
+                    targetRect: contextMenuRectOf(buttonContext),
+                    items: [
+                      AppContextMenuItem(
+                        '找回密码（手机版）',
+                        icon: Icons.smartphone_outlined,
+                        onPressed: () => Get.toNamed(
+                          '/webview',
+                          parameters: {
+                            'url': 'https://passport.bilibili.com/h5-app/passport/login/findPassword',
+                            'type': 'url',
+                            'pageTitle': '忘记密码',
+                          },
                         ),
-                        ListTile(
-                          title: const Text(
-                            '找回密码（手机版）',
-                          ),
-                          leading: const Icon(Icons.smartphone_outlined),
-                          subtitle: const Text(
-                            'https://passport.bilibili.com/h5-app/passport/login/findPassword',
-                          ),
-                          dense: false,
-                          onTap: () => Get
-                            ..back()
-                            ..toNamed(
-                              '/webview',
-                              parameters: {
-                                'url': 'https://passport.bilibili.com/h5-app/passport/login/findPassword',
-                                'type': 'url',
-                                'pageTitle': '忘记密码',
-                              },
+                      ),
+                      AppContextMenuItem(
+                        '找回密码（电脑版）',
+                        icon: Icons.desktop_windows_outlined,
+                        onPressed: () => Get.toNamed(
+                          '/webview',
+                          parameters: {
+                            'url': 'https://passport.bilibili.com/pc/passport/findPassword',
+                            'type': 'url',
+                            'pageTitle': '忘记密码',
+                            'uaType': 'pc',
+                          },
+                        ),
+                      ),
+                    ],
+                    fallback: () => showGlassDialog(
+                      context: buttonContext,
+                      builder: (context) => GlassAdaptive(
+                        material: (context) => GlassSimpleDialog(
+                          clipBehavior: Clip.hardEdge,
+                          title: const Text('忘记密码？'),
+                          contentPadding: const .only(top: 2, bottom: 16),
+                          children: [
+                            const Padding(
+                              padding: .fromLTRB(25, 0, 25, 10),
+                              child: Text("试试扫码、手机号登录，或选择"),
                             ),
-                        ),
-                        ListTile(
-                          title: const Text('找回密码（电脑版）'),
-                          leading: const Icon(Icons.desktop_windows_outlined),
-                          subtitle: const Text(
-                            'https://passport.bilibili.com/pc/passport/findPassword',
-                          ),
-                          dense: false,
-                          onTap: () => Get
-                            ..back()
-                            ..toNamed(
-                              '/webview',
-                              parameters: {
-                                'url': 'https://passport.bilibili.com/pc/passport/findPassword',
-                                'type': 'url',
-                                'pageTitle': '忘记密码',
-                                'uaType': 'pc',
-                              },
+                            ListTile(
+                              title: const Text(
+                                '找回密码（手机版）',
+                              ),
+                              leading: const Icon(Icons.smartphone_outlined),
+                              subtitle: const Text(
+                                'https://passport.bilibili.com/h5-app/passport/login/findPassword',
+                              ),
+                              dense: false,
+                              onTap: () => Get
+                                ..back()
+                                ..toNamed(
+                                  '/webview',
+                                  parameters: {
+                                    'url': 'https://passport.bilibili.com/h5-app/passport/login/findPassword',
+                                    'type': 'url',
+                                    'pageTitle': '忘记密码',
+                                  },
+                                ),
                             ),
+                            ListTile(
+                              title: const Text('找回密码（电脑版）'),
+                              leading: const Icon(Icons.desktop_windows_outlined),
+                              subtitle: const Text(
+                                'https://passport.bilibili.com/pc/passport/findPassword',
+                              ),
+                              dense: false,
+                              onTap: () => Get
+                                ..back()
+                                ..toNamed(
+                                  '/webview',
+                                  parameters: {
+                                    'url': 'https://passport.bilibili.com/pc/passport/findPassword',
+                                    'type': 'url',
+                                    'pageTitle': '忘记密码',
+                                    'uaType': 'pc',
+                                  },
+                                ),
+                            ),
+                          ],
                         ),
-                      ],
+                        glass: (context) => GlassSimpleDialog(
+                          clipBehavior: Clip.hardEdge,
+                          title: const Text('忘记密码？'),
+                          contentPadding: const .only(top: 2, bottom: 16),
+                          children: [
+                            const Padding(
+                              padding: .fromLTRB(25, 0, 25, 10),
+                              child: Text("试试扫码、手机号登录，或选择"),
+                            ),
+                            SettingOverlayRow(
+                              title: '找回密码（手机版）',
+                              icon: const Icon(Icons.smartphone_outlined),
+                              // Wrapped, not ellipsised: the URL is longer than the
+                              // popover is wide and the whole point of the row is
+                              // to show where it goes.
+                              subtitleWidget: const Text(
+                                'https://passport.bilibili.com/h5-app/passport/login/findPassword',
+                              ),
+                              onTap: () => Get
+                                ..back()
+                                ..toNamed(
+                                  '/webview',
+                                  parameters: {
+                                    'url': 'https://passport.bilibili.com/h5-app/passport/login/findPassword',
+                                    'type': 'url',
+                                    'pageTitle': '忘记密码',
+                                  },
+                                ),
+                            ),
+                            SettingOverlayRow(
+                              title: '找回密码（电脑版）',
+                              icon: const Icon(Icons.desktop_windows_outlined),
+                              subtitleWidget: const Text(
+                                'https://passport.bilibili.com/pc/passport/findPassword',
+                              ),
+                              onTap: () => Get
+                                ..back()
+                                ..toNamed(
+                                  '/webview',
+                                  parameters: {
+                                    'url': 'https://passport.bilibili.com/pc/passport/findPassword',
+                                    'type': 'url',
+                                    'pageTitle': '忘记密码',
+                                    'uaType': 'pc',
+                                  },
+                                ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    glass: (context) => GlassSimpleDialog(
-                      clipBehavior: Clip.hardEdge,
-                      title: const Text('忘记密码？'),
-                      contentPadding: const .only(top: 2, bottom: 16),
-                      children: [
-                        const Padding(
-                          padding: .fromLTRB(25, 0, 25, 10),
-                          child: Text("试试扫码、手机号登录，或选择"),
-                        ),
-                        SettingOverlayRow(
-                          title: '找回密码（手机版）',
-                          icon: const Icon(Icons.smartphone_outlined),
-                          // Wrapped, not ellipsised: the URL is longer than the
-                          // popover is wide and the whole point of the row is
-                          // to show where it goes.
-                          subtitleWidget: const Text(
-                            'https://passport.bilibili.com/h5-app/passport/login/findPassword',
-                          ),
-                          onTap: () => Get
-                            ..back()
-                            ..toNamed(
-                              '/webview',
-                              parameters: {
-                                'url': 'https://passport.bilibili.com/h5-app/passport/login/findPassword',
-                                'type': 'url',
-                                'pageTitle': '忘记密码',
-                              },
-                            ),
-                        ),
-                        SettingOverlayRow(
-                          title: '找回密码（电脑版）',
-                          icon: const Icon(Icons.desktop_windows_outlined),
-                          subtitleWidget: const Text(
-                            'https://passport.bilibili.com/pc/passport/findPassword',
-                          ),
-                          onTap: () => Get
-                            ..back()
-                            ..toNamed(
-                              '/webview',
-                              parameters: {
-                                'url': 'https://passport.bilibili.com/pc/passport/findPassword',
-                                'type': 'url',
-                                'pageTitle': '忘记密码',
-                                'uaType': 'pc',
-                              },
-                            ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-              child: const Text('忘记密码'),
+                  );
+                },
+                child: const Text('忘记密码'),
+              ),
             ),
             const SizedBox(width: 20),
           ],
