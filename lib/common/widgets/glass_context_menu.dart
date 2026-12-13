@@ -11,6 +11,7 @@ class AppContextMenuItem {
   const AppContextMenuItem(
     this.label, {
     this.icon,
+    this.leading,
     this.onPressed,
     this.isDestructive = false,
     this.enabled = true,
@@ -19,6 +20,11 @@ class AppContextMenuItem {
 
   final String label;
   final IconData? icon;
+
+  /// A widget drawn in the icon column, for a leading that is not a glyph: the
+  /// coloured dot a segment menu uses to mark its type. Takes precedence over
+  /// [icon].
+  final Widget? leading;
   final VoidCallback? onPressed;
 
   /// Draws the row in red, for actions that remove or report something.
@@ -33,6 +39,35 @@ class AppContextMenuItem {
 /// landed rather than out of a widget.
 Rect contextMenuAnchor(Offset position) =>
     Rect.fromCenter(center: position, width: 1, height: 1);
+
+/// The on-screen box of the widget [context] belongs to, for menus that open
+/// out of a row or a button rather than at a touch point.
+Rect contextMenuRectOf(BuildContext context) {
+  final object = context.findRenderObject();
+  if (object is RenderBox && object.hasSize) {
+    return object.localToGlobal(Offset.zero) & object.size;
+  }
+  final size = MediaQuery.sizeOf(context);
+  return Rect.fromCenter(center: size.center(Offset.zero), width: 1, height: 1);
+}
+
+/// Shows [items] as the anchored glass menu while the effect is on, and calls
+/// [fallback] while it is off.
+///
+/// For menus that used to be centered dialogs: glass mode gets the morph out
+/// of the pressed row, and MD3 keeps the dialog it always had.
+void showAnchoredMenuOr({
+  required BuildContext context,
+  required Rect targetRect,
+  required List<AppContextMenuItem> items,
+  required VoidCallback fallback,
+}) {
+  if (GlassEffect.isActive) {
+    showAppContextMenu(context: context, targetRect: targetRect, items: items);
+  } else {
+    fallback();
+  }
+}
 
 /// Shows [items] anchored at [targetRect].
 ///
@@ -93,9 +128,10 @@ Future<void> showAppContextMenu({
           height: GlassOverlayMetrics.rowHeight,
           icon: item.isSelected
               ? const Icon(Icons.check, size: GlassOverlayMetrics.checkSize)
-              : item.icon == null
-              ? null
-              : Icon(item.icon, size: GlassOverlayMetrics.iconSize),
+              : item.leading ??
+                    (item.icon == null
+                        ? null
+                        : Icon(item.icon, size: GlassOverlayMetrics.iconSize)),
           onPressed: item.onPressed,
           child: Text(
             item.label,
@@ -127,7 +163,10 @@ double _menuWidth(BuildContext context, List<AppContextMenuItem> items) {
     if (painter.width > widest) widest = painter.width;
   }
   painter.dispose();
-  final icon = items.any((item) => item.icon != null || item.isSelected)
+  final icon =
+      items.any(
+        (item) => item.icon != null || item.leading != null || item.isSelected,
+      )
       ? 36.0
       : 0.0;
   return (widest + icon + 56).clamp(180.0, 320.0);

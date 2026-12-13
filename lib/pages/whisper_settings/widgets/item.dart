@@ -17,7 +17,7 @@ class ImSettingsItem extends StatelessWidget {
 
   final Setting item;
   final Future<bool> Function() onSet;
-  final VoidCallback onRedirect;
+  final ValueChanged<BuildContext> onRedirect;
 
   /// Draws the rows with [SettingOverlayRow] metrics for the glass dialog,
   /// instead of the dense [ListTile] the Material dialog uses.
@@ -134,7 +134,7 @@ class ImSettingsItem extends StatelessWidget {
             ),
           ],
         ),
-        onTap: onRedirect,
+        onTap: () => onRedirect(context),
       );
     }
 

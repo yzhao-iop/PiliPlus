@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart'
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart'
     show deviceTouchSlop, touchSlopH;
 import 'package:PiliPlus/common/widgets/glass_controls.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
@@ -621,55 +622,64 @@ Widget _downPathPopoverBody(VoidCallback close, VoidCallback setState) {
 }
 
 void _showDownPathDialog(BuildContext context, VoidCallback setState) {
-  showGlassDialog(
+  // One list for both modes: the glass menu grows out of the row, and the
+  // Material dialog is rebuilt from the same rows.
+  final items = [
+    AppContextMenuItem(
+      '打开',
+      onPressed: () => PathUtils.openDir(downloadPath),
+    ),
+    AppContextMenuItem(
+      '复制',
+      onPressed: () => Utils.copyText(downloadPath),
+    ),
+    AppContextMenuItem(
+      '重置',
+      onPressed: () {
+        final defPath = defDownloadPath;
+        if (downloadPath == defPath) return;
+        downloadPath = defPath;
+        setState();
+        Get.find<DownloadService>().initDownloadList();
+        GStorage.setting.delete(SettingBoxKey.downloadPath);
+      },
+    ),
+    AppContextMenuItem(
+      '设置新路径',
+      onPressed: () async {
+        final path = await FilePicker.getDirectoryPath(
+          initialDirectory: Directory(downloadPath).existsSync()
+              ? downloadPath
+              : null,
+        );
+        if (path == null || path == downloadPath) return;
+        downloadPath = path;
+        setState();
+        Get.find<DownloadService>().initDownloadList();
+        GStorage.setting.put(SettingBoxKey.downloadPath, path);
+      },
+    ),
+  ];
+  showAnchoredMenuOr(
     context: context,
-    builder: (context) => GlassSimpleDialog(
-      clipBehavior: Clip.hardEdge,
-      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-      children: [
-        DialogOption(
-          onPressed: () {
-            Get.back();
-            PathUtils.openDir(downloadPath);
-          },
-          child: const Text('打开'),
-        ),
-        DialogOption(
-          onPressed: () {
-            Get.back();
-            Utils.copyText(downloadPath);
-          },
-          child: const Text('复制', style: TextStyle(fontSize: 14)),
-        ),
-        DialogOption(
-          onPressed: () {
-            Get.back();
-            final defPath = defDownloadPath;
-            if (downloadPath == defPath) return;
-            downloadPath = defPath;
-            setState();
-            Get.find<DownloadService>().initDownloadList();
-            GStorage.setting.delete(SettingBoxKey.downloadPath);
-          },
-          child: const Text('重置', style: TextStyle(fontSize: 14)),
-        ),
-        DialogOption(
-          onPressed: () async {
-            Get.back();
-            final path = await FilePicker.getDirectoryPath(
-              initialDirectory: Directory(downloadPath).existsSync()
-                  ? downloadPath
-                  : null,
-            );
-            if (path == null || path == downloadPath) return;
-            downloadPath = path;
-            setState();
-            Get.find<DownloadService>().initDownloadList();
-            GStorage.setting.put(SettingBoxKey.downloadPath, path);
-          },
-          child: const Text('设置新路径', style: TextStyle(fontSize: 14)),
-        ),
-      ],
+    targetRect: contextMenuRectOf(context),
+    items: items,
+    fallback: () => showGlassDialog(
+      context: context,
+      builder: (context) => GlassSimpleDialog(
+        clipBehavior: Clip.hardEdge,
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        children: [
+          for (final item in items)
+            DialogOption(
+              onPressed: () {
+                Get.back();
+                item.onPressed?.call();
+              },
+              child: Text(item.label, style: const TextStyle(fontSize: 14)),
+            ),
+        ],
+      ),
     ),
   );
 }

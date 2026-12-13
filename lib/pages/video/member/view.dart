@@ -4,7 +4,6 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart'
     show displacement;
 import 'package:PiliPlus/common/widgets/glass_pill_button.dart';
-import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
@@ -386,7 +385,7 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
         : isFollowed
         ? '已关注'
         : '关注';
-    void onFollow() {
+    void onFollow(BuildContext anchorContext) {
       if (isSelf) {
         Get.toNamed('/editProfile');
       } else {
@@ -395,7 +394,7 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
           return;
         }
         RequestUtils.actionRelationMod(
-          context: context,
+          context: anchorContext,
           mid: widget.mid,
           isFollow: memberInfoModel.isFollowed ?? false,
           afterMod: (attribute) {
@@ -407,32 +406,34 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
       }
     }
 
-    return GlassPillButton(
-      onPressed: onFollow,
-      prominent: !isFollowed,
-      tintColor: glassVividAccent(colorScheme.primary),
-      semanticLabel: label,
-      child: Text(
-        label,
-        maxLines: 1,
-        style: TextStyle(
-          fontSize: 14,
-          color: isFollowed ? colorScheme.outline : colorScheme.onPrimary,
-        ),
-      ),
-      fallback: FilledButton.tonal(
-        style: FilledButton.styleFrom(
-          backgroundColor: isFollowed ? colorScheme.onInverseSurface : null,
-          foregroundColor: isFollowed ? colorScheme.outline : null,
-          padding: EdgeInsets.zero,
-          tapTargetSize: .shrinkWrap,
-          visualDensity: const VisualDensity(vertical: -2),
-        ),
-        onPressed: onFollow,
+    return Builder(
+      builder: (buttonContext) => GlassPillButton(
+        onPressed: () => onFollow(buttonContext),
+        prominent: !isFollowed,
+        tintColor: glassVividAccent(colorScheme.primary),
+        semanticLabel: label,
         child: Text(
           label,
           maxLines: 1,
-          style: const TextStyle(fontSize: 14),
+          style: TextStyle(
+            fontSize: 14,
+            color: isFollowed ? colorScheme.outline : colorScheme.onPrimary,
+          ),
+        ),
+        fallback: FilledButton.tonal(
+          style: FilledButton.styleFrom(
+            backgroundColor: isFollowed ? colorScheme.onInverseSurface : null,
+            foregroundColor: isFollowed ? colorScheme.outline : null,
+            padding: EdgeInsets.zero,
+            tapTargetSize: .shrinkWrap,
+            visualDensity: const VisualDensity(vertical: -2),
+          ),
+          onPressed: () => onFollow(buttonContext),
+          child: Text(
+            label,
+            maxLines: 1,
+            style: const TextStyle(fontSize: 14),
+          ),
         ),
       ),
     );

@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_fab.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -115,47 +116,85 @@ class _PgcReviewPageState extends State<PgcReviewPage>
               MediaQuery.viewPaddingOf(context).bottom +
               kFloatingActionButtonMargin,
         ),
-        child: GlassFab(
-          tooltip: '写影评',
-          onPressed: () => showGlassDialog(
-            context: context,
-            builder: (context) => GlassSimpleDialog(
-              clipBehavior: Clip.hardEdge,
-              contentPadding: const EdgeInsets.symmetric(vertical: 12),
-              children: [
-                DialogOption(
-                  child: const Text('写短评', style: TextStyle(fontSize: 14)),
-                  onPressed: () {
-                    Get.back();
-                    showGlassModalBottomSheet(
-                      context: context,
-                      useSafeArea: true,
-                      isScrollControlled: true,
-                      builder: (context) {
-                        return PgcReviewPostPanel(
-                          name: widget.name,
-                          mediaId: widget.mediaId,
-                        );
-                      },
-                    );
-                  },
+        child: Builder(
+          builder: (fabContext) => GlassFab(
+            tooltip: '写影评',
+            onPressed: () => showAnchoredMenuOr(
+              context: fabContext,
+              targetRect: contextMenuRectOf(fabContext),
+              items: [
+                AppContextMenuItem(
+                  '写短评',
+                  onPressed: () => showGlassModalBottomSheet(
+                    context: fabContext,
+                    useSafeArea: true,
+                    isScrollControlled: true,
+                    builder: (context) {
+                      return PgcReviewPostPanel(
+                        name: widget.name,
+                        mediaId: widget.mediaId,
+                      );
+                    },
+                  ),
                 ),
-                DialogOption(
-                  child: const Text('写长评', style: TextStyle(fontSize: 14)),
-                  onPressed: () => Get
-                    ..back()
-                    ..toNamed(
-                      '/webview',
-                      parameters: {
-                        'url':
-                            'https://member.bilibili.com/article-text/mobile?theme=${theme.isDark ? 1 : 0}&media_id=${widget.mediaId}',
-                      },
-                    ),
+                AppContextMenuItem(
+                  '写长评',
+                  onPressed: () => Get.toNamed(
+                    '/webview',
+                    parameters: {
+                      'url':
+                          'https://member.bilibili.com/article-text/mobile?theme=${theme.isDark ? 1 : 0}&media_id=${widget.mediaId}',
+                    },
+                  ),
                 ),
               ],
+              fallback: () => showGlassDialog(
+                context: fabContext,
+                builder: (context) => GlassSimpleDialog(
+                  clipBehavior: Clip.hardEdge,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  children: [
+                    DialogOption(
+                      child: const Text(
+                        '写短评',
+                        style: TextStyle(fontSize: 14),
+                      ),
+                      onPressed: () {
+                        Get.back();
+                        showGlassModalBottomSheet(
+                          context: context,
+                          useSafeArea: true,
+                          isScrollControlled: true,
+                          builder: (context) {
+                            return PgcReviewPostPanel(
+                              name: widget.name,
+                              mediaId: widget.mediaId,
+                            );
+                          },
+                        );
+                      },
+                    ),
+                    DialogOption(
+                      child: const Text(
+                        '写长评',
+                        style: TextStyle(fontSize: 14),
+                      ),
+                      onPressed: () => Get
+                        ..back()
+                        ..toNamed(
+                          '/webview',
+                          parameters: {
+                            'url':
+                                'https://member.bilibili.com/article-text/mobile?theme=${theme.isDark ? 1 : 0}&media_id=${widget.mediaId}',
+                          },
+                        ),
+                    ),
+                  ],
+                ),
+              ),
             ),
+            icon: const Icon(Icons.edit),
           ),
-          icon: const Icon(Icons.edit),
         ),
       ),
     );

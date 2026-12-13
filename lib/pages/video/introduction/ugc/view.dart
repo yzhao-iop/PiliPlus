@@ -7,7 +7,6 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/expandable.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/glass_pill_button.dart';
-import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
@@ -436,7 +435,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
     return child();
   }
 
-  Widget followButton(BuildContext context) {
+  Widget followButton() {
     return Obx(
       () {
         int attr = introController.followStatus.value.attribute ?? 0;
@@ -449,34 +448,41 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
           -10 => '特别关注',
           _ => '关注',
         };
-        void onPressed() => introController.actionRelationMod(context);
-        return GlassPillButton(
-          onPressed: onPressed,
-          prominent: !followed,
-          tintColor: glassVividAccent(colorScheme.primary),
-          semanticLabel: label,
-          child: Text(
-            label,
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: 14,
-              color: followed ? colorScheme.outline : colorScheme.onPrimary,
-            ),
-          ),
-          fallback: TextButton(
-            onPressed: onPressed,
-            style: TextButton.styleFrom(
-              tapTargetSize: .shrinkWrap,
-              visualDensity: const VisualDensity(vertical: -2.8),
-              foregroundColor: followed
-                  ? colorScheme.outline
-                  : colorScheme.onSecondaryContainer,
-              backgroundColor: followed
-                  ? colorScheme.onInverseSurface
-                  : colorScheme.secondaryContainer,
-            ),
-            child: Text(' $label ', style: const TextStyle(fontSize: 13)),
-          ),
+        return Builder(
+          builder: (buttonContext) {
+            void onPressed() =>
+                introController.actionRelationMod(buttonContext);
+            return GlassPillButton(
+              onPressed: onPressed,
+              prominent: !followed,
+              tintColor: glassVividAccent(colorScheme.primary),
+              semanticLabel: label,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: followed
+                      ? colorScheme.outline
+                      : colorScheme.onPrimary,
+                ),
+              ),
+              fallback: TextButton(
+                onPressed: onPressed,
+                style: TextButton.styleFrom(
+                  tapTargetSize: .shrinkWrap,
+                  visualDensity: const VisualDensity(vertical: -2.8),
+                  foregroundColor: followed
+                      ? colorScheme.outline
+                      : colorScheme.onSecondaryContainer,
+                  backgroundColor: followed
+                      ? colorScheme.onInverseSurface
+                      : colorScheme.secondaryContainer,
+                ),
+                child: Text(' $label ', style: const TextStyle(fontSize: 13)),
+              ),
+            );
+          },
         );
       },
     );
@@ -560,12 +566,14 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
               text: '再看',
             ),
           ),
-          ActionItem(
-            icon: const Icon(FontAwesomeIcons.shareFromSquare),
-            onTap: () => introController.actionShareVideo(context),
-            selectStatus: false,
-            semanticsLabel: '分享',
-            text: !isLoading ? NumUtils.numFormat(stat!.share!) : null,
+          Builder(
+            builder: (shareContext) => ActionItem(
+              icon: const Icon(FontAwesomeIcons.shareFromSquare),
+              onTap: () => introController.actionShareVideo(shareContext),
+              selectStatus: false,
+              semanticsLabel: '分享',
+              text: !isLoading ? NumUtils.numFormat(stat!.share!) : null,
+            ),
           ),
         ],
       ),
@@ -769,7 +777,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
               ),
             ),
           ),
-          followButton(context),
+          followButton(),
         ],
         if (isHorizontal) ...[
           const SizedBox(width: 10),

@@ -2,9 +2,9 @@ import 'package:PiliPlus/common/skeleton/space_opus.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_extended_fab.dart';
-import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/grpc/bilibili/app/dynamic/v2.pb.dart'
@@ -96,71 +96,67 @@ class _MemberOpusState extends State<MemberOpus>
                   right: kFloatingActionButtonMargin,
                   bottom: kFloatingActionButtonMargin + bottom,
                 ),
-                child: GlassExtendedFab(
-                  tooltip: '筛选',
-                  onPressed: () => showGlassDialog(
-                    context: context,
-                    builder: (context) => GlassAdaptive(
-                      material: (context) => GlassSimpleDialog(
-                        clipBehavior: Clip.hardEdge,
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: 12,
-                        ),
-                        children: _controller.filter!
-                            .map(
-                              (e) => ListTile(
-                                dense: true,
-                                onTap: () {
-                                  if (e == _controller.type.value) {
-                                    return;
-                                  }
-                                  Get.back();
-                                  _controller
-                                    ..type.value = e
-                                    ..onReload();
-                                },
-                                tileColor: e == _controller.type.value
-                                    ? ColorScheme.of(context).onInverseSurface
-                                    : null,
-                                title: Text(
-                                  e.text ?? e.tabName!,
-                                  style: const TextStyle(fontSize: 14),
+                child: Builder(
+                  builder: (fabContext) => GlassExtendedFab(
+                    tooltip: '筛选',
+                    onPressed: () => showAnchoredMenuOr(
+                      context: fabContext,
+                      targetRect: contextMenuRectOf(fabContext),
+                      items: [
+                        for (final e in _controller.filter!)
+                          AppContextMenuItem(
+                            e.text ?? e.tabName!,
+                            enabled: e != _controller.type.value,
+                            isSelected: e == _controller.type.value,
+                            onPressed: () {
+                              if (e != _controller.type.value) {
+                                _controller
+                                  ..type.value = e
+                                  ..onReload();
+                              }
+                            },
+                          ),
+                      ],
+                      fallback: () => showGlassDialog(
+                        context: fabContext,
+                        builder: (context) => GlassSimpleDialog(
+                          clipBehavior: Clip.hardEdge,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                          ),
+                          children: _controller.filter!
+                              .map(
+                                (e) => ListTile(
+                                  dense: true,
+                                  onTap: () {
+                                    if (e == _controller.type.value) {
+                                      return;
+                                    }
+                                    Get.back();
+                                    _controller
+                                      ..type.value = e
+                                      ..onReload();
+                                  },
+                                  tileColor: e == _controller.type.value
+                                      ? ColorScheme.of(context).onInverseSurface
+                                      : null,
+                                  title: Text(
+                                    e.text ?? e.tabName!,
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
                                 ),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                      glass: (context) => GlassSimpleDialog(
-                        clipBehavior: Clip.hardEdge,
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: 8,
+                              )
+                              .toList(),
                         ),
-                        children: _controller.filter!
-                            .map(
-                              (e) => SettingOverlayRow(
-                                title: e.text ?? e.tabName!,
-                                selected: e == _controller.type.value,
-                                onTap: () {
-                                  if (e == _controller.type.value) {
-                                    return;
-                                  }
-                                  Get.back();
-                                  _controller
-                                    ..type.value = e
-                                    ..onReload();
-                                },
-                              ),
-                            )
-                            .toList(),
                       ),
                     ),
-                  ),
-                  icon: Icons.sort,
-                  label: Obx(
-                    () {
-                      final type = _controller.type.value;
-                      return Text(type.text ?? type.tabName!);
-                    },
+                    icon: Icons.sort,
+                    label: Obx(
+                      () {
+                        final type = _controller.type.value;
+                        return Text(type.text ?? type.tabName!);
+                      },
+                    ),
                   ),
                 ),
               ),

@@ -7,7 +7,6 @@ import 'package:PiliPlus/common/widgets/flutter/chat_list_view.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/text_field.dart';
 import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
-import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -175,7 +174,8 @@ class _WhisperDetailPageState
                   return ChatItem(
                     item: item,
                     eInfos: _whisperDetailController.eInfos,
-                    onLongPress: () => onLongPress(index, item, isOwner),
+                    onLongPress: (position) =>
+                        onLongPress(position, index, item, isOwner),
                     onSecondaryTapUp: PlatformUtils.isDesktop
                         ? (e) =>
                               _showMenu(e.globalPosition, index, item, isOwner)
@@ -194,24 +194,26 @@ class _WhisperDetailPageState
     };
   }
 
+  List<AppContextMenuItem> _menuItems(int index, Msg item, bool isOwner) => [
+    if (isOwner)
+      AppContextMenuItem(
+        '撤回',
+        onPressed: () => _whisperDetailController.sendMsg(
+          message: '${item.msgKey}',
+          onClearText: editController.clear,
+          msgType: .EN_MSG_TYPE_DRAW_BACK,
+          index: index,
+        ),
+      )
+    else
+      AppContextMenuItem('举报', onPressed: () => onReport(item)),
+  ];
+
   void _showMenu(Offset offset, int index, Msg item, bool isOwner) {
     showAppContextMenu(
       context: context,
       targetRect: contextMenuAnchor(offset),
-      items: [
-        if (isOwner)
-          AppContextMenuItem(
-            '撤回',
-            onPressed: () => _whisperDetailController.sendMsg(
-              message: '${item.msgKey}',
-              onClearText: editController.clear,
-              msgType: .EN_MSG_TYPE_DRAW_BACK,
-              index: index,
-            ),
-          )
-        else
-          AppContextMenuItem('举报', onPressed: () => onReport(item)),
-      ],
+      items: _menuItems(index, item, isOwner),
     );
   }
 
@@ -227,12 +229,15 @@ class _WhisperDetailPageState
     );
   }
 
-  void onLongPress(int index, Msg item, bool isOwner) {
+  void onLongPress(Offset position, int index, Msg item, bool isOwner) {
     Feedback.forLongPress(context);
-    showGlassDialog(
+    showAnchoredMenuOr(
       context: context,
-      builder: (context) => GlassAdaptive(
-        material: (context) => GlassAlertDialog(
+      targetRect: contextMenuAnchor(position),
+      items: _menuItems(index, item, isOwner),
+      fallback: () => showGlassDialog(
+        context: context,
+        builder: (context) => GlassAlertDialog(
           clipBehavior: Clip.hardEdge,
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
           content: isOwner
@@ -257,28 +262,6 @@ class _WhisperDetailPageState
                   dense: true,
                   title: const Text('举报', style: TextStyle(fontSize: 14)),
                 ),
-        ),
-        glass: (context) => GlassSimpleDialog(
-          clipBehavior: Clip.hardEdge,
-          contentPadding: const EdgeInsets.symmetric(vertical: 8),
-          children: [
-            SettingOverlayRow(
-              title: isOwner ? '撤回' : '举报',
-              onTap: () {
-                Get.back();
-                if (isOwner) {
-                  _whisperDetailController.sendMsg(
-                    message: '${item.msgKey}',
-                    onClearText: editController.clear,
-                    msgType: .EN_MSG_TYPE_DRAW_BACK,
-                    index: index,
-                  );
-                } else {
-                  onReport(item);
-                }
-              },
-            ),
-          ],
         ),
       ),
     );

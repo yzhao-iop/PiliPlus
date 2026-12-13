@@ -405,28 +405,30 @@ class _SearchPageState extends State<SearchPage> {
     },
   );
 
-  Widget get _exportBtn => IconButton(
-    iconSize: 22,
-    tooltip: '导入/导出历史记录',
-    icon: Icon(
-      Icons.import_export_outlined,
-      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-    ),
-    style: const ButtonStyle(
-      visualDensity: .comfortable,
-      tapTargetSize: .shrinkWrap,
-      padding: WidgetStatePropertyAll(.zero),
-    ),
-    onPressed: () => showImportExportDialog<List>(
-      context,
-      title: '历史记录',
-      localFileName: () => 'search',
-      onExport: () => jsonEncode(_searchController.historyList),
-      onImport: (json) {
-        final list = List<String>.from(json);
-        _searchController.historyList.value = list;
-        GStorage.historyWord.put('cacheList', list);
-      },
+  Widget get _exportBtn => Builder(
+    builder: (buttonContext) => IconButton(
+      iconSize: 22,
+      tooltip: '导入/导出历史记录',
+      icon: Icon(
+        Icons.import_export_outlined,
+        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+      ),
+      style: const ButtonStyle(
+        visualDensity: .comfortable,
+        tapTargetSize: .shrinkWrap,
+        padding: WidgetStatePropertyAll(.zero),
+      ),
+      onPressed: () => showImportExportDialog<List>(
+        buttonContext,
+        title: '历史记录',
+        localFileName: () => 'search',
+        onExport: () => jsonEncode(_searchController.historyList),
+        onImport: (json) {
+          final list = List<String>.from(json);
+          _searchController.historyList.value = list;
+          GStorage.historyWord.put('cacheList', list);
+        },
+      ),
     ),
   );
 

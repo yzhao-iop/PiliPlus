@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/select_mask.dart';
@@ -45,74 +46,63 @@ class PageInfoItem<T extends MultiSelectData> extends StatelessWidget {
   final ValueChanged<DownloadPageInfo> updatePagePlayInfo;
   final ValueChanged<DownloadPageInfo> updatePageSeasonInfo;
 
+  List<AppContextMenuItem> _menuItems() => [
+    AppContextMenuItem(
+      '删除',
+      isDestructive: true,
+      onPressed: () => showConfirmDialog(
+        context: context,
+        title: const Text('确定删除？'),
+        onConfirm: () async {
+          await GStorage.watchProgress.deleteAll(
+            pageInfo.entries.map((e) => e.cid.toString()),
+          );
+          downloadService.deletePage(pageDirPath: pageInfo.dirPath);
+        },
+      ),
+    ),
+    AppContextMenuItem('更新弹幕', onPressed: () => updatePageDm(pageInfo)),
+    AppContextMenuItem('更新片段', onPressed: () => updatePageSeg(pageInfo)),
+    AppContextMenuItem(
+      '更新合集信息',
+      onPressed: () => updatePageSeasonInfo(pageInfo),
+    ),
+    AppContextMenuItem('更新音量均衡', onPressed: () => updatePageVolume(pageInfo)),
+    AppContextMenuItem(
+      '更新字幕、分段信息',
+      onPressed: () => updatePagePlayInfo(pageInfo),
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
 
-    void onLongPress() => enableMultiSelect
-        ? null
-        : showGlassDialog(
-            context: context,
-            builder: (context) => GlassSimpleDialog(
-              clipBehavior: Clip.hardEdge,
-              contentPadding: const EdgeInsets.symmetric(vertical: 12),
-              children: [
+    void onLongPress() {
+      if (enableMultiSelect) return;
+      showAnchoredMenuOr(
+        context: context,
+        targetRect: contextMenuRectOf(context),
+        items: _menuItems(),
+        fallback: () => showGlassDialog(
+          context: context,
+          builder: (context) => GlassSimpleDialog(
+            clipBehavior: Clip.hardEdge,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            children: [
+              for (final entry in _menuItems())
                 DialogOption(
                   onPressed: () {
                     Get.back();
-                    showConfirmDialog(
-                      context: context,
-                      title: const Text('确定删除？'),
-                      onConfirm: () async {
-                        await GStorage.watchProgress.deleteAll(
-                          pageInfo.entries.map((e) => e.cid.toString()),
-                        );
-                        downloadService.deletePage(
-                          pageDirPath: pageInfo.dirPath,
-                        );
-                      },
-                    );
+                    entry.onPressed?.call();
                   },
-                  child: const Text('删除'),
+                  child: Text(entry.label),
                 ),
-                DialogOption(
-                  onPressed: () {
-                    Get.back();
-                    updatePageDm(pageInfo);
-                  },
-                  child: const Text('更新弹幕'),
-                ),
-                DialogOption(
-                  onPressed: () {
-                    Get.back();
-                    updatePageSeg(pageInfo);
-                  },
-                  child: const Text('更新片段'),
-                ),
-                DialogOption(
-                  onPressed: () {
-                    Get.back();
-                    updatePageSeasonInfo(pageInfo);
-                  },
-                  child: const Text('更新合集信息'),
-                ),
-                DialogOption(
-                  onPressed: () {
-                    Get.back();
-                    updatePageVolume(pageInfo);
-                  },
-                  child: const Text('更新音量均衡'),
-                ),
-                DialogOption(
-                  onPressed: () {
-                    Get.back();
-                    updatePagePlayInfo(pageInfo);
-                  },
-                  child: const Text('更新字幕、分段信息'),
-                ),
-              ],
-            ),
-          );
+            ],
+          ),
+        ),
+      );
+    }
 
     return Material(
       type: MaterialType.transparency,

@@ -1,6 +1,7 @@
 import 'dart:io' show File;
 
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
@@ -189,34 +190,49 @@ class _CreateFavPageState extends State<CreateFavPage> {
 
   void _onEditCover(BuildContext context) {
     if (_cover?.isNotEmpty == true) {
-      showGlassDialog(
+      showAnchoredMenuOr(
         context: context,
-        builder: (_) => GlassSimpleDialog(
-          clipBehavior: Clip.hardEdge,
-          contentPadding: const .symmetric(vertical: 12),
-          children: [
-            DialogOption(
-              onPressed: () {
-                Get.back();
-                _pickImg(context);
-              },
-              child: const Text(
-                '替换封面',
-                style: TextStyle(fontSize: 14),
+        targetRect: contextMenuRectOf(context),
+        items: [
+          AppContextMenuItem('替换封面', onPressed: () => _pickImg(context)),
+          AppContextMenuItem(
+            '移除封面',
+            isDestructive: true,
+            onPressed: () {
+              _cover = null;
+              (context as Element).markNeedsBuild();
+            },
+          ),
+        ],
+        fallback: () => showGlassDialog(
+          context: context,
+          builder: (_) => GlassSimpleDialog(
+            clipBehavior: Clip.hardEdge,
+            contentPadding: const .symmetric(vertical: 12),
+            children: [
+              DialogOption(
+                onPressed: () {
+                  Get.back();
+                  _pickImg(context);
+                },
+                child: const Text(
+                  '替换封面',
+                  style: TextStyle(fontSize: 14),
+                ),
               ),
-            ),
-            DialogOption(
-              onPressed: () {
-                Get.back();
-                _cover = null;
-                (context as Element).markNeedsBuild();
-              },
-              child: const Text(
-                '移除封面',
-                style: TextStyle(fontSize: 14),
+              DialogOption(
+                onPressed: () {
+                  Get.back();
+                  _cover = null;
+                  (context as Element).markNeedsBuild();
+                },
+                child: const Text(
+                  '移除封面',
+                  style: TextStyle(fontSize: 14),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     } else {

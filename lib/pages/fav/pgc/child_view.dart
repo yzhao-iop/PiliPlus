@@ -181,8 +181,8 @@ class _FavPgcChildPageState extends State<FavPgcChildPage>
                     item: item,
                     ctr: _favPgcController,
                     onSelect: () => _favPgcController.onSelect(item),
-                    onUpdateStatus: () => showPgcFollowDialog(
-                      context: context,
+                    onUpdateStatus: (buttonContext) => showPgcFollowDialog(
+                      context: buttonContext,
                       type: widget.type == 0 ? '追番' : '追剧',
                       followStatus: widget.followStatus,
                       onUpdateStatus: (followStatus) {

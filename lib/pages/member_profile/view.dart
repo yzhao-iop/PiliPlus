@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show File;
 
 import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
@@ -188,12 +189,38 @@ class _EditProfilePageState extends State<EditProfilePage> {
             ),
           ),
           divider,
-          _item(
-            title: '性别',
-            text: _sex(response.sex!),
-            onTap: () => showGlassDialog(
-              context: context,
-              builder: (context_) => _sexDialog(response.sex!),
+          Builder(
+            builder: (rowContext) => _item(
+              title: '性别',
+              text: _sex(response.sex!),
+              onTap: () => showAnchoredMenuOr(
+                context: rowContext,
+                targetRect: contextMenuRectOf(rowContext),
+                items: [
+                  AppContextMenuItem(
+                    '男',
+                    enabled: response.sex != 1,
+                    isSelected: response.sex == 1,
+                    onPressed: () => _update(type: ProfileType.sex, datum: 1),
+                  ),
+                  AppContextMenuItem(
+                    '保密',
+                    enabled: response.sex != 0,
+                    isSelected: response.sex == 0,
+                    onPressed: () => _update(type: ProfileType.sex, datum: 0),
+                  ),
+                  AppContextMenuItem(
+                    '女',
+                    enabled: response.sex != 2,
+                    isSelected: response.sex == 2,
+                    onPressed: () => _update(type: ProfileType.sex, datum: 2),
+                  ),
+                ],
+                fallback: () => showGlassDialog(
+                  context: rowContext,
+                  builder: (context_) => _sexDialog(response.sex!),
+                ),
+              ),
             ),
           ),
           divider,

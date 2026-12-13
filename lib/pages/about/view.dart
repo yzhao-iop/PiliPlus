@@ -8,6 +8,7 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
@@ -256,66 +257,89 @@ Commit Hash: ${BuildConfig.commitHash}''',
               ),
             ),
           ),
-          ListTile(
-            title: const Text('导入/导出登录信息'),
-            leading: const Icon(Icons.import_export_outlined),
-            onTap: () => showImportExportDialog<Map<String, dynamic>>(
-              context,
-              title: '登录信息',
-              localFileName: () => 'account',
-              onExport: () =>
-                  Utils.jsonEncoder.convert(Accounts.account.toMap()),
-              onImport: Accounts.importJsonAccount,
+          Builder(
+            builder: (rowContext) => ListTile(
+              title: const Text('导入/导出登录信息'),
+              leading: const Icon(Icons.import_export_outlined),
+              onTap: () => showImportExportDialog<Map<String, dynamic>>(
+                rowContext,
+                title: '登录信息',
+                localFileName: () => 'account',
+                onExport: () =>
+                    Utils.jsonEncoder.convert(Accounts.account.toMap()),
+                onImport: Accounts.importJsonAccount,
+              ),
             ),
           ),
-          ListTile(
-            title: const Text('导入/导出设置'),
-            dense: false,
-            leading: const Icon(Icons.import_export_outlined),
-            onTap: () => showImportExportDialog<Map<String, dynamic>>(
-              context,
-              title: '设置',
-              localFileName: () => 'setting_${DeviceUtils.platformName}',
-              onExport: GStorage.exportAllSettings,
-              onImport: GStorage.importAllJsonSettings,
+          Builder(
+            builder: (rowContext) => ListTile(
+              title: const Text('导入/导出设置'),
+              dense: false,
+              leading: const Icon(Icons.import_export_outlined),
+              onTap: () => showImportExportDialog<Map<String, dynamic>>(
+                rowContext,
+                title: '设置',
+                localFileName: () => 'setting_${DeviceUtils.platformName}',
+                onExport: GStorage.exportAllSettings,
+                onImport: GStorage.importAllJsonSettings,
+              ),
             ),
           ),
-          ListTile(
-            title: const Text('导入/导出所有数据'),
-            dense: false,
-            leading: const Icon(Icons.archive_outlined),
-            onTap: () => showDataImportExportDialog(context),
+          Builder(
+            builder: (rowContext) => ListTile(
+              title: const Text('导入/导出所有数据'),
+              dense: false,
+              leading: const Icon(Icons.archive_outlined),
+              onTap: () => showDataImportExportDialog(rowContext),
+            ),
           ),
-          ListTile(
-            title: const Text('重置所有设置'),
-            leading: const Icon(Icons.settings_backup_restore_outlined),
-            onTap: () => showGlassDialog(
-              context: context,
-              builder: (context) {
-                return GlassSimpleDialog(
-                  clipBehavior: Clip.hardEdge,
-                  title: const Text('是否重置所有设置？'),
-                  children: [
-                    DialogOption(
-                      child: Text('重置可导出的设置'),
-                      onPressed: () async {
-                        Get.back();
-                        await Future.wait([
-                          GStorage.setting.clear(),
-                          GStorage.video.clear(),
-                        ]);
-                        SmartDialog.showToast('重置成功');
-                      },
-                    ),
-                    DialogOption(
-                      child: Text('重置所有数据（含登录信息）'),
-                      onPressed: () async {
-                        Get.back();
-                        await GStorage.clear();
-                        SmartDialog.showToast('重置成功');
-                      },
-                    ),
-                  ],
+          Builder(
+            builder: (rowContext) => ListTile(
+              title: const Text('重置所有设置'),
+              leading: const Icon(Icons.settings_backup_restore_outlined),
+              onTap: () {
+                final items = <AppContextMenuItem>[
+                  AppContextMenuItem(
+                    '重置可导出的设置',
+                    onPressed: () async {
+                      await Future.wait([
+                        GStorage.setting.clear(),
+                        GStorage.video.clear(),
+                      ]);
+                      SmartDialog.showToast('重置成功');
+                    },
+                  ),
+                  AppContextMenuItem(
+                    '重置所有数据（含登录信息）',
+                    onPressed: () async {
+                      await GStorage.clear();
+                      SmartDialog.showToast('重置成功');
+                    },
+                  ),
+                ];
+                showAnchoredMenuOr(
+                  context: rowContext,
+                  targetRect: contextMenuRectOf(rowContext),
+                  items: items,
+                  fallback: () => showGlassDialog(
+                    context: rowContext,
+                    builder: (context) {
+                      return GlassSimpleDialog(
+                        clipBehavior: Clip.hardEdge,
+                        title: const Text('是否重置所有设置？'),
+                        children: [
+                          for (final item in items)
+                            DialogOption(
+                              child: Text(item.label),
+                              onPressed: () {
+                                Get.back();
+                                item.onPressed?.call();
+                              },
+                            ),
+                        ],
+                      );
+                    },
+                  ),
                 );
               },
             ),

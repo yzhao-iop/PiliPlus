@@ -115,7 +115,8 @@ class _MemberPageState extends State<MemberPage> {
                       relation: _userController.relation.value,
                       card: response.card!,
                       images: response.images!,
-                      onFollow: () => _userController.onFollow(context),
+                      onFollow: (anchorContext) =>
+                          _userController.onFollow(anchorContext),
                       live: _userController.live,
                       silence: _userController.silence,
                       headerControllerBuilder: getHeaderController,

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:get/get.dart';
@@ -112,72 +113,62 @@ void showPgcFollowDialog({
   required int followStatus,
   required ValueChanged<int> onUpdateStatus,
 }) {
-  if (GlassEffect.isActive) {
-    showGlassConfirmationDialog<void>(
-      context: context,
-      settings: glassOverlaySettings(context),
-      cancelLabel: '取消',
-      actions: [
-        for (final item in const [
-          (followStatus: 3, title: '看过'),
-          (followStatus: 2, title: '在看'),
-          (followStatus: 1, title: '想看'),
-        ])
-          GlassConfirmationDialogAction(
-            label: item.title,
-            icon: followStatus == item.followStatus
-                ? const Icon(Icons.check)
-                : null,
-            onPressed: followStatus == item.followStatus
-                ? null
-                : () => onUpdateStatus(item.followStatus),
-          ),
-        GlassConfirmationDialogAction(
-          label: '取消$type',
-          onPressed: () => onUpdateStatus(-1),
-        ),
-      ],
-    );
-    return;
-  }
-  showDialog(
+  // A choice menu, so it grows out of the follow button like every other menu
+  // instead of fading in over the page. Pass the button's own context: a page
+  // context would anchor the platter to the whole page and push it off screen.
+  const statuses = [
+    (followStatus: 3, title: '看过'),
+    (followStatus: 2, title: '在看'),
+    (followStatus: 1, title: '想看'),
+  ];
+  showAnchoredMenuOr(
     context: context,
-    builder: (context) {
-      final children = <Widget>[
-        ...const [
-          (followStatus: 3, title: '看过'),
-          (followStatus: 2, title: '在看'),
-          (followStatus: 1, title: '想看'),
-        ].map(
-          (item) => _statusItem(
-            enabled: followStatus != item.followStatus,
-            text: item.title,
-            onTap: () {
-              Get.back();
-              onUpdateStatus(item.followStatus);
-            },
-          ),
+    targetRect: contextMenuRectOf(context),
+    items: [
+      for (final item in statuses)
+        AppContextMenuItem(
+          item.title,
+          enabled: followStatus != item.followStatus,
+          isSelected: followStatus == item.followStatus,
+          onPressed: () => onUpdateStatus(item.followStatus),
         ),
-        ListTile(
-          dense: true,
-          title: Padding(
-            padding: const EdgeInsets.only(left: 10),
-            child: Text(
-              '取消$type',
-              style: const TextStyle(fontSize: 14),
+      AppContextMenuItem('取消$type', onPressed: () => onUpdateStatus(-1)),
+    ],
+    fallback: () => showDialog(
+      context: context,
+      builder: (context) {
+        final children = <Widget>[
+          ...statuses.map(
+            (item) => _statusItem(
+              enabled: followStatus != item.followStatus,
+              text: item.title,
+              onTap: () {
+                Get.back();
+                onUpdateStatus(item.followStatus);
+              },
             ),
           ),
-          onTap: () {
-            Get.back();
-            onUpdateStatus(-1);
-          },
-        ),
-      ];
-      return GlassSimpleDialog(
-        clipBehavior: Clip.hardEdge,
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        children: children,
-      );
-    },
+          ListTile(
+            dense: true,
+            title: Padding(
+              padding: const EdgeInsets.only(left: 10),
+              child: Text(
+                '取消$type',
+                style: const TextStyle(fontSize: 14),
+              ),
+            ),
+            onTap: () {
+              Get.back();
+              onUpdateStatus(-1);
+            },
+          ),
+        ];
+        return GlassSimpleDialog(
+          clipBehavior: Clip.hardEdge,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          children: children,
+        );
+      },
+    ),
   );
 }

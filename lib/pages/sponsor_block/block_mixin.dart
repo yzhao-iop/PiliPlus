@@ -2,6 +2,7 @@ import 'dart:async' show StreamSubscription, Timer;
 import 'dart:math' as math;
 
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/segment_progress_bar.dart';
@@ -289,39 +290,44 @@ mixin BlockMixin on GetxController {
     );
   }
 
-  void _showVoteDialog(SegmentModel segment) {
+  /// The vote menu, anchored at the row that opened it.
+  ///
+  /// The segment list is a content dialog, so its row is gone by the time this
+  /// opens; [anchor] is the row's box captured before that dialog closed, and
+  /// the platter grows out of it like every other menu.
+  void _showVoteDialog(SegmentModel segment, Rect anchor) {
     if (segment.uuid.isEmpty) {
       _showBlockToast('该片段不支持投票');
       return;
     }
-    showGlassDialog(
+    final items = [
+      AppContextMenuItem('赞成票', onPressed: () => _doVote(segment.uuid, 1)),
+      AppContextMenuItem('反对票', onPressed: () => _doVote(segment.uuid, 0)),
+      AppContextMenuItem(
+        '更改类别',
+        onPressed: () => _showCategoryDialog(segment, anchor),
+      ),
+    ];
+    showAnchoredMenuOr(
       context: Get.context!,
-      builder: (context) => GlassSimpleDialog(
-        clipBehavior: .hardEdge,
-        contentPadding: const .symmetric(vertical: 10),
-        children: [
-          DialogOption(
-            child: const Text('赞成票', style: TextStyle(fontSize: 14)),
-            onPressed: () {
-              Get.back();
-              _doVote(segment.uuid, 1);
-            },
-          ),
-          DialogOption(
-            child: const Text('反对票', style: TextStyle(fontSize: 14)),
-            onPressed: () {
-              Get.back();
-              _doVote(segment.uuid, 0);
-            },
-          ),
-          DialogOption(
-            child: const Text('更改类别', style: TextStyle(fontSize: 14)),
-            onPressed: () {
-              Get.back();
-              _showCategoryDialog(segment);
-            },
-          ),
-        ],
+      targetRect: anchor,
+      items: items,
+      fallback: () => showGlassDialog(
+        context: Get.context!,
+        builder: (context) => GlassSimpleDialog(
+          clipBehavior: .hardEdge,
+          contentPadding: const .symmetric(vertical: 10),
+          children: [
+            for (final item in items)
+              DialogOption(
+                child: Text(item.label, style: const TextStyle(fontSize: 14)),
+                onPressed: () {
+                  Get.back();
+                  item.onPressed?.call();
+                },
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -331,94 +337,102 @@ mixin BlockMixin on GetxController {
     type: type,
   ).then((i) => SmartDialog.showToast(i.isSuccess ? '投票成功' : '投票失败: $i'));
 
-  void _showCategoryDialog(SegmentModel segment) {
-    showGlassDialog(
+  void _showCategoryDialog(SegmentModel segment, Rect anchor) {
+    // 服务端只接受与片段操作类型匹配的类别
+    final types = SegmentType.values
+        .where(
+          (item) =>
+              item != segment.segmentType &&
+              item.toActionType.contains(segment.actionType),
+        )
+        .toList();
+    void vote(SegmentType item) => SponsorBlock.voteOnSponsorTime(
+      uuid: segment.uuid,
+      category: item,
+    ).then(
+      (i) => SmartDialog.showToast('类别更改${i.isSuccess ? '成功' : '失败: $i'}'),
+    );
+    showAnchoredMenuOr(
       context: Get.context!,
-      builder: (context) => GlassAdaptive(
-        material: (context) => GlassSimpleDialog(
-          clipBehavior: .hardEdge,
-          contentPadding: const .symmetric(vertical: 10),
-          children: SegmentType.values
-              // 服务端只接受与片段操作类型匹配的类别
-              .where(
-                (item) =>
-                    item != segment.segmentType &&
-                    item.toActionType.contains(segment.actionType),
-              )
-              .map(
-                (item) => ListTile(
-                  dense: true,
-                  onTap: () {
-                    Get.back();
-                    SponsorBlock.voteOnSponsorTime(
-                      uuid: segment.uuid,
-                      category: item,
-                    ).then((i) {
-                      SmartDialog.showToast(
-                        '类别更改${i.isSuccess ? '成功' : '失败: $i'}',
-                      );
-                    });
-                  },
-                  title: Text.rich(
-                    TextSpan(
-                      children: [
-                        WidgetSpan(
-                          alignment: PlaceholderAlignment.middle,
-                          child: Container(
-                            height: 10,
-                            width: 10,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: blockConfig._getColor(item),
+      targetRect: anchor,
+      items: [
+        for (final item in types)
+          AppContextMenuItem(
+            item.title,
+            leading: Container(
+              height: 10,
+              width: 10,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: blockConfig._getColor(item),
+              ),
+            ),
+            onPressed: () => vote(item),
+          ),
+      ],
+      fallback: () => showGlassDialog(
+        context: Get.context!,
+        builder: (context) => GlassAdaptive(
+          material: (context) => GlassSimpleDialog(
+            clipBehavior: .hardEdge,
+            contentPadding: const .symmetric(vertical: 10),
+            children: types
+                .map(
+                  (item) => ListTile(
+                    dense: true,
+                    onTap: () {
+                      Get.back();
+                      vote(item);
+                    },
+                    title: Text.rich(
+                      TextSpan(
+                        children: [
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Container(
+                              height: 10,
+                              width: 10,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: blockConfig._getColor(item),
+                              ),
                             ),
+                            style: const TextStyle(fontSize: 14, height: 1),
                           ),
-                          style: const TextStyle(fontSize: 14, height: 1),
-                        ),
-                        TextSpan(
-                          text: ' ${item.title}',
-                          style: const TextStyle(fontSize: 14, height: 1),
-                        ),
-                      ],
+                          TextSpan(
+                            text: ' ${item.title}',
+                            style: const TextStyle(fontSize: 14, height: 1),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              )
-              .toList(),
-        ),
-        glass: (context) => GlassSimpleDialog(
-          clipBehavior: .hardEdge,
-          contentPadding: const .symmetric(vertical: 8),
-          children: SegmentType.values
-              .where(
-                (item) =>
-                    item != segment.segmentType &&
-                    item.toActionType.contains(segment.actionType),
-              )
-              .map(
-                (item) => SettingOverlayRow(
-                  title: item.title,
-                  icon: Container(
-                    height: 10,
-                    width: 10,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: blockConfig._getColor(item),
+                )
+                .toList(),
+          ),
+          glass: (context) => GlassSimpleDialog(
+            clipBehavior: .hardEdge,
+            contentPadding: const .symmetric(vertical: 8),
+            children: types
+                .map(
+                  (item) => SettingOverlayRow(
+                    title: item.title,
+                    icon: Container(
+                      height: 10,
+                      width: 10,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: blockConfig._getColor(item),
+                      ),
                     ),
+                    onTap: () {
+                      Get.back();
+                      vote(item);
+                    },
                   ),
-                  onTap: () {
-                    Get.back();
-                    SponsorBlock.voteOnSponsorTime(
-                      uuid: segment.uuid,
-                      category: item,
-                    ).then((i) {
-                      SmartDialog.showToast(
-                        '类别更改${i.isSuccess ? '成功' : '失败: $i'}',
-                      );
-                    });
-                  },
-                ),
-              )
-              .toList(),
+                )
+                .toList(),
+          ),
         ),
       ),
     );
@@ -433,81 +447,84 @@ mixin BlockMixin on GetxController {
           contentPadding: const .symmetric(vertical: 10),
           children: _segmentList
               .map(
-                (item) => ListTile(
-                  onTap: () {
-                    Get.back();
-                    if (isBlock) {
-                      _showVoteDialog(item);
-                    }
-                  },
-                  dense: true,
-                  title: Text.rich(
-                    TextSpan(
-                      children: [
-                        WidgetSpan(
-                          alignment: PlaceholderAlignment.middle,
-                          child: Container(
-                            height: 10,
-                            width: 10,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: blockConfig._getColor(item.segmentType),
+                (item) => Builder(
+                  builder: (rowContext) => ListTile(
+                    onTap: () {
+                      final anchor = contextMenuRectOf(rowContext);
+                      Get.back();
+                      if (isBlock) {
+                        _showVoteDialog(item, anchor);
+                      }
+                    },
+                    dense: true,
+                    title: Text.rich(
+                      TextSpan(
+                        children: [
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Container(
+                              height: 10,
+                              width: 10,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: blockConfig._getColor(item.segmentType),
+                              ),
                             ),
+                            style: const TextStyle(fontSize: 14, height: 1),
                           ),
-                          style: const TextStyle(fontSize: 14, height: 1),
+                          TextSpan(
+                            text: ' ${item.segmentType.title}',
+                            style: const TextStyle(fontSize: 14, height: 1),
+                          ),
+                        ],
+                      ),
+                    ),
+                    contentPadding: const EdgeInsets.only(left: 16, right: 8),
+                    subtitle: Text(
+                      '${DurationUtils.formatDuration(item.segment.$1 / 1000)} 至 ${DurationUtils.formatDuration(item.segment.$2 / 1000)}',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          item.skipType.label,
+                          style: const TextStyle(fontSize: 13),
                         ),
-                        TextSpan(
-                          text: ' ${item.segmentType.title}',
-                          style: const TextStyle(fontSize: 14, height: 1),
-                        ),
+                        if (item.segment.$2 != 0)
+                          SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: IconButton(
+                              tooltip: item.skipType == SkipType.showOnly
+                                  ? '跳至此片段'
+                                  : '跳过此片段',
+                              onPressed: () {
+                                Get.back();
+                                onSkip(
+                                  item,
+                                  isSkip: item.skipType != SkipType.showOnly,
+                                );
+                              },
+                              style: IconButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              icon: Icon(
+                                item.skipType == SkipType.showOnly
+                                    ? Icons.my_location
+                                    : MdiIcons.debugStepOver,
+                                size: 18,
+                                color: ColorScheme.of(
+                                  context,
+                                ).onSurface.withValues(alpha: 0.7),
+                              ),
+                            ),
+                          )
+                        else
+                          const SizedBox(width: 10),
                       ],
                     ),
-                  ),
-                  contentPadding: const EdgeInsets.only(left: 16, right: 8),
-                  subtitle: Text(
-                    '${DurationUtils.formatDuration(item.segment.$1 / 1000)} 至 ${DurationUtils.formatDuration(item.segment.$2 / 1000)}',
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        item.skipType.label,
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                      if (item.segment.$2 != 0)
-                        SizedBox(
-                          width: 36,
-                          height: 36,
-                          child: IconButton(
-                            tooltip: item.skipType == SkipType.showOnly
-                                ? '跳至此片段'
-                                : '跳过此片段',
-                            onPressed: () {
-                              Get.back();
-                              onSkip(
-                                item,
-                                isSkip: item.skipType != SkipType.showOnly,
-                              );
-                            },
-                            style: IconButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            icon: Icon(
-                              item.skipType == SkipType.showOnly
-                                  ? Icons.my_location
-                                  : MdiIcons.debugStepOver,
-                              size: 18,
-                              color: ColorScheme.of(
-                                context,
-                              ).onSurface.withValues(alpha: 0.7),
-                            ),
-                          ),
-                        )
-                      else
-                        const SizedBox(width: 10),
-                    ],
                   ),
                 ),
               )
@@ -518,64 +535,67 @@ mixin BlockMixin on GetxController {
           contentPadding: const .symmetric(vertical: 8),
           children: _segmentList
               .map(
-                (item) => SettingOverlayRow(
-                  title: item.segmentType.title,
-                  icon: Container(
-                    height: 10,
-                    width: 10,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: blockConfig._getColor(item.segmentType),
-                    ),
-                  ),
-                  subtitle:
-                      '${DurationUtils.formatDuration(item.segment.$1 / 1000)} 至 ${DurationUtils.formatDuration(item.segment.$2 / 1000)}',
-                  onTap: () {
-                    Get.back();
-                    if (isBlock) {
-                      _showVoteDialog(item);
-                    }
-                  },
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        item.skipType.label,
-                        style: const TextStyle(fontSize: 13),
+                (item) => Builder(
+                  builder: (rowContext) => SettingOverlayRow(
+                    title: item.segmentType.title,
+                    icon: Container(
+                      height: 10,
+                      width: 10,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: blockConfig._getColor(item.segmentType),
                       ),
-                      if (item.segment.$2 != 0)
-                        SizedBox(
-                          width: 36,
-                          height: 36,
-                          child: IconButton(
-                            tooltip: item.skipType == SkipType.showOnly
-                                ? '跳至此片段'
-                                : '跳过此片段',
-                            onPressed: () {
-                              Get.back();
-                              onSkip(
-                                item,
-                                isSkip: item.skipType != SkipType.showOnly,
-                              );
-                            },
-                            style: IconButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    subtitle:
+                        '${DurationUtils.formatDuration(item.segment.$1 / 1000)} 至 ${DurationUtils.formatDuration(item.segment.$2 / 1000)}',
+                    onTap: () {
+                      final anchor = contextMenuRectOf(rowContext);
+                      Get.back();
+                      if (isBlock) {
+                        _showVoteDialog(item, anchor);
+                      }
+                    },
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          item.skipType.label,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                        if (item.segment.$2 != 0)
+                          SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: IconButton(
+                              tooltip: item.skipType == SkipType.showOnly
+                                  ? '跳至此片段'
+                                  : '跳过此片段',
+                              onPressed: () {
+                                Get.back();
+                                onSkip(
+                                  item,
+                                  isSkip: item.skipType != SkipType.showOnly,
+                                );
+                              },
+                              style: IconButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              icon: Icon(
+                                item.skipType == SkipType.showOnly
+                                    ? Icons.my_location
+                                    : MdiIcons.debugStepOver,
+                                size: 18,
+                                color: ColorScheme.of(
+                                  context,
+                                ).onSurface.withValues(alpha: 0.7),
+                              ),
                             ),
-                            icon: Icon(
-                              item.skipType == SkipType.showOnly
-                                  ? Icons.my_location
-                                  : MdiIcons.debugStepOver,
-                              size: 18,
-                              color: ColorScheme.of(
-                                context,
-                              ).onSurface.withValues(alpha: 0.7),
-                            ),
-                          ),
-                        )
-                      else
-                        const SizedBox(width: 10),
-                    ],
+                          )
+                        else
+                          const SizedBox(width: 10),
+                      ],
+                    ),
                   ),
                 ),
               )

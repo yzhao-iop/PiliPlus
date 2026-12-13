@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -113,7 +114,7 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
               if (index == response.length - 1) {
                 _controller.onLoadMore();
               }
-              return _itemWidget(theme, index, response[index]);
+              return _itemWidget(context, theme, index, response[index]);
             },
             itemCount: response.length,
             separatorBuilder: (context, index) => divider,
@@ -128,60 +129,109 @@ class _PgcReviewChildPageState extends State<PgcReviewChildPage>
     }
   }
 
-  Widget _itemWidget(ThemeData theme, int index, PgcReviewItemModel item) {
+  Widget _itemWidget(
+    BuildContext anchorContext,
+    ThemeData theme,
+    int index,
+    PgcReviewItemModel item,
+  ) {
     final author = item.author!;
-    void showMore() => showGlassDialog(
-      context: context,
-      builder: (context) => GlassSimpleDialog(
-        clipBehavior: Clip.hardEdge,
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        children: [
-          if (author.mid == Accounts.main.mid) ...[
-            DialogOption(
-              child: const Text('编辑', style: TextStyle(fontSize: 14)),
-              onPressed: () {
-                Get.back();
-                showGlassModalBottomSheet(
-                  context: context,
-                  useSafeArea: true,
-                  isScrollControlled: true,
-                  builder: (context) {
-                    return PgcReviewPostPanel(
-                      name: widget.name,
-                      mediaId: widget.mediaId,
-                      reviewId: item.reviewId,
-                      content: item.content,
-                      score: item.score,
-                    );
-                  },
+    void showMore() => showAnchoredMenuOr(
+      context: anchorContext,
+      targetRect: contextMenuRectOf(anchorContext),
+      items: [
+        if (author.mid == Accounts.main.mid) ...[
+          AppContextMenuItem(
+            '编辑',
+            onPressed: () => showGlassModalBottomSheet(
+              context: anchorContext,
+              useSafeArea: true,
+              isScrollControlled: true,
+              builder: (context) {
+                return PgcReviewPostPanel(
+                  name: widget.name,
+                  mediaId: widget.mediaId,
+                  reviewId: item.reviewId,
+                  content: item.content,
+                  score: item.score,
                 );
               },
             ),
-            DialogOption(
-              child: const Text('删除', style: TextStyle(fontSize: 14)),
-              onPressed: () {
-                Get.back();
-                showConfirmDialog(
-                  context: context,
-                  title: const Text('删除短评，同时删除评分？'),
-                  onConfirm: () => _controller.onDel(index, item.reviewId!),
-                );
-              },
+          ),
+          AppContextMenuItem(
+            '删除',
+            isDestructive: true,
+            onPressed: () => showConfirmDialog(
+              context: anchorContext,
+              title: const Text('删除短评，同时删除评分？'),
+              onConfirm: () => _controller.onDel(index, item.reviewId!),
             ),
-          ],
-          DialogOption(
-            child: const Text('举报', style: TextStyle(fontSize: 14)),
-            onPressed: () => Get
-              ..back()
-              ..toNamed(
-                '/webview',
-                parameters: {
-                  'url':
-                      'https://www.bilibili.com/appeal/?reviewId=${item.reviewId}&type=shortComment&mediaId=${widget.mediaId}',
-                },
-              ),
           ),
         ],
+        AppContextMenuItem(
+          '举报',
+          onPressed: () => Get.toNamed(
+            '/webview',
+            parameters: {
+              'url':
+                  'https://www.bilibili.com/appeal/?reviewId=${item.reviewId}&type=shortComment&mediaId=${widget.mediaId}',
+            },
+          ),
+        ),
+      ],
+      fallback: () => showGlassDialog(
+        context: anchorContext,
+        builder: (context) => GlassSimpleDialog(
+          clipBehavior: Clip.hardEdge,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          children: [
+            if (author.mid == Accounts.main.mid) ...[
+              DialogOption(
+                child: const Text('编辑', style: TextStyle(fontSize: 14)),
+                onPressed: () {
+                  Get.back();
+                  showGlassModalBottomSheet(
+                    context: context,
+                    useSafeArea: true,
+                    isScrollControlled: true,
+                    builder: (context) {
+                      return PgcReviewPostPanel(
+                        name: widget.name,
+                        mediaId: widget.mediaId,
+                        reviewId: item.reviewId,
+                        content: item.content,
+                        score: item.score,
+                      );
+                    },
+                  );
+                },
+              ),
+              DialogOption(
+                child: const Text('删除', style: TextStyle(fontSize: 14)),
+                onPressed: () {
+                  Get.back();
+                  showConfirmDialog(
+                    context: context,
+                    title: const Text('删除短评，同时删除评分？'),
+                    onConfirm: () => _controller.onDel(index, item.reviewId!),
+                  );
+                },
+              ),
+            ],
+            DialogOption(
+              child: const Text('举报', style: TextStyle(fontSize: 14)),
+              onPressed: () => Get
+                ..back()
+                ..toNamed(
+                  '/webview',
+                  parameters: {
+                    'url':
+                        'https://www.bilibili.com/appeal/?reviewId=${item.reviewId}&type=shortComment&mediaId=${widget.mediaId}',
+                  },
+                ),
+            ),
+          ],
+        ),
       ),
     );
 

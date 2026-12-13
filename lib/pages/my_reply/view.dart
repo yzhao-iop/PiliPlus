@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -80,15 +81,57 @@ class _MyReplyState extends State<MyReply> with DynMixin {
               icon: const Icon(Icons.refresh),
             ),
           ],
-          IconButton(
-            tooltip: '导出',
-            onPressed: _showExportDialog,
-            icon: const Icon(Icons.file_upload_outlined),
+          Builder(
+            builder: (buttonContext) => IconButton(
+              tooltip: '导出',
+              onPressed: () => showAnchoredMenuOr(
+                context: buttonContext,
+                targetRect: contextMenuRectOf(buttonContext),
+                items: [
+                  AppContextMenuItem(
+                    '导出至剪贴板',
+                    onPressed: () => exportToClipBoard(onExport: _onExport),
+                  ),
+                  AppContextMenuItem(
+                    '导出文件至本地',
+                    onPressed: () => exportToLocalFile(
+                      onExport: _onExport,
+                      localFileName: () => 'reply',
+                    ),
+                  ),
+                ],
+                fallback: _showExportDialog,
+              ),
+              icon: const Icon(Icons.file_upload_outlined),
+            ),
           ),
-          IconButton(
-            tooltip: '导入',
-            onPressed: _showImportDialog,
-            icon: const Icon(Icons.file_download_outlined),
+          Builder(
+            builder: (buttonContext) => IconButton(
+              tooltip: '导入',
+              onPressed: () => showAnchoredMenuOr(
+                context: buttonContext,
+                targetRect: contextMenuRectOf(buttonContext),
+                items: [
+                  AppContextMenuItem(
+                    '从剪贴板导入',
+                    onPressed: () => importFromClipBoard<List<dynamic>>(
+                      buttonContext,
+                      title: '评论',
+                      onExport: _onExport,
+                      onImport: _onImport,
+                      showConfirmDialog: false,
+                    ),
+                  ),
+                  AppContextMenuItem(
+                    '从本地文件导入',
+                    onPressed: () =>
+                        importFromLocalFile<List<dynamic>>(onImport: _onImport),
+                  ),
+                ],
+                fallback: _showImportDialog,
+              ),
+              icon: const Icon(Icons.file_download_outlined),
+            ),
           ),
           const SizedBox(width: 6),
         ],

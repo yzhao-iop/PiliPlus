@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
@@ -91,7 +92,6 @@ class DetailItem extends StatelessWidget {
   );
 
   Future<void> _onUpdate(Future<bool> Function() onUpdate) async {
-    Get.back();
     final res = await onUpdate();
     if (res) {
       SmartDialog.showToast('更新成功');
@@ -100,6 +100,60 @@ class DetailItem extends StatelessWidget {
     }
   }
 
+  List<AppContextMenuItem> _menuItems() => [
+    AppContextMenuItem(
+      '删除',
+      isDestructive: true,
+      onPressed: () => showConfirmDialog(
+        context: context,
+        title: const Text('确定删除该视频？'),
+        onConfirm: onDelete,
+      ),
+    ),
+    AppContextMenuItem(
+      '更新弹幕',
+      onPressed: () => _onUpdate(
+        () => downloadService.downloadDanmaku(entry: entry, isUpdate: true),
+      ),
+    ),
+    if (entry.segments != null)
+      AppContextMenuItem(
+        '空降片段',
+        onPressed: () => showSegmentsDetail(context),
+      ),
+    if (entry.isCompleted) ...[
+      if (entry.ep != null)
+        AppContextMenuItem(
+          '更新空降、音量均衡',
+          onPressed: () => _onUpdate(
+            () => downloadService.updatePgcSegmentsAndVolume(entry),
+          ),
+        )
+      else ...[
+        AppContextMenuItem(
+          '更新合集信息',
+          onPressed: () => _onUpdate(
+            () => downloadService.updateUgcSeasonInfo(entry, refresh: true),
+          ),
+        ),
+        AppContextMenuItem(
+          '更新空降片段',
+          onPressed: () =>
+              _onUpdate(() => downloadService.updateUgcSegments(entry)),
+        ),
+        AppContextMenuItem(
+          '更新音量均衡',
+          onPressed: () =>
+              _onUpdate(() => downloadService.updateUgcVolume(entry)),
+        ),
+      ],
+      AppContextMenuItem(
+        '更新字幕、分段信息',
+        onPressed: () => _onUpdate(() => downloadService.updatePlayInfo(entry)),
+      ),
+    ],
+  ];
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -107,82 +161,31 @@ class DetailItem extends StatelessWidget {
     final cid = entry.source?.cid ?? entry.pageData?.cid;
     final canDel = onDelete != null;
     final enableMultiSelect = controller.enableMultiSelect.value;
-    void onLongPress() => canDel && !enableMultiSelect
-        ? showGlassDialog(
-            context: context,
-            builder: (context) => GlassSimpleDialog(
-              clipBehavior: Clip.hardEdge,
-              contentPadding: const EdgeInsets.symmetric(vertical: 12),
-              children: [
+    void onLongPress() {
+      if (!canDel || enableMultiSelect) return;
+      showAnchoredMenuOr(
+        context: context,
+        targetRect: contextMenuRectOf(context),
+        items: _menuItems(),
+        fallback: () => showGlassDialog(
+          context: context,
+          builder: (context) => GlassSimpleDialog(
+            clipBehavior: Clip.hardEdge,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            children: [
+              for (final entry in _menuItems())
                 DialogOption(
                   onPressed: () {
                     Get.back();
-                    showConfirmDialog(
-                      context: context,
-                      title: const Text('确定删除该视频？'),
-                      onConfirm: onDelete,
-                    );
+                    entry.onPressed?.call();
                   },
-                  child: const Text('删除'),
+                  child: Text(entry.label),
                 ),
-                DialogOption(
-                  onPressed: () => _onUpdate(
-                    () => downloadService.downloadDanmaku(
-                      entry: entry,
-                      isUpdate: true,
-                    ),
-                  ),
-                  child: const Text('更新弹幕'),
-                ),
-                if (entry.segments != null)
-                  DialogOption(
-                    onPressed: () {
-                      Get.back();
-                      showSegmentsDetail(context);
-                    },
-                    child: const Text('空降片段'),
-                  ),
-                if (entry.isCompleted) ...[
-                  if (entry.ep != null)
-                    DialogOption(
-                      onPressed: () => _onUpdate(
-                        () => downloadService.updatePgcSegmentsAndVolume(entry),
-                      ),
-                      child: const Text('更新空降、音量均衡'),
-                    )
-                  else ...[
-                    DialogOption(
-                      onPressed: () => _onUpdate(
-                        () => downloadService.updateUgcSeasonInfo(
-                          entry,
-                          refresh: true,
-                        ),
-                      ),
-                      child: const Text('更新合集信息'),
-                    ),
-                    DialogOption(
-                      onPressed: () => _onUpdate(
-                        () => downloadService.updateUgcSegments(entry),
-                      ),
-                      child: const Text('更新空降片段'),
-                    ),
-                    DialogOption(
-                      onPressed: () => _onUpdate(
-                        () => downloadService.updateUgcVolume(entry),
-                      ),
-                      child: const Text('更新音量均衡'),
-                    ),
-                  ],
-                  DialogOption(
-                    onPressed: () =>
-                        _onUpdate(() => downloadService.updatePlayInfo(entry)),
-                    child: const Text('更新字幕、分段信息'),
-                  ),
-                ],
-              ],
-            ),
-          )
-        : null;
+            ],
+          ),
+        ),
+      );
+    }
 
     return Material(
       type: MaterialType.transparency,

@@ -71,7 +71,7 @@ class UserInfoCard extends StatelessWidget {
   final int relation;
   final SpaceCard card;
   final SpaceImages images;
-  final VoidCallback onFollow;
+  final ValueChanged<BuildContext> onFollow;
   final Live? live;
   final int? silence;
   final ValueGetter<PageController> headerControllerBuilder;
@@ -526,31 +526,33 @@ class UserInfoCard extends StatelessWidget {
   Widget _buildFollowButton(ColorScheme colorScheme) {
     final followed = relation != 0;
     final enabled = isOwner || relation != -1;
-    return GlassPillButton(
-      onPressed: enabled ? onFollow : null,
-      prominent: !followed,
-      tintColor: glassVividAccent(colorScheme.primary),
-      // Matches the 40 dp mail button in the same row, so the two caps line
-      // up instead of the pill sitting visibly shorter than the circle.
-      height: 40,
-      semanticLabel: _relationLabel,
-      child: _followLabel(
-        colorScheme,
-        followed ? colorScheme.outline : colorScheme.onPrimary,
-      ),
-      fallback: FilledButton.tonal(
-        onPressed: enabled ? onFollow : null,
-        style: ButtonStyle(
-          padding: const WidgetStatePropertyAll(.zero),
-          backgroundColor: followed
-              ? WidgetStatePropertyAll(colorScheme.onInverseSurface)
-              : null,
-          tapTargetSize: .padded,
-          visualDensity: const VisualDensity(vertical: -1.8),
-        ),
+    return Builder(
+      builder: (buttonContext) => GlassPillButton(
+        onPressed: enabled ? () => onFollow(buttonContext) : null,
+        prominent: !followed,
+        tintColor: glassVividAccent(colorScheme.primary),
+        // Matches the 40 dp mail button in the same row, so the two caps line
+        // up instead of the pill sitting visibly shorter than the circle.
+        height: 40,
+        semanticLabel: _relationLabel,
         child: _followLabel(
           colorScheme,
-          followed ? colorScheme.outline : null,
+          followed ? colorScheme.outline : colorScheme.onPrimary,
+        ),
+        fallback: FilledButton.tonal(
+          onPressed: enabled ? () => onFollow(buttonContext) : null,
+          style: ButtonStyle(
+            padding: const WidgetStatePropertyAll(.zero),
+            backgroundColor: followed
+                ? WidgetStatePropertyAll(colorScheme.onInverseSurface)
+                : null,
+            tapTargetSize: .padded,
+            visualDensity: const VisualDensity(vertical: -1.8),
+          ),
+          child: _followLabel(
+            colorScheme,
+            followed ? colorScheme.outline : null,
+          ),
         ),
       ),
     );

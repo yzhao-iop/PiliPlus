@@ -1,8 +1,8 @@
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_extended_fab.dart';
-import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
@@ -92,60 +92,58 @@ class _BubblePageState extends State<BubblePage>
                 (e) => e.sortType == sortInfo.curSortType,
               );
               if (item != null) {
-                return GlassExtendedFab(
-                  tooltip: '排序',
-                  onPressed: () => showGlassDialog(
-                    context: context,
-                    builder: (context) => GlassAdaptive(
-                      material: (context) => GlassSimpleDialog(
-                        clipBehavior: .hardEdge,
-                        contentPadding: const .symmetric(vertical: 12),
-                        children: sortInfo.sortItems!.map(
-                          (e) {
-                            final isSelected = item.sortType == e.sortType;
-                            return ListTile(
-                              dense: true,
-                              enabled: !isSelected,
-                              onTap: () {
-                                Get.back();
-                                if (!isSelected) {
-                                  _controller.onSort(e.sortType);
-                                }
-                              },
-                              title: Text(
-                                e.text!,
-                                style: const TextStyle(fontSize: 14),
-                              ),
-                              trailing: isSelected
-                                  ? const Icon(size: 22, Icons.check)
-                                  : null,
-                            );
-                          },
-                        ).toList(),
-                      ),
-                      glass: (context) => GlassSimpleDialog(
-                        clipBehavior: .hardEdge,
-                        contentPadding: const .symmetric(vertical: 8),
-                        children: sortInfo.sortItems!.map(
-                          (e) {
-                            final isSelected = item.sortType == e.sortType;
-                            return SettingOverlayRow(
-                              title: e.text!,
-                              selected: isSelected,
-                              onTap: () {
-                                Get.back();
-                                if (!isSelected) {
-                                  _controller.onSort(e.sortType);
-                                }
-                              },
-                            );
-                          },
-                        ).toList(),
+                return Builder(
+                  builder: (fabContext) => GlassExtendedFab(
+                    tooltip: '排序',
+                    onPressed: () => showAnchoredMenuOr(
+                      context: fabContext,
+                      targetRect: contextMenuRectOf(fabContext),
+                      items: [
+                        for (final e in sortInfo.sortItems!)
+                          AppContextMenuItem(
+                            e.text!,
+                            enabled: item.sortType != e.sortType,
+                            isSelected: item.sortType == e.sortType,
+                            onPressed: () {
+                              if (item.sortType != e.sortType) {
+                                _controller.onSort(e.sortType);
+                              }
+                            },
+                          ),
+                      ],
+                      fallback: () => showGlassDialog(
+                        context: fabContext,
+                        builder: (context) => GlassSimpleDialog(
+                          clipBehavior: .hardEdge,
+                          contentPadding: const .symmetric(vertical: 12),
+                          children: sortInfo.sortItems!.map(
+                            (e) {
+                              final isSelected = item.sortType == e.sortType;
+                              return ListTile(
+                                dense: true,
+                                enabled: !isSelected,
+                                onTap: () {
+                                  Get.back();
+                                  if (!isSelected) {
+                                    _controller.onSort(e.sortType);
+                                  }
+                                },
+                                title: Text(
+                                  e.text!,
+                                  style: const TextStyle(fontSize: 14),
+                                ),
+                                trailing: isSelected
+                                    ? const Icon(size: 22, Icons.check)
+                                    : null,
+                              );
+                            },
+                          ).toList(),
+                        ),
                       ),
                     ),
+                    icon: Icons.sort,
+                    label: Text(item.text!),
                   ),
-                  icon: Icons.sort,
-                  label: Text(item.text!),
                 );
               }
               return const SizedBox.shrink();

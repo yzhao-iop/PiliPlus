@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
@@ -184,88 +185,103 @@ abstract final class RequestUtils {
       }
 
       if (context.mounted) {
-        bool isSpecialFollowed = followStatus!.special == 1;
-        String text = isSpecialFollowed ? '移除特别关注' : '加入特别关注';
-        showGlassDialog(
-          context: context,
-          builder: (context) => GlassSimpleDialog(
-            clipBehavior: Clip.hardEdge,
-            contentPadding: const EdgeInsets.symmetric(vertical: 12),
-            children: [
-              DialogOption(
-                onPressed: () async {
-                  Get.back();
-                  final res = await MemberHttp.specialAction(
-                    fid: mid,
-                    isAdd: !isSpecialFollowed,
-                  );
-                  if (res.isSuccess) {
-                    SmartDialog.showToast('$text成功');
-                    afterMod?.call(isSpecialFollowed ? 2 : -10);
-                  } else {
-                    res.toast();
-                  }
-                },
-                child: Text(text, style: const TextStyle(fontSize: 14)),
-              ),
-              DialogOption(
-                onPressed: () async {
-                  Get.back();
-                  final result = await showGlassModalBottomSheet<Set<int>>(
-                    context: context,
-                    useSafeArea: true,
-                    isScrollControlled: true,
-                    constraints: BoxConstraints(
-                      maxWidth: min(640, MediaQuery.shortestSideOf(context)),
-                    ),
-                    builder: (BuildContext context) {
-                      final maxChildSize =
-                          PlatformUtils.isMobile &&
-                              !MediaQuery.isPortraitOf(context)
-                          ? 1.0
-                          : 0.7;
-                      return DraggableScrollableSheet(
-                        minChildSize: 0,
-                        maxChildSize: 1,
-                        snap: true,
-                        expand: false,
-                        snapSizes: [maxChildSize],
-                        initialChildSize: maxChildSize,
-                        builder: (context, scrollController) {
-                          return GroupPanel(
-                            mid: mid,
-                            tags: followStatus!.tag,
-                            scrollController: scrollController,
-                          );
-                        },
+        final isSpecialFollowed = followStatus!.special == 1;
+        final text = isSpecialFollowed ? '移除特别关注' : '加入特别关注';
+        final items = <AppContextMenuItem>[
+          AppContextMenuItem(
+            text,
+            onPressed: () async {
+              final res = await MemberHttp.specialAction(
+                fid: mid,
+                isAdd: !isSpecialFollowed,
+              );
+              if (res.isSuccess) {
+                SmartDialog.showToast('$text成功');
+                afterMod?.call(isSpecialFollowed ? 2 : -10);
+              } else {
+                res.toast();
+              }
+            },
+          ),
+          AppContextMenuItem(
+            '设置分组',
+            onPressed: () async {
+              final result = await showGlassModalBottomSheet<Set<int>>(
+                context: context,
+                useSafeArea: true,
+                isScrollControlled: true,
+                constraints: BoxConstraints(
+                  maxWidth: min(640, MediaQuery.shortestSideOf(context)),
+                ),
+                builder: (BuildContext context) {
+                  final maxChildSize =
+                      PlatformUtils.isMobile &&
+                          !MediaQuery.isPortraitOf(context)
+                      ? 1.0
+                      : 0.7;
+                  return DraggableScrollableSheet(
+                    minChildSize: 0,
+                    maxChildSize: 1,
+                    snap: true,
+                    expand: false,
+                    snapSizes: [maxChildSize],
+                    initialChildSize: maxChildSize,
+                    builder: (context, scrollController) {
+                      return GroupPanel(
+                        mid: mid,
+                        tags: followStatus!.tag,
+                        scrollController: scrollController,
                       );
                     },
                   );
-                  if (result != null) {
-                    followStatus!.tag = result.toList();
-                    afterMod?.call(result.contains(-10) ? -10 : 2);
-                  }
                 },
-                child: const Text('设置分组', style: TextStyle(fontSize: 14)),
-              ),
-              DialogOption(
-                onPressed: () async {
-                  Get.back();
-                  final res = await VideoHttp.relationMod(
-                    mid: mid,
-                    act: 2,
-                    reSrc: 11,
-                  );
-                  if (res.isSuccess) {
-                    SmartDialog.showToast('取消关注成功');
-                    afterMod?.call(0);
-                  } else {
-                    res.toast();
-                  }
-                },
-                child: const Text('取消关注', style: TextStyle(fontSize: 14)),
-              ),
-            ],
+              );
+              if (result != null) {
+                followStatus!.tag = result.toList();
+                afterMod?.call(result.contains(-10) ? -10 : 2);
+              }
+            },
+          ),
+          AppContextMenuItem(
+            '取消关注',
+            onPressed: () async {
+              final res = await VideoHttp.relationMod(
+                mid: mid,
+                act: 2,
+                reSrc: 11,
+              );
+              if (res.isSuccess) {
+                SmartDialog.showToast('取消关注成功');
+                afterMod?.call(0);
+              } else {
+                res.toast();
+              }
+            },
+          ),
+        ];
+        showAnchoredMenuOr(
+          context: context,
+          targetRect: contextMenuRectOf(context),
+          items: items,
+          fallback: () => showGlassDialog(
+            context: context,
+            builder: (context) => GlassSimpleDialog(
+              clipBehavior: Clip.hardEdge,
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+              children: [
+                for (final item in items)
+                  DialogOption(
+                    onPressed: () {
+                      Get.back();
+                      item.onPressed?.call();
+                    },
+                    child: Text(
+                      item.label,
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+              ],
+            ),
           ),
         );
       }

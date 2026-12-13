@@ -42,7 +42,7 @@ class ChatItem extends StatelessWidget {
 
   final Msg item;
   final List<EmotionInfo>? eInfos;
-  final VoidCallback onLongPress;
+  final ValueChanged<Offset> onLongPress;
   final GestureTapUpCallback? onSecondaryTapUp;
   final bool isOwner;
 
@@ -153,7 +153,7 @@ class ChatItem extends StatelessWidget {
         ),
         GestureDetector(
           behavior: .opaque,
-          onLongPress: onLongPress,
+          onLongPressStart: (details) => onLongPress(details.globalPosition),
           onSecondaryTapUp: onSecondaryTapUp,
           child: child,
         ),

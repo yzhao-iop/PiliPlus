@@ -5,6 +5,7 @@ import 'dart:typed_data' show Uint8List;
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
@@ -387,94 +388,109 @@ Future<void> _importAllDataFromArchive(BuildContext context) async {
   }
 }
 
-Future<void> showDataImportExportDialog(BuildContext context) {
-  final pageContext = context;
-  return showGlassDialog(
+void showDataImportExportDialog(BuildContext context) {
+  final items = <AppContextMenuItem>[
+    AppContextMenuItem('导出到压缩包', onPressed: _exportAllDataToArchive),
+    AppContextMenuItem(
+      '从压缩包导入',
+      onPressed: () => _importAllDataFromArchive(context),
+    ),
+  ];
+  showAnchoredMenuOr(
     context: context,
-    builder: (context) => GlassSimpleDialog(
-      clipBehavior: .hardEdge,
-      title: const Text('导入/导出所有数据'),
-      children: [
-        DialogOption(
-          child: Text('导出到压缩包'),
-          onPressed: () {
-            Get.back();
-            _exportAllDataToArchive();
-          },
-        ),
-        DialogOption(
-          child: Text('从压缩包导入'),
-          onPressed: () {
-            Get.back();
-            _importAllDataFromArchive(pageContext);
-          },
-        ),
-      ],
+    targetRect: contextMenuRectOf(context),
+    items: items,
+    fallback: () => showGlassDialog(
+      context: context,
+      builder: (context) => GlassSimpleDialog(
+        clipBehavior: .hardEdge,
+        title: const Text('导入/导出所有数据'),
+        children: [
+          for (final item in items)
+            DialogOption(
+              child: Text(item.label),
+              onPressed: () {
+                Get.back();
+                item.onPressed?.call();
+              },
+            ),
+        ],
+      ),
     ),
   );
 }
 
-Future<void> showImportExportDialog<T>(
+void showImportExportDialog<T>(
   BuildContext context, {
   required String title,
   required ValueGetter<String> onExport,
   required FutureOr<void> Function(T json) onImport,
   required ValueGetter<String> localFileName,
-}) => showGlassDialog(
-  context: context,
-  builder: (context) {
-    return GlassSimpleDialog(
-      clipBehavior: .hardEdge,
-      title: Text('导入/导出$title'),
-      children: [
-        DialogOption(
-          child: Text('导出至剪贴板'),
-          onPressed: () {
-            Get.back();
-            exportToClipBoard(onExport: onExport);
-          },
-        ),
-        DialogOption(
-          child: Text('导出文件至本地'),
-          onPressed: () {
-            Get.back();
-            exportToLocalFile(onExport: onExport, localFileName: localFileName);
-          },
-        ),
-        GlassAdaptive(
-          material: (context) => Divider(
-            height: 1,
-            color: ColorScheme.of(context).outline.withValues(alpha: 0.1),
+}) {
+  final items = <AppContextMenuItem>[
+    AppContextMenuItem(
+      '导出至剪贴板',
+      onPressed: () => exportToClipBoard(onExport: onExport),
+    ),
+    AppContextMenuItem(
+      '导出文件至本地',
+      onPressed: () =>
+          exportToLocalFile(onExport: onExport, localFileName: localFileName),
+    ),
+    AppContextMenuItem(
+      '输入',
+      onPressed: () =>
+          importFromInput<T>(context, title: title, onImport: onImport),
+    ),
+    AppContextMenuItem(
+      '从剪贴板导入',
+      onPressed: () => importFromClipBoard<T>(
+        context,
+        title: title,
+        onExport: onExport,
+        onImport: onImport,
+      ),
+    ),
+    AppContextMenuItem(
+      '从本地文件导入',
+      onPressed: () => importFromLocalFile<T>(onImport: onImport),
+    ),
+  ];
+  showAnchoredMenuOr(
+    context: context,
+    targetRect: contextMenuRectOf(context),
+    items: items,
+    fallback: () => showGlassDialog(
+      context: context,
+      builder: (context) => GlassSimpleDialog(
+        clipBehavior: .hardEdge,
+        title: Text('导入/导出$title'),
+        children: [
+          for (final item in items.take(2))
+            DialogOption(
+              child: Text(item.label),
+              onPressed: () {
+                Get.back();
+                item.onPressed?.call();
+              },
+            ),
+          GlassAdaptive(
+            material: (context) => Divider(
+              height: 1,
+              color: ColorScheme.of(context).outline.withValues(alpha: 0.1),
+            ),
+            glass: (context) => const SizedBox(height: 4),
           ),
-          glass: (context) => const SizedBox(height: 4),
-        ),
-        DialogOption(
-          child: Text('输入'),
-          onPressed: () {
-            Get.back();
-            importFromInput<T>(context, title: title, onImport: onImport);
-          },
-        ),
-        DialogOption(
-          child: Text('从剪贴板导入'),
-          onPressed: () {
-            Get.back();
-            importFromClipBoard<T>(
-              context,
-              title: title,
-              onExport: onExport,
-              onImport: onImport,
-            );
-          },
-        ),
-        DialogOption(
-          child: Text('从本地文件导入'),
-          onPressed: () {
-            Get.back();
-            importFromLocalFile<T>(onImport: onImport);
-          },
-        ),
-      ],
-    );
-  },
-);
+          for (final item in items.skip(2))
+            DialogOption(
+              child: Text(item.label),
+              onPressed: () {
+                Get.back();
+                item.onPressed?.call();
+              },
+            ),
+        ],
+      ),
+    ),
+  );
+}

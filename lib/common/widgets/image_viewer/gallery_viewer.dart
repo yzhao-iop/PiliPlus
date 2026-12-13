@@ -159,7 +159,7 @@ class _GalleryViewerState extends State<GalleryViewer>
       ..gestureSettings = gestureSettings;
     _horizontalDragGestureRecognizer = ImageHorizontalDragGestureRecognizer();
     _longPressGestureRecognizer = LongPressGestureRecognizer()
-      ..onLongPress = _onLongPress
+      ..onLongPressStart = _onLongPressStart
       ..gestureSettings = gestureSettings;
 
     Timer(const Duration(milliseconds: 300), () {
@@ -540,73 +540,70 @@ class _GalleryViewerState extends State<GalleryViewer>
     Get.back();
   }
 
-  void _onLongPress() {
+  List<AppContextMenuItem> _menuItems(
+    SourceModel item, {
+    required bool desktop,
+  }) => [
+    if (!desktop && PlatformUtils.isMobile)
+      AppContextMenuItem(
+        '分享',
+        onPressed: () => ImageUtils.onShareImg(item.url),
+      ),
+    AppContextMenuItem('复制链接', onPressed: () => Utils.copyText(item.url)),
+    AppContextMenuItem(
+      '保存图片',
+      onPressed: () => ImageUtils.downloadImg([item.url]),
+    ),
+    if (desktop)
+      AppContextMenuItem(
+        '网页打开',
+        onPressed: () => PageUtils.launchURL(item.url),
+      ),
+    if (widget.sources.length > 1)
+      AppContextMenuItem(
+        '保存全部图片',
+        onPressed: () =>
+            ImageUtils.downloadImg(widget.sources.map((e) => e.url).toList()),
+      ),
+    if (item.sourceType == SourceType.livePhoto)
+      AppContextMenuItem(
+        desktop ? '保存视频' : '保存${Platform.isIOS ? ' Live Photo' : '视频'}',
+        onPressed: () => ImageUtils.downloadLivePhoto(
+          url: item.url,
+          liveUrl: item.liveUrl!,
+          width: item.width!,
+          height: item.height!,
+        ),
+      ),
+  ];
+
+  void _onLongPressStart(LongPressStartDetails details) {
     final item = widget.sources[_currIndex.value];
     if (item.sourceType == .fileImage) return;
     HapticFeedback.mediumImpact();
-    showGlassDialog(
+    showAnchoredMenuOr(
       context: context,
-      builder: (context) => GlassSimpleDialog(
-        clipBehavior: Clip.hardEdge,
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        children: [
-          if (PlatformUtils.isMobile)
-            DialogOption(
-              onPressed: () {
-                Get.back();
-                ImageUtils.onShareImg(item.url);
-              },
-              child: const Text('分享', style: TextStyle(fontSize: 14)),
-            ),
-          DialogOption(
-            onPressed: () {
-              Get.back();
-              Utils.copyText(item.url);
-            },
-            child: const Text('复制链接', style: TextStyle(fontSize: 14)),
-          ),
-          DialogOption(
-            onPressed: () {
-              Get.back();
-              ImageUtils.downloadImg([item.url]);
-            },
-            child: const Text('保存图片', style: TextStyle(fontSize: 14)),
-          ),
-          if (PlatformUtils.isDesktop)
-            DialogOption(
-              onPressed: () {
-                Get.back();
-                PageUtils.launchURL(item.url);
-              },
-              child: const Text('网页打开', style: TextStyle(fontSize: 14)),
-            ),
-          if (widget.sources.length > 1)
-            DialogOption(
-              onPressed: () {
-                Get.back();
-                ImageUtils.downloadImg(
-                  widget.sources.map((item) => item.url).toList(),
-                );
-              },
-              child: const Text('保存全部图片', style: TextStyle(fontSize: 14)),
-            ),
-          if (item.sourceType == SourceType.livePhoto)
-            DialogOption(
-              onPressed: () {
-                Get.back();
-                ImageUtils.downloadLivePhoto(
-                  url: item.url,
-                  liveUrl: item.liveUrl!,
-                  width: item.width!,
-                  height: item.height!,
-                );
-              },
-              child: Text(
-                '保存${Platform.isIOS ? ' Live Photo' : '视频'}',
-                style: const TextStyle(fontSize: 14),
+      targetRect: contextMenuAnchor(details.globalPosition),
+      items: _menuItems(item, desktop: false),
+      fallback: () => showGlassDialog(
+        context: context,
+        builder: (context) => GlassSimpleDialog(
+          clipBehavior: Clip.hardEdge,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          children: [
+            for (final entry in _menuItems(item, desktop: false))
+              DialogOption(
+                onPressed: () {
+                  Get.back();
+                  entry.onPressed?.call();
+                },
+                child: Text(
+                  entry.label,
+                  style: const TextStyle(fontSize: 14),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -617,37 +614,7 @@ class _GalleryViewerState extends State<GalleryViewer>
     showAppContextMenu(
       context: context,
       targetRect: contextMenuAnchor(details.globalPosition),
-      items: [
-        AppContextMenuItem(
-          '保存图片',
-          onPressed: () => ImageUtils.downloadImg([item.url]),
-        ),
-        AppContextMenuItem(
-          '复制链接',
-          onPressed: () => Utils.copyText(item.url),
-        ),
-        AppContextMenuItem(
-          '网页打开',
-          onPressed: () => PageUtils.launchURL(item.url),
-        ),
-        if (widget.sources.length > 1)
-          AppContextMenuItem(
-            '保存全部图片',
-            onPressed: () => ImageUtils.downloadImg(
-              widget.sources.map((item) => item.url).toList(),
-            ),
-          ),
-        if (item.sourceType == SourceType.livePhoto)
-          AppContextMenuItem(
-            '保存视频',
-            onPressed: () => ImageUtils.downloadLivePhoto(
-              url: item.url,
-              liveUrl: item.liveUrl!,
-              width: item.width!,
-              height: item.height!,
-            ),
-          ),
-      ],
+      items: _menuItems(item, desktop: true),
     );
   }
 

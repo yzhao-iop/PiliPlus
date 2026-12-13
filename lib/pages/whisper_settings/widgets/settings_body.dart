@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart'
@@ -61,47 +62,62 @@ class WhisperSettingsBody extends StatelessWidget {
       );
     } else if (item.redirect.hasWindowSelect()) {
       String? selected;
-      showGlassDialog(
-        context: context,
-        builder: (context) => GlassSimpleDialog(
-          clipBehavior: Clip.hardEdge,
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          children: item.redirect.windowSelect.item.map(
-            (e) {
-              if (e.selected) {
-                selected ??= e.text;
+      final items = item.redirect.windowSelect.item.map((e) {
+        if (e.selected) {
+          selected ??= e.text;
+        }
+        return AppContextMenuItem(
+          e.text,
+          isSelected: e.selected,
+          onPressed: () async {
+            if (!e.selected) {
+              for (final j in item.redirect.windowSelect.item) {
+                j.selected = false;
               }
-              return DialogOption(
-                onPressed: () async {
-                  if (!e.selected) {
+              item.redirect.selectedSummary = e.text;
+              e.selected = true;
+              controller.loadingState.refresh();
+              final settings = {key: item};
+              final res = await controller.onSet(settings);
+              if (!res) {
+                for (final j in item.redirect.windowSelect.item) {
+                  j.selected = j.text == selected;
+                }
+                item.redirect.selectedSummary = selected!;
+                controller.loadingState.refresh();
+              }
+            }
+          },
+        );
+      }).toList();
+      showAnchoredMenuOr(
+        context: context,
+        targetRect: contextMenuRectOf(context),
+        items: items,
+        fallback: () => showGlassDialog(
+          context: context,
+          builder: (context) => GlassSimpleDialog(
+            clipBehavior: Clip.hardEdge,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            children: [
+              for (final entry in items)
+                DialogOption(
+                  onPressed: () {
                     Get.back();
-                    for (final j in item.redirect.windowSelect.item) {
-                      j.selected = false;
-                    }
-                    item.redirect.selectedSummary = e.text;
-                    e.selected = true;
-                    controller.loadingState.refresh();
-                    final settings = {key: item};
-                    final res = await controller.onSet(settings);
-                    if (!res) {
-                      for (final j in item.redirect.windowSelect.item) {
-                        j.selected = j.text == selected;
-                      }
-                      item.redirect.selectedSummary = selected!;
-                      controller.loadingState.refresh();
-                    }
-                  }
-                },
-                child: Text(
-                  e.text,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: e.selected ? theme.colorScheme.primary : null,
+                    entry.onPressed?.call();
+                  },
+                  child: Text(
+                    entry.label,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: entry.isSelected
+                          ? theme.colorScheme.primary
+                          : null,
+                    ),
                   ),
                 ),
-              );
-            },
-          ).toList(),
+            ],
+          ),
         ),
       );
     } else if (item.redirect.otherPage.hasUrl()) {
@@ -157,8 +173,13 @@ class WhisperSettingsBody extends StatelessWidget {
                   item: response[key]!,
                   glass: glass,
                   onSet: () => _onSet(key, response, response[key]!),
-                  onRedirect: () =>
-                      _onRedirect(context, theme, key, response, response[key]!),
+                  onRedirect: (rowContext) => _onRedirect(
+                    rowContext,
+                    theme,
+                    key,
+                    response,
+                    response[key]!,
+                  ),
                 ),
             ];
             return Column(

@@ -22,7 +22,10 @@ class FavPgcItem extends StatelessWidget {
   final FavPgcItemModel item;
   final MultiSelectBase ctr;
   final VoidCallback onSelect;
-  final VoidCallback onUpdateStatus;
+
+  /// The status menu grows out of the button that opens it, so the row hands
+  /// its own context over instead of the page's.
+  final ValueChanged<BuildContext> onUpdateStatus;
 
   void onLongPress() {
     if (!ctr.enableMultiSelect.value) {
@@ -136,11 +139,13 @@ class FavPgcItem extends StatelessWidget {
           Positioned(
             right: 12,
             bottom: 0,
-            child: iconButton(
-              iconSize: 18,
-              onPressed: onUpdateStatus,
-              icon: const Icon(Icons.more_vert),
-              iconColor: colorScheme.outline,
+            child: Builder(
+              builder: (buttonContext) => iconButton(
+                iconSize: 18,
+                onPressed: () => onUpdateStatus(buttonContext),
+                icon: const Icon(Icons.more_vert),
+                iconColor: colorScheme.outline,
+              ),
             ),
           ),
         ],

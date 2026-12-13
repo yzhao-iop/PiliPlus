@@ -60,6 +60,30 @@ class WhisperSessionItem extends StatelessWidget {
     }
   }
 
+  List<AppContextMenuItem> _menuItems(BuildContext context) => [
+    AppContextMenuItem(
+      item.isPinned ? '移除置顶' : '置顶',
+      onPressed: () => onSetTop(item.isPinned, item.id),
+    ),
+    if (item.id.privateId.hasTalkerUid()) ...[
+      if (kDebugMode || item.hasUnread())
+        AppContextMenuItem('标为已读', onPressed: () => _updateAck(context)),
+      AppContextMenuItem(
+        '${item.isMuted ? '关闭' : '开启'}免打扰',
+        onPressed: () => onSetMute(item.isMuted, item.id.privateId.talkerUid),
+      ),
+      AppContextMenuItem(
+        '删除',
+        isDestructive: true,
+        onPressed: () => showConfirmDialog(
+          context: context,
+          title: const Text('确定删除该对话？'),
+          onConfirm: () => onRemove(item.id.privateId.talkerUid.toInt()),
+        ),
+      ),
+    ],
+  ];
+
   @override
   Widget build(BuildContext context) {
     final resource =
@@ -82,83 +106,33 @@ class WhisperSessionItem extends StatelessWidget {
               alpha: theme.isDark ? 0.4 : 0.8,
             )
           : null,
-      onLongPress: () => showGlassDialog(
+      onLongPress: () => showAnchoredMenuOr(
         context: context,
-        builder: (_) => GlassSimpleDialog(
-          clipBehavior: .hardEdge,
-          contentPadding: const .symmetric(vertical: 12),
-          children: [
-            DialogOption(
-              onPressed: () {
-                Get.back();
-                onSetTop(item.isPinned, item.id);
-              },
-              child: Text(item.isPinned ? '移除置顶' : '置顶'),
-            ),
-            if (item.id.privateId.hasTalkerUid()) ...[
-              if (kDebugMode || item.hasUnread())
+        targetRect: contextMenuRectOf(context),
+        items: _menuItems(context),
+        fallback: () => showGlassDialog(
+          context: context,
+          builder: (_) => GlassSimpleDialog(
+            clipBehavior: .hardEdge,
+            contentPadding: const .symmetric(vertical: 12),
+            children: [
+              for (final entry in _menuItems(context))
                 DialogOption(
                   onPressed: () {
                     Get.back();
-                    _updateAck(context);
+                    entry.onPressed?.call();
                   },
-                  child: const Text('标为已读'),
+                  child: Text(entry.label),
                 ),
-              DialogOption(
-                onPressed: () {
-                  Get.back();
-                  onSetMute(item.isMuted, item.id.privateId.talkerUid);
-                },
-                child: Text('${item.isMuted ? '关闭' : '开启'}免打扰'),
-              ),
-              DialogOption(
-                onPressed: () {
-                  Get.back();
-                  showConfirmDialog(
-                    context: context,
-                    title: const Text('确定删除该对话？'),
-                    onConfirm: () =>
-                        onRemove(item.id.privateId.talkerUid.toInt()),
-                  );
-                },
-                child: const Text('删除'),
-              ),
             ],
-          ],
+          ),
         ),
       ),
       onSecondaryTapUp: PlatformUtils.isDesktop
           ? (details) => showAppContextMenu(
               context: context,
               targetRect: contextMenuAnchor(details.globalPosition),
-              items: [
-                AppContextMenuItem(
-                  item.isPinned ? '移除置顶' : '置顶',
-                  onPressed: () => onSetTop(item.isPinned, item.id),
-                ),
-                if (item.id.privateId.hasTalkerUid()) ...[
-                  if (kDebugMode || item.hasUnread())
-                    AppContextMenuItem(
-                      '标为已读',
-                      onPressed: () => _updateAck(context),
-                    ),
-                  AppContextMenuItem(
-                    '${item.isMuted ? '关闭' : '开启'}免打扰',
-                    onPressed: () =>
-                        onSetMute(item.isMuted, item.id.privateId.talkerUid),
-                  ),
-                  AppContextMenuItem(
-                    '删除',
-                    isDestructive: true,
-                    onPressed: () => showConfirmDialog(
-                      context: context,
-                      title: const Text('确定删除该对话？'),
-                      onConfirm: () =>
-                          onRemove(item.id.privateId.talkerUid.toInt()),
-                    ),
-                  ),
-                ],
-              ],
+              items: _menuItems(context),
             )
           : null,
       onTap: () {

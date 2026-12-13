@@ -4,8 +4,8 @@ import 'dart:math';
 
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
-import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show ReloadMixin;
 import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/constants.dart';
@@ -341,61 +341,42 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
     final videoUrl =
         '${HttpString.baseUrl}/video/$bvid/${addIndex ? '?p=${partIndex + 1}' : ''}';
     final entries = <(String, VoidCallback)>[
-      (
-        '复制链接',
-        () {
-          Get.back();
-          Utils.copyText(videoUrl);
-        },
-      ),
-      (
-        '其它app打开',
-        () {
-          Get.back();
-          PiliAndroidHelper.openUrl(videoUrl);
-        },
-      ),
+      ('复制链接', () => Utils.copyText(videoUrl)),
+      ('其它app打开', () => PiliAndroidHelper.openUrl(videoUrl)),
       if (PlatformUtils.isMobile)
         (
           '分享视频',
-          () {
-            Get.back();
-            ShareUtils.shareText(
-              '${videoDetail.title} '
-              'UP主: ${videoDetail.owner!.name!}'
-              ' - $videoUrl',
-            );
-          },
+          () => ShareUtils.shareText(
+            '${videoDetail.title} '
+            'UP主: ${videoDetail.owner!.name!}'
+            ' - $videoUrl',
+          ),
         ),
       if (isLogin)
         (
           '分享至动态',
-          () {
-            Get.back();
-            showGlassModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              useSafeArea: true,
-              builder: (context) => RepostPanel(
-                rid: videoDetail.aid,
-                dynType: 8,
-                pic: videoDetail.pic,
-                title: videoDetail.title,
-                uname: videoDetail.owner?.name,
-                replyInfo: (
-                  oid: videoDetailCtr.aid,
-                  replyType: videoDetailCtr.videoType.replyType,
-                ),
-                mentionItem: videoDetail.owner?.mentionItem,
+          () => showGlassModalBottomSheet(
+            context: context,
+            isScrollControlled: true,
+            useSafeArea: true,
+            builder: (context) => RepostPanel(
+              rid: videoDetail.aid,
+              dynType: 8,
+              pic: videoDetail.pic,
+              title: videoDetail.title,
+              uname: videoDetail.owner?.name,
+              replyInfo: (
+                oid: videoDetailCtr.aid,
+                replyType: videoDetailCtr.videoType.replyType,
               ),
-            );
-          },
+              mentionItem: videoDetail.owner?.mentionItem,
+            ),
+          ),
         ),
       if (isLogin)
         (
           '分享至消息',
           () {
-            Get.back();
             try {
               PageUtils.pmShare(
                 context,
@@ -415,6 +396,16 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
           },
         ),
     ];
+    final items = <AppContextMenuItem>[
+      AppContextMenuItem(entries.first.$1, onPressed: entries.first.$2),
+      if (playedTimePos.isNotEmpty)
+        AppContextMenuItem(
+          '复制链接（含进度）',
+          onPressed: () => Utils.copyText('$videoUrl$playedTimePos'),
+        ),
+      for (final (label, onTap) in entries.skip(1))
+        AppContextMenuItem(label, onPressed: onTap),
+    ];
     Widget preciseShare() => iconButton(
       tooltip: '精确分享',
       icon: const Icon(Icons.timer_outlined),
@@ -423,10 +414,13 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
         Utils.copyText('$videoUrl$playedTimePos');
       },
     );
-    showGlassDialog(
+    showAnchoredMenuOr(
       context: context,
-      builder: (_) => GlassAdaptive(
-        material: (_) => GlassSimpleDialog(
+      targetRect: contextMenuRectOf(context),
+      items: items,
+      fallback: () => showGlassDialog(
+        context: context,
+        builder: (_) => GlassSimpleDialog(
           clipBehavior: Clip.hardEdge,
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
           children: [
@@ -434,21 +428,10 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
               ListTile(
                 dense: true,
                 title: Text(entry.$1, style: const TextStyle(fontSize: 14)),
-                onTap: entry.$2,
-                trailing: index == 0 && playedTimePos.isNotEmpty
-                    ? preciseShare()
-                    : null,
-              ),
-          ],
-        ),
-        glass: (_) => GlassSimpleDialog(
-          clipBehavior: Clip.hardEdge,
-          contentPadding: const EdgeInsets.symmetric(vertical: 8),
-          children: [
-            for (final (index, entry) in entries.indexed)
-              SettingOverlayRow(
-                title: entry.$1,
-                onTap: entry.$2,
+                onTap: () {
+                  Get.back();
+                  entry.$2();
+                },
                 trailing: index == 0 && playedTimePos.isNotEmpty
                     ? preciseShare()
                     : null,

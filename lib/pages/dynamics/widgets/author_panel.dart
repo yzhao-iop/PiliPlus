@@ -6,6 +6,7 @@ import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
@@ -403,163 +404,222 @@ class AuthorPanel extends StatelessWidget {
                     },
                   ),
                 if (onSetReplySubject != null)
-                  GlassMenuRow(
-                    title: '互动设置',
-                    icon: Icons.mark_unread_chat_alt_outlined,
-                    onTap: () async {
-                      Get.back();
-                      final res = await ReplyHttp.replyInteraction(
-                        oid: item.basic!.commentIdStr!,
-                        type: commentType!,
-                      );
-                      if (res case Success(:final response)) {
-                        if (context.mounted) {
-                          showGlassDialog(
-                            context: context,
-                            builder: (context) {
-                              final selection = response.upReplySelection;
-                              final enableSelection = selection.status == 1;
+                  Builder(
+                    builder: (rowContext) => GlassMenuRow(
+                      title: '互动设置',
+                      icon: Icons.mark_unread_chat_alt_outlined,
+                      onTap: () async {
+                        // The sheet closes before the request comes back, so
+                        // take the row's box now: the submenu grows out of
+                        // where that row was.
+                        final anchor = contextMenuRectOf(rowContext);
+                        Get.back();
+                        final res = await ReplyHttp.replyInteraction(
+                          oid: item.basic!.commentIdStr!,
+                          type: commentType!,
+                        );
+                        if (res case Success(:final response)) {
+                          if (context.mounted) {
+                            final selection = response.upReplySelection;
+                            final enableSelection = selection.status == 1;
 
-                              final reply = response.upReply;
-                              final enableReply = reply.status == 1;
+                            final reply = response.upReply;
+                            final enableReply = reply.status == 1;
 
-                              return GlassAdaptive(
-                                material: (context) => GlassSimpleDialog(
-                                  clipBehavior: .hardEdge,
-                                  contentPadding: const .symmetric(
-                                    vertical: 12,
+                            showAnchoredMenuOr(
+                              context: context,
+                              targetRect: anchor,
+                              items: [
+                                AppContextMenuItem(
+                                  '${enableSelection ? '停止' : '开启'}评论精选',
+                                  enabled: selection.canModify,
+                                  onPressed: () => onSetReplySubject!(
+                                    enableSelection ? 2 : 1,
                                   ),
-                                  children: [
-                                    ListTile(
-                                      dense: true,
-                                      enabled: selection.canModify,
-                                      title: Text(
-                                        '${enableSelection ? '停止' : '开启'}评论精选',
-                                        style: const TextStyle(fontSize: 14),
-                                      ),
-                                      onTap: () {
-                                        Get.back();
-                                        onSetReplySubject!(
-                                          enableSelection ? 2 : 1,
-                                        );
-                                      },
-                                    ),
-                                    ListTile(
-                                      dense: true,
-                                      enabled: reply.canModify,
-                                      title: Text(
-                                        '${enableReply ? '关闭' : '恢复'}评论',
-                                        style: const TextStyle(fontSize: 14),
-                                      ),
-                                      onTap: () {
-                                        Get.back();
-                                        onSetReplySubject!(enableReply ? 3 : 4);
-                                      },
-                                    ),
-                                  ],
                                 ),
-                                glass: (context) => GlassSimpleDialog(
-                                  clipBehavior: .hardEdge,
-                                  contentPadding: const .symmetric(
-                                    vertical: 8,
-                                  ),
-                                  children: [
-                                    SettingOverlayRow(
-                                      title:
+                                AppContextMenuItem(
+                                  '${enableReply ? '关闭' : '恢复'}评论',
+                                  enabled: reply.canModify,
+                                  onPressed: () =>
+                                      onSetReplySubject!(enableReply ? 3 : 4),
+                                ),
+                              ],
+                              fallback: () => showGlassDialog(
+                                context: context,
+                                builder: (context) => GlassAdaptive(
+                                  material: (context) => GlassSimpleDialog(
+                                    clipBehavior: .hardEdge,
+                                    contentPadding: const .symmetric(
+                                      vertical: 12,
+                                    ),
+                                    children: [
+                                      ListTile(
+                                        dense: true,
+                                        enabled: selection.canModify,
+                                        title: Text(
                                           '${enableSelection ? '停止' : '开启'}评论精选',
-                                      enabled: selection.canModify,
-                                      onTap: () {
-                                        Get.back();
-                                        onSetReplySubject!(
-                                          enableSelection ? 2 : 1,
-                                        );
-                                      },
+                                          style: const TextStyle(fontSize: 14),
+                                        ),
+                                        onTap: () {
+                                          Get.back();
+                                          onSetReplySubject!(
+                                            enableSelection ? 2 : 1,
+                                          );
+                                        },
+                                      ),
+                                      ListTile(
+                                        dense: true,
+                                        enabled: reply.canModify,
+                                        title: Text(
+                                          '${enableReply ? '关闭' : '恢复'}评论',
+                                          style: const TextStyle(fontSize: 14),
+                                        ),
+                                        onTap: () {
+                                          Get.back();
+                                          onSetReplySubject!(
+                                            enableReply ? 3 : 4,
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                  glass: (context) => GlassSimpleDialog(
+                                    clipBehavior: .hardEdge,
+                                    contentPadding: const .symmetric(
+                                      vertical: 8,
                                     ),
-                                    SettingOverlayRow(
-                                      title: '${enableReply ? '关闭' : '恢复'}评论',
-                                      enabled: reply.canModify,
-                                      onTap: () {
-                                        Get.back();
-                                        onSetReplySubject!(enableReply ? 3 : 4);
-                                      },
-                                    ),
-                                  ],
+                                    children: [
+                                      SettingOverlayRow(
+                                        title:
+                                            '${enableSelection ? '停止' : '开启'}评论精选',
+                                        enabled: selection.canModify,
+                                        onTap: () {
+                                          Get.back();
+                                          onSetReplySubject!(
+                                            enableSelection ? 2 : 1,
+                                          );
+                                        },
+                                      ),
+                                      SettingOverlayRow(
+                                        title: '${enableReply ? '关闭' : '恢复'}评论',
+                                        enabled: reply.canModify,
+                                        onTap: () {
+                                          Get.back();
+                                          onSetReplySubject!(
+                                            enableReply ? 3 : 4,
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              );
-                            },
-                          );
+                              ),
+                            );
+                          }
+                        } else {
+                          res.toast();
                         }
-                      } else {
-                        res.toast();
-                      }
-                    },
+                      },
+                    ),
                   ),
                 if (onSetPubSetting != null)
-                  GlassMenuRow(
-                    title: '可见范围',
-                    icon: Icons.visibility,
-                    onTap: () {
-                      Get.back();
-
-                      final isPrivate = moduleAuthor.badgeText != null;
-                      Future<void> onTap() async {
+                  Builder(
+                    builder: (rowContext) => GlassMenuRow(
+                      title: '可见范围',
+                      icon: Icons.visibility,
+                      onTap: () {
+                        // Capture the row before the sheet closes: the choice
+                        // menu grows out of where that row was.
+                        final anchor = contextMenuRectOf(rowContext);
                         Get.back();
-                        if ((await onSetPubSetting!(
-                          isPrivate,
-                          item.idStr,
-                        )).isSuccess) {
-                          if (context.mounted) {
-                            (context as Element).markNeedsBuild();
+
+                        final isPrivate = moduleAuthor.badgeText != null;
+                        Future<void> apply() async {
+                          if ((await onSetPubSetting!(
+                            isPrivate,
+                            item.idStr,
+                          )).isSuccess) {
+                            if (context.mounted) {
+                              (context as Element).markNeedsBuild();
+                            }
                           }
                         }
-                      }
 
-                      showGlassDialog(
-                        context: context,
-                        builder: (context) => GlassAdaptive(
-                          material: (context) => GlassSimpleDialog(
-                            clipBehavior: Clip.hardEdge,
-                            contentPadding: const .symmetric(vertical: 12),
-                            children: [
-                              ListTile(
-                                dense: true,
-                                enabled: isPrivate,
-                                title: const Text(
-                                  '所有用户可见',
-                                  style: TextStyle(fontSize: 14),
-                                ),
-                                onTap: onTap,
+                        showAnchoredMenuOr(
+                          context: context,
+                          targetRect: anchor,
+                          items: [
+                            AppContextMenuItem(
+                              '所有用户可见',
+                              enabled: isPrivate,
+                              onPressed: apply,
+                            ),
+                            AppContextMenuItem(
+                              '仅自己可见',
+                              enabled: !isPrivate,
+                              onPressed: apply,
+                            ),
+                          ],
+                          fallback: () => showGlassDialog(
+                            context: context,
+                            builder: (context) => GlassAdaptive(
+                              material: (context) => GlassSimpleDialog(
+                                clipBehavior: Clip.hardEdge,
+                                contentPadding: const .symmetric(vertical: 12),
+                                children: [
+                                  ListTile(
+                                    dense: true,
+                                    enabled: isPrivate,
+                                    title: const Text(
+                                      '所有用户可见',
+                                      style: TextStyle(fontSize: 14),
+                                    ),
+                                    onTap: () {
+                                      Get.back();
+                                      apply();
+                                    },
+                                  ),
+                                  ListTile(
+                                    dense: true,
+                                    enabled: !isPrivate,
+                                    title: const Text(
+                                      '仅自己可见',
+                                      style: TextStyle(fontSize: 14),
+                                    ),
+                                    onTap: () {
+                                      Get.back();
+                                      apply();
+                                    },
+                                  ),
+                                ],
                               ),
-                              ListTile(
-                                dense: true,
-                                enabled: !isPrivate,
-                                title: const Text(
-                                  '仅自己可见',
-                                  style: TextStyle(fontSize: 14),
-                                ),
-                                onTap: onTap,
+                              glass: (context) => GlassSimpleDialog(
+                                clipBehavior: Clip.hardEdge,
+                                contentPadding: const .symmetric(vertical: 8),
+                                children: [
+                                  SettingOverlayRow(
+                                    title: '所有用户可见',
+                                    enabled: isPrivate,
+                                    onTap: () {
+                                      Get.back();
+                                      apply();
+                                    },
+                                  ),
+                                  SettingOverlayRow(
+                                    title: '仅自己可见',
+                                    enabled: !isPrivate,
+                                    onTap: () {
+                                      Get.back();
+                                      apply();
+                                    },
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
-                          glass: (context) => GlassSimpleDialog(
-                            clipBehavior: Clip.hardEdge,
-                            contentPadding: const .symmetric(vertical: 8),
-                            children: [
-                              SettingOverlayRow(
-                                title: '所有用户可见',
-                                enabled: isPrivate,
-                                onTap: onTap,
-                              ),
-                              SettingOverlayRow(
-                                title: '仅自己可见',
-                                enabled: !isPrivate,
-                                onTap: onTap,
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
                 if (onEdit != null)
                   GlassMenuRow(

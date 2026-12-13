@@ -150,9 +150,9 @@ class _BlackListPageState extends State<BlackListPage>
     }
   }
 
-  void _showImportExportDialog() {
+  void _showImportExportDialog(BuildContext anchorContext) {
     showImportExportDialog<List>(
-      context,
+      anchorContext,
       title: '黑名单',
       localFileName: () => 'blackMids',
       onExport: () =>
@@ -176,10 +176,12 @@ class _BlackListPageState extends State<BlackListPage>
           spacing: kFloatingActionButtonMargin,
           mainAxisSize: .min,
           children: [
-            GlassFab(
-              tooltip: '导入/导出',
-              onPressed: _showImportExportDialog,
-              icon: const Icon(Icons.swap_vert, size: 26),
+            Builder(
+              builder: (fabContext) => GlassFab(
+                tooltip: '导入/导出',
+                onPressed: () => _showImportExportDialog(fabContext),
+                icon: const Icon(Icons.swap_vert, size: 26),
+              ),
             ),
             GlassPopoverTrigger(
               onPressed: _showAddMidDialog,

@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -104,7 +105,7 @@ class _LikeMePageState extends State<LikeMePage> {
                         if (total.isEmpty && index == latest.length - 1) {
                           _likeMeController.onLoadMore();
                         }
-                        return _buildItem(theme, latest[index], (id) {
+                        return _buildItem(context, theme, latest[index], (id) {
                           _likeMeController.onRemove(id, index, true);
                         });
                       },
@@ -119,7 +120,7 @@ class _LikeMePageState extends State<LikeMePage> {
                         if (index == total.length - 1) {
                           _likeMeController.onLoadMore();
                         }
-                        return _buildItem(theme, total[index], (id) {
+                        return _buildItem(context, theme, total[index], (id) {
                           _likeMeController.onRemove(id, index, false);
                         });
                       },
@@ -160,6 +161,7 @@ class _LikeMePageState extends State<LikeMePage> {
   }
 
   Widget _buildItem(
+    BuildContext anchorContext,
     ThemeData theme,
     MsgLikeItem item,
     ValueChanged<int?> onRemove,
@@ -199,49 +201,81 @@ class _LikeMePageState extends State<LikeMePage> {
         ),
       );
     }
-    void onLongPress() => showGlassDialog(
-      context: context,
-      builder: (context) {
-        final isNotice = item.noticeState == 0;
-        return GlassSimpleDialog(
-          clipBehavior: Clip.hardEdge,
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          children: [
-            DialogOption(
-              onPressed: () {
-                Get.back();
-                showConfirmDialog(
-                  context: context,
-                  title: const Text('删除'),
-                  content: const Text('该条通知删除后，当有新点赞时会重新出现在列表，是否继续？'),
-                  onConfirm: () => onRemove(item.id),
-                );
-              },
-              child: const Text('删除', style: TextStyle(fontSize: 14)),
-            ),
-            DialogOption(
-              onPressed: () {
-                Get.back();
-                if (isNotice) {
+    void onLongPress() => showAnchoredMenuOr(
+      context: anchorContext,
+      targetRect: contextMenuRectOf(anchorContext),
+      items: [
+        AppContextMenuItem(
+          '删除',
+          isDestructive: true,
+          onPressed: () => showConfirmDialog(
+            context: anchorContext,
+            title: const Text('删除'),
+            content: const Text('该条通知删除后，当有新点赞时会重新出现在列表，是否继续？'),
+            onConfirm: () => onRemove(item.id),
+          ),
+        ),
+        AppContextMenuItem(
+          item.noticeState == 0 ? '不再通知' : '接收通知',
+          onPressed: () {
+            final isNotice = item.noticeState == 0;
+            if (isNotice) {
+              showConfirmDialog(
+                context: anchorContext,
+                title: const Text('不再通知'),
+                content: const Text('这条内容的点赞将不再通知，但仍可在列表内查看，是否继续？'),
+                onConfirm: () => _likeMeController.onSetNotice(item, isNotice),
+              );
+            } else {
+              _likeMeController.onSetNotice(item, isNotice);
+            }
+          },
+        ),
+      ],
+      fallback: () => showGlassDialog(
+        context: anchorContext,
+        builder: (context) {
+          final isNotice = item.noticeState == 0;
+          return GlassSimpleDialog(
+            clipBehavior: Clip.hardEdge,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            children: [
+              DialogOption(
+                onPressed: () {
+                  Get.back();
                   showConfirmDialog(
                     context: context,
-                    title: const Text('不再通知'),
-                    content: const Text('这条内容的点赞将不再通知，但仍可在列表内查看，是否继续？'),
-                    onConfirm: () =>
-                        _likeMeController.onSetNotice(item, isNotice),
+                    title: const Text('删除'),
+                    content: const Text('该条通知删除后，当有新点赞时会重新出现在列表，是否继续？'),
+                    onConfirm: () => onRemove(item.id),
                   );
-                } else {
-                  _likeMeController.onSetNotice(item, isNotice);
-                }
-              },
-              child: Text(
-                isNotice ? '不再通知' : '接收通知',
-                style: const TextStyle(fontSize: 14),
+                },
+                child: const Text('删除', style: TextStyle(fontSize: 14)),
               ),
-            ),
-          ],
-        );
-      },
+              DialogOption(
+                onPressed: () {
+                  Get.back();
+                  if (isNotice) {
+                    showConfirmDialog(
+                      context: context,
+                      title: const Text('不再通知'),
+                      content: const Text('这条内容的点赞将不再通知，但仍可在列表内查看，是否继续？'),
+                      onConfirm: () =>
+                          _likeMeController.onSetNotice(item, isNotice),
+                    );
+                  } else {
+                    _likeMeController.onSetNotice(item, isNotice);
+                  }
+                },
+                child: Text(
+                  isNotice ? '不再通知' : '接收通知',
+                  style: const TextStyle(fontSize: 14),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
     return ListTile(
       safeArea: true,
