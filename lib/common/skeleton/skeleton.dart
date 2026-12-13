@@ -21,18 +21,13 @@ class _SkeletonState extends State<Skeleton>
   void initState() {
     super.initState();
     _controller = AnimationController.unbounded(vsync: this)
-      ..repeat(min: -0.5, max: 1.5, period: const Duration(milliseconds: 1000))
-      ..addListener(_setState);
+      ..repeat(min: -0.5, max: 1.5, period: const Duration(milliseconds: 1000));
   }
 
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
-  }
-
-  void _setState() {
-    setState(() {});
   }
 
   @override
@@ -44,22 +39,29 @@ class _SkeletonState extends State<Skeleton>
   @override
   Widget build(BuildContext context) {
     final colors = [Colors.transparent, color, color, Colors.transparent];
-    return ShaderMask(
-      blendMode: BlendMode.srcATop,
-      shaderCallback: (Rect bounds) {
-        final width = bounds.width;
-        final height = bounds.height;
-        matrix[12] = width * _controller.value;
-        return ui.Gradient.linear(
-          Offset(0, 0.35 * height),
-          Offset(width, 0.95 * height),
-          colors,
-          const [0.1, 0.3, 0.5, 0.7],
-          TileMode.clamp,
-          matrix.storage,
-        );
-      },
+    // Only the mask's shader moves; rebuilding the whole placeholder subtree on
+    // every tick would walk a card's full widget tree sixty times a second for
+    // a change no descendant can see.
+    return AnimatedBuilder(
+      animation: _controller,
       child: widget.child,
+      builder: (context, child) => ShaderMask(
+        blendMode: BlendMode.srcATop,
+        shaderCallback: (Rect bounds) {
+          final width = bounds.width;
+          final height = bounds.height;
+          matrix[12] = width * _controller.value;
+          return ui.Gradient.linear(
+            Offset(0, 0.35 * height),
+            Offset(width, 0.95 * height),
+            colors,
+            const [0.1, 0.3, 0.5, 0.7],
+            TileMode.clamp,
+            matrix.storage,
+          );
+        },
+        child: child,
+      ),
     );
   }
 }
