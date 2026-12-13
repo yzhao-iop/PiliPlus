@@ -11,6 +11,7 @@ import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
+import 'package:PiliPlus/common/widgets/glass_sheet_card.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/marquee.dart';
 import 'package:PiliPlus/common/widgets/player_bar.dart';
@@ -1121,10 +1122,7 @@ class HeaderControlState extends State<HeaderControl>
         final theme = Theme.of(context);
         return Padding(
           padding: const EdgeInsets.all(12),
-          child: Material(
-            clipBehavior: Clip.hardEdge,
-            color: theme.colorScheme.surface,
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
+          child: GlassSheetCard(
             child: CustomScrollView(
               slivers: [
                 SliverToBoxAdapter(
@@ -1198,10 +1196,7 @@ class HeaderControlState extends State<HeaderControl>
         final theme = Theme.of(context);
         return Padding(
           padding: const EdgeInsets.all(12),
-          child: Material(
-            clipBehavior: Clip.hardEdge,
-            color: theme.colorScheme.surface,
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
+          child: GlassSheetCard(
             child: CustomScrollView(
               slivers: [
                 const SliverToBoxAdapter(
@@ -1267,10 +1262,7 @@ class HeaderControlState extends State<HeaderControl>
         final colorScheme = ColorScheme.of(context);
         return Padding(
           padding: const EdgeInsets.all(12),
-          child: Material(
-            clipBehavior: Clip.hardEdge,
-            color: colorScheme.surface,
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
+          child: GlassSheetCard(
             child: Column(
               children: [
                 const SizedBox(
@@ -1504,10 +1496,7 @@ class HeaderControlState extends State<HeaderControl>
 
         return Padding(
           padding: const EdgeInsets.all(12),
-          child: Material(
-            clipBehavior: Clip.hardEdge,
-            color: theme.colorScheme.surface,
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
+          child: GlassSheetCard(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: SliderTheme(
@@ -1668,12 +1657,8 @@ class HeaderControlState extends State<HeaderControl>
     if (ctr == null) return;
     showBottomSheet((context, setState) {
       final theme = Theme.of(context);
-      return Container(
+      return GlassSheetCard(
         margin: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: const BorderRadius.all(Radius.circular(12)),
-        ),
         child: Column(
           children: [
             Container(

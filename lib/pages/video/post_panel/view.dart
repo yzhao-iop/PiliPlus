@@ -26,6 +26,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 class PostPanel extends CommonSlidePage {
@@ -288,7 +289,28 @@ class _PostPanelState extends State<PostPanel>
 
   @override
   Widget buildPage() {
+    return GlassAdaptive(
+      material: (context) => _buildScaffold(),
+      // The panel opens as a sheet over the video, so with the effect on it is
+      // a glass platter instead of an opaque page: the top corners follow the
+      // other sheets, and the bottom edge stays flush with the screen.
+      glass: (context) => GlassContainer(
+        useOwnLayer: true,
+        quality: GlassQuality.standard,
+        settings: glassOverlaySettings(context),
+        shape: const LiquidVerticalRoundedSuperellipse(
+          topRadius: GlassRadii.platter,
+          bottomRadius: 0,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: _buildScaffold(backgroundColor: Colors.transparent),
+      ),
+    );
+  }
+
+  Widget _buildScaffold({Color? backgroundColor}) {
     return SimpleScaffold(
+      backgroundColor: backgroundColor,
       appBar: SizedBox(
         height: 45,
         child: Row(
