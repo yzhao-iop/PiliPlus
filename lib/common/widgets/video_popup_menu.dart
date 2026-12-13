@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:PiliPlus/common/widgets/glass_typography.dart';
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
@@ -88,7 +89,10 @@ class VideoPopupMenu extends StatelessWidget {
                     icon: e.icon,
                     iconSize: 16,
                     height: menuItemHeight,
-                    titleStyle: const TextStyle(fontSize: 13),
+                    titleStyle: GlassTypography.primary(
+                      context,
+                      const TextStyle(fontSize: 13),
+                    ),
                     onTap: e.onTap,
                   ),
                 )

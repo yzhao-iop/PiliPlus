@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:PiliPlus/common/widgets/glass_typography.dart';
 import 'package:PiliPlus/common/widgets/stateful_builder.dart';
 import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:material_ui/material_ui.dart' hide StatefulBuilder;
@@ -79,7 +80,10 @@ class GlassDialogBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final titleMedium = theme.textTheme.titleMedium!;
+    final titleMedium = GlassTypography.platterTitle(
+      context,
+      theme.textTheme.titleMedium,
+    );
     final header = titleWidget ?? Text(title!);
     final hasDefaultActions =
         leadingAction != null || onCancel != null || onConfirm != null;
@@ -105,9 +109,7 @@ class GlassDialogBody extends StatelessWidget {
                 if (value case final text?)
                   Text(
                     text,
-                    style: titleMedium.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
+                    style: GlassTypography.accent(context, titleMedium),
                   ),
               ],
             ),
@@ -134,7 +136,7 @@ class GlassDialogBody extends StatelessWidget {
                     onPressed: cancel,
                     child: Text(
                       cancelText,
-                      style: TextStyle(color: theme.colorScheme.outline),
+                      style: GlassTypography.secondary(context),
                     ),
                   ),
                 if (onConfirm case final confirm?)
@@ -238,7 +240,7 @@ class _SettingOverlayRowState extends State<SettingOverlayRow> {
                   IconTheme(
                     data: IconThemeData(
                       size: GlassOverlayMetrics.iconSize,
-                      color: theme.colorScheme.onSurface.withValues(alpha: .9),
+                      color: GlassTypography.iconColor(context),
                     ),
                     child: icon,
                   ),
@@ -257,15 +259,18 @@ class _SettingOverlayRowState extends State<SettingOverlayRow> {
                         // row is being read.
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: GlassOverlayMetrics.titleSize,
-                          color: widget.titleColor,
-                        ),
+                        style: GlassTypography.primary(
+                          context,
+                          const TextStyle(
+                            fontSize: GlassOverlayMetrics.titleSize,
+                          ),
+                        ).copyWith(color: widget.titleColor),
                       ),
                       if (widget.subtitleWidget case final subtitle?)
                         DefaultTextStyle(
-                          style: theme.textTheme.labelMedium!.copyWith(
-                            color: theme.colorScheme.outline,
+                          style: GlassTypography.secondary(
+                            context,
+                            theme.textTheme.labelMedium,
                           ),
                           child: subtitle,
                         )
@@ -274,8 +279,9 @@ class _SettingOverlayRowState extends State<SettingOverlayRow> {
                           subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelMedium!.copyWith(
-                            color: theme.colorScheme.outline,
+                          style: GlassTypography.secondary(
+                            context,
+                            theme.textTheme.labelMedium,
                           ),
                         ),
                     ],

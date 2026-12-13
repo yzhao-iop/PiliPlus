@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:PiliPlus/common/widgets/glass_typography.dart';
 import 'package:flutter/gestures.dart' show GestureBinding, PointerDownEvent;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:liquid_glass_widgets/utils/glass_motion.dart';
@@ -224,11 +225,13 @@ class GlassAlertDialog extends StatelessWidget {
               bottom: content == null ? 20 : 0,
             ),
         child: DefaultTextStyle(
-          style:
-              titleTextStyle ??
-              dialogTheme.titleTextStyle ??
-              theme.textTheme.headlineSmall ??
-              const TextStyle(),
+          style: GlassTypography.platterTitle(
+            context,
+            titleTextStyle ??
+                dialogTheme.titleTextStyle ??
+                theme.textTheme.headlineSmall ??
+                const TextStyle(),
+          ),
           textAlign: icon == null ? TextAlign.start : TextAlign.center,
           child: Semantics(
             namesRoute: false,
@@ -251,11 +254,13 @@ class GlassAlertDialog extends StatelessWidget {
               bottom: 24,
             ),
         child: DefaultTextStyle(
-          style:
-              contentTextStyle ??
-              dialogTheme.contentTextStyle ??
-              theme.textTheme.bodyMedium ??
-              const TextStyle(),
+          style: GlassTypography.body(
+            context,
+            contentTextStyle ??
+                dialogTheme.contentTextStyle ??
+                theme.textTheme.bodyMedium ??
+                const TextStyle(),
+          ),
           child: Semantics(
             container: true,
             explicitChildNodes: true,
