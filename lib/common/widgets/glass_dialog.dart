@@ -552,9 +552,12 @@ Widget _glassDialogPlatter({
 /// Grows a dialog out of the point that was last touched.
 ///
 /// Material's dialog route is a plain cross-fade, which reads as the platter
-/// simply popping into the middle of the screen. This travels from the touch
-/// point to the dialog's resting place while scaling up, so the window appears
-/// to come from the row that opened it.
+/// simply popping into the middle of the screen. This scales the platter up
+/// from 65 % and drifts it a short way toward the touch, so the window appears
+/// to come from the row that opened it while still opening in place: the
+/// travel is capped at [_GlassDialogEntranceState._maxTravel], because a
+/// trigger in a screen corner is otherwise half a display away and the dialog
+/// would look like it flies in from the edge.
 ///
 /// It reads the route's own animation rather than owning a controller, so the
 /// grow and the route's fade are one motion on one clock: [showGlassDialog]
@@ -572,6 +575,14 @@ class _GlassDialogEntrance extends StatefulWidget {
 }
 
 class _GlassDialogEntranceState extends State<_GlassDialogEntrance> {
+  /// Longest distance the platter drifts toward the touch that opened it.
+  ///
+  /// A dialog comes to rest in the middle of the screen, so the touch is only
+  /// a hint of where it came from. A button in a screen corner sits half a
+  /// display away from that resting place, and travelling the whole distance
+  /// reads as the window flying in from the edge rather than opening in place.
+  static const double _maxTravel = 48.0;
+
   /// Fixed at mount: the finger that opened this dialog is the one the
   /// platter grows out of, even if the content rebuilds mid-flight.
   late final Offset? _origin = _DialogTouchOrigin.fresh();
@@ -583,14 +594,22 @@ class _GlassDialogEntranceState extends State<_GlassDialogEntrance> {
         const AlwaysStoppedAnimation<double>(1.0);
     final origin = _origin;
     final centre = MediaQuery.sizeOf(context).center(Offset.zero);
-    final travel = origin == null ? Offset.zero : origin - centre;
+    final travel = origin == null
+        ? Offset.zero
+        : _clampTravel(origin - centre);
     return AnimatedBuilder(
       animation: animation,
       // Built once, not per frame: the dialog subtree must not rebuild 60
       // times for one entrance.
       child: widget.builder(context, animation),
       builder: (context, child) {
-        final t = Curves.easeOutQuart.transform(animation.value);
+        // `showGlassDialog` hands the route an `AnimationStyle` and the route
+        // applies that curve when it creates its animation, so the value is
+        // read as-is — the same value the platter's materialize transition
+        // uses. Curving it again stacked two `easeOutQuart`s into
+        // `1 - (1 - t)^16`, which put ~95 % of the travel in the first 60 ms:
+        // invisible on a short platter, a hard snap on a tall one.
+        final t = animation.value;
         // Scaling the full-screen `Dialog` box scales the centred platter
         // about the screen centre, which is where it comes to rest.
         return Transform.translate(
@@ -599,6 +618,12 @@ class _GlassDialogEntranceState extends State<_GlassDialogEntrance> {
         );
       },
     );
+  }
+
+  static Offset _clampTravel(Offset delta) {
+    final distance = delta.distance;
+    if (distance <= _maxTravel) return delta;
+    return delta * (_maxTravel / distance);
   }
 }
 

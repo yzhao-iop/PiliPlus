@@ -146,10 +146,14 @@ class _GlassPopoverState extends State<GlassPopover>
     _morphController.addListener(() {
       // Hide the overlay only once the closing morph — including the parallel
       // trigger recoil and wide-trigger splash (~550 ms) — has fully settled.
+      // See the menu's listener: at a duration scale of 0 the direct value
+      // assignment leaves the unbounded controller on `forward`, so the
+      // overlay only hides once the ticker is idle as well.
       if (_overlayController.isShowing &&
           _contentMeasured &&
           !_morphController.isShowing &&
-          _morphController.status != AnimationStatus.forward) {
+          (_morphController.status != AnimationStatus.forward ||
+              !_morphController.animation.isAnimating)) {
         if (SchedulerBinding.instance.schedulerPhase ==
             SchedulerPhase.persistentCallbacks) {
           SchedulerBinding.instance.addPostFrameCallback((_) {
