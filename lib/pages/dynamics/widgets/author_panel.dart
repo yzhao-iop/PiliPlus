@@ -20,6 +20,7 @@ import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/pages/dynamics/controller.dart';
 import 'package:PiliPlus/pages/save_panel/view.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/ban_word_utils.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/color_utils.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
@@ -380,6 +381,18 @@ class AuthorPanel extends StatelessWidget {
                       '已临时屏蔽${moduleAuthor.name}(${moduleAuthor.mid!})，重启恢复',
                     );
                   } catch (_) {}
+                },
+              ),
+              GlassMenuRow(
+                title: '屏蔽关键词',
+                icon: Icons.filter_alt_off_outlined,
+                onTap: () {
+                  Get.back();
+                  BanWordUtils.showShortcut(
+                    context: context,
+                    scope: '动态关键词过滤',
+                    append: BanWordUtils.appendForDyn,
+                  );
                 },
               ),
               if (kDebugMode || moduleAuthor.mid == Accounts.main.mid) ...[

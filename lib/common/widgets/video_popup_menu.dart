@@ -11,6 +11,7 @@ import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/video/ai_conclusion/view.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/ban_word_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -325,6 +326,15 @@ class VideoPopupMenu extends StatelessWidget {
                         );
                       }
                     },
+                  ),
+                  _VideoCustomAction(
+                    '屏蔽关键词',
+                    const Icon(Icons.filter_alt_off_outlined, size: 16),
+                    () => BanWordUtils.showShortcut(
+                      context: context,
+                      scope: '标题关键词过滤',
+                      append: BanWordUtils.appendForRecommend,
+                    ),
                   ),
                   _VideoCustomAction(
                     '拉黑：${videoItem.owner.name}',
