@@ -145,7 +145,9 @@ class _GlassPerfPageState extends State<GlassPerfPage> {
               child: Text(
                 '只在 debug/profile 构建里记录, release 构建不注册回调, 没有任何开销.\n'
                 '窗口保留最近 ${GlassPerfProbe.capacity} 帧, 120Hz 下约 15 秒. '
-                '页面本身的空闲帧也会计入: 测场景前先点「重置」, 做完后尽快回到本页读数.\n'
+                'profile 构建每 2 秒把同样的数据打到 logcat (过滤 GlassPerf), '
+                '场景可以原地测; 在本页读数时页面自身的帧也计入窗口, '
+                '测场景前先点「重置」, 做完后尽快回到本页.\n'
                 '场景: 首页滚动 10s / 设置页滚动 10s / 连续开关弹层 20 次 / '
                 '连续 push/pop 20 次 / 视频页打开底部面板.',
                 style: TextStyle(

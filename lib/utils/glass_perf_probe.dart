@@ -1,7 +1,9 @@
+import 'dart:async' show Timer;
 import 'dart:collection' show ListQueue;
 import 'dart:ui' show FrameTiming;
 
-import 'package:flutter/foundation.dart' show kReleaseMode;
+import 'package:flutter/foundation.dart'
+    show debugPrint, kProfileMode, kReleaseMode;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
@@ -15,12 +17,17 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
 ///
 /// The probe keeps the last [capacity] frames — 15 s at 120 Hz — so a scenario
 /// (scroll, popover, page transition) can be measured by resetting, running
-/// it, then coming back to the page and reading the numbers.
+/// it, then coming back to the page and reading the numbers. In profile
+/// builds the same report is printed to logcat every [logInterval] instead,
+/// so a scenario can be measured without navigating away from it.
 abstract final class GlassPerfProbe {
   GlassPerfProbe._();
 
   /// Frames kept in the rolling window: 15 s at 120 Hz, 30 s at 60 Hz.
   static const int capacity = 1800;
+
+  /// How often profile builds print the report to logcat.
+  static const Duration logInterval = Duration(seconds: 2);
 
   /// 120 Hz frame budget — the display's default auto mode.
   static const Duration rasterBudget = Duration(microseconds: 8333);
@@ -29,6 +36,7 @@ abstract final class GlassPerfProbe {
     capacity,
   );
   static bool _running = false;
+  static Timer? _logTimer;
 
   /// Whether this build can measure at all (debug or profile).
   static bool get isAvailable => !kReleaseMode;
@@ -44,12 +52,20 @@ abstract final class GlassPerfProbe {
     if (kReleaseMode || _running) return;
     _running = true;
     SchedulerBinding.instance.addTimingsCallback(_onTimings);
+    if (kProfileMode) {
+      _logTimer ??= Timer.periodic(logInterval, (_) {
+        if (_timings.isEmpty) return;
+        debugPrint('[GlassPerf] ${snapshot().report}');
+      });
+    }
   }
 
   /// Stops recording. The window keeps whatever was recorded until [reset].
   static void stop() {
     if (!_running) return;
     _running = false;
+    _logTimer?.cancel();
+    _logTimer = null;
     SchedulerBinding.instance.removeTimingsCallback(_onTimings);
   }
 
