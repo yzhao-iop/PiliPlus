@@ -12,10 +12,13 @@ dependencies:
     sdk: flutter
 
 flutter:
-  # Only Android is wired up in Phase 0. iOS, macOS, Windows and Linux are
-  # Phase 2 (docs/rust-network-core.md); declaring them here would make those
-  # CI jobs require a Rust toolchain before the code is ready.
+  # Android goes through cargokit's Gradle plugin and Windows through its CMake
+  # module. iOS, macOS and Linux stay Phase 2 (docs/rust-network-core.md);
+  # declaring them here would make those CI jobs require a Rust toolchain
+  # before the code is ready.
   plugin:
     platforms:
       android:
+        ffiPlugin: true
+      windows:
         ffiPlugin: true

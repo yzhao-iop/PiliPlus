@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:PiliPlus/src/rust/api.dart';
 import 'package:PiliPlus/src/rust/error.dart';
@@ -9,17 +10,33 @@ import 'package:flutter/foundation.dart';
 /// Phase 0 transport self-test.
 ///
 /// Enabled only with `--dart-define=RUST_NET_SELFTEST=true`; the normal app
-/// never touches the Rust bridge yet. Results are printed with a stable
-/// `[RUSTNET_SELFTEST]` marker so they can be read back from logcat:
+/// never touches the Rust bridge yet. Results carry a stable
+/// `[RUSTNET_SELFTEST]` marker on stdout/logcat and are appended to a file
+/// under the system temp directory, so a desktop build can be verified
+/// without a console attached:
 ///
 ///     adb logcat -d | grep RUSTNET_SELFTEST
+///     type %TEMP%\piliplus_rustnet_selftest.txt
 const bool rustNetSelfTestEnabled = bool.fromEnvironment('RUST_NET_SELFTEST');
+
+final File _logFile = File(
+  '${Directory.systemTemp.path}${Platform.pathSeparator}'
+  'piliplus_rustnet_selftest.txt',
+);
+
+void _log(String message) {
+  final line = '[RUSTNET_SELFTEST] $message';
+  debugPrint(line);
+  try {
+    _logFile.writeAsStringSync('$line\n', mode: FileMode.append, flush: true);
+  } catch (_) {
+    // Logging must never take the app down.
+  }
+}
 
 const String _userAgent =
     'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 '
     '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
-
-void _log(String message) => debugPrint('[RUSTNET_SELFTEST] $message');
 
 String _describe(Object error) {
   if (error is NetError) {
@@ -44,6 +61,11 @@ Future<void> runRustNetSelfTest() async {
     return;
   }
 
+  try {
+    _logFile.writeAsStringSync('');
+  } catch (_) {
+    // A read-only temp directory only costs the file copy of the log.
+  }
   _log('start');
   final results = <String, String>{};
 
@@ -53,6 +75,7 @@ Future<void> runRustNetSelfTest() async {
   } catch (error) {
     _log('init FAIL ${_describe(error)}');
     _log('RESULT init=fail');
+    await _closeDesktop();
     return;
   }
 
@@ -166,6 +189,17 @@ Future<void> runRustNetSelfTest() async {
       .map((entry) => '${entry.key}=${entry.value == 'fail' ? 'fail' : 'ok'}')
       .join(' ');
   _log('RESULT $summary');
+  await _closeDesktop();
+}
+
+/// Desktop test builds close themselves once the run is over, so a scripted
+/// or CI invocation terminates without leaving a window behind. Mobile keeps
+/// running: the APK is opened by hand and the log is read back afterwards.
+Future<void> _closeDesktop() async {
+  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    await Future<void>.delayed(const Duration(seconds: 1));
+    exit(0);
+  }
 }
 
 String _preview(String body) {
