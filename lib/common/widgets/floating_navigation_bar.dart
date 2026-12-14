@@ -140,7 +140,9 @@ class FloatingNavigationBar extends StatelessWidget {
             ),
             child: content,
           ),
-          child: content,
+          // The indicator is the only thing that changes inside the glass, so
+          // keep its animation from re-recording the shader pass every frame.
+          child: RepaintBoundary(child: content),
         ),
       ),
     );

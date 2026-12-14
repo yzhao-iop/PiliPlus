@@ -583,10 +583,20 @@ class AdaptiveGlass extends StatelessWidget {
   /// [_wrapWithLightModeShadow] so the non-premium call sites just swap names.
   Widget _wrapWithDecorations(
       BuildContext context, LiquidGlassSettings baseSettings, Widget glass) {
-    return _wrapWithBacker(
+    final decorated = _wrapWithBacker(
       baseSettings,
       _wrapWithLightModeShadow(context, baseSettings, glass),
     );
+    // [useOwnLayer] promises the surface its own compositing layer. The premium
+    // path gets one from [LiquidGlass.withOwnLayer]; the tiers above render
+    // inline, so without this every repaint of the host page — a list scroll, an
+    // image decode, a like-button state change — re-records the glass shader
+    // pass, its content, and (in light mode) the drop shadow. Wrapping the
+    // finished surface keeps backer and shadow in the same layer as the glass.
+    // A transform above it still re-renders: the shader's transform-tracking
+    // layer repaints this boundary whenever the ancestor transform changes, so
+    // refraction stays screen-accurate.
+    return useOwnLayer ? RepaintBoundary(child: decorated) : decorated;
   }
 
   // ---------------------------------------------------------------------------

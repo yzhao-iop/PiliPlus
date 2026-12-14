@@ -283,7 +283,9 @@ class _GlassTabBarState extends State<GlassTabBar> {
         ),
         child: Padding(padding: const EdgeInsets.all(_inset), child: content),
       ),
-      child: content,
+      // The thumb slides inside the glass on every tab change, so keep its
+      // animation from re-recording the shader pass every frame.
+      child: RepaintBoundary(child: content),
     );
   }
 }
