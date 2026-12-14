@@ -41,6 +41,7 @@ import 'package:collection/collection.dart';
 import 'package:dynamic_color/dynamic_color.dart' show DynamicColorPlugin;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show PaintingBinding;
+import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:flutter/services.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -57,6 +58,42 @@ import 'package:window_manager/window_manager.dart';
 WebViewEnvironment? webViewEnvironment;
 
 EdgeInsets? tmpPadding;
+
+/// Compiles the glass shaders after the scheduler has been idle for a while.
+///
+/// "Idle" means no frame is scheduled: no animation, scroll or route
+/// transition is running. A single idle sample can fall between two frames of
+/// a slow animation, so require several in a row. The deadline keeps a page
+/// that never stops animating from deferring the warm-up forever; hitting it
+/// only restores the previous behaviour of compiling during a busy frame.
+void _preWarmGlassShadersWhenIdle() {
+  const tick = Duration(milliseconds: 250);
+  const requiredIdleTicks = 3; // ~750 ms with no frame scheduled
+  const deadlineTicks = 60; // ~15 s after the first frame
+  var ticks = 0;
+  var idleTicks = 0;
+  void poll() {
+    ticks++;
+    final binding = WidgetsBinding.instance;
+    final isIdle = binding.schedulerPhase == SchedulerPhase.idle &&
+        !binding.hasScheduledFrame;
+    idleTicks = isIdle ? idleTicks + 1 : 0;
+    if (idleTicks >= requiredIdleTicks || ticks >= deadlineTicks) {
+      if (kDebugMode || kProfileMode) {
+        debugPrint(
+          '[GlassPerf] glass shader warm-up at tick $ticks '
+          '($idleTicks idle ticks)',
+        );
+      }
+      LightweightLiquidGlass.preWarm();
+      ProgressiveBlur.preload();
+      return;
+    }
+    Future<void>.delayed(tick, poll);
+  }
+
+  Future<void>.delayed(tick, poll);
+}
 
 Future<void> _initDownPath() async {
   if (PlatformUtils.isDesktop) {
@@ -222,14 +259,14 @@ void main() async {
   if (Platform.isAndroid && Pref.enableGlassEffect) {
     // `LiquidGlassWidgets.initialize` deliberately skips eager shader
     // preloading on native Android to protect startup frames and image
-    // decoding on GLES drivers. Compile the shared shaders once the home feed
-    // has settled instead, so the first menu, sheet or dialog does not pay the
-    // lazy compile in the middle of its opening animation.
+    // decoding on GLES drivers. Compile the shared shaders once the app is
+    // idle instead: a fixed delay is not idle either, because the home feed's
+    // entrance animations and the user's first scroll schedule frames back to
+    // back, and a shader compile landing inside one of those frames is a
+    // visible hitch. Wait for a stretch with no frame scheduled, with a
+    // deadline so a page that keeps animating still warms up eventually.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Future<void>.delayed(const Duration(seconds: 3), () {
-        LightweightLiquidGlass.preWarm();
-        ProgressiveBlur.preload();
-      });
+      _preWarmGlassShadersWhenIdle();
     });
   }
 
