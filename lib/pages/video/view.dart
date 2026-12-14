@@ -62,6 +62,7 @@ import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart'
     show shutdownTimerService;
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/ai_chat.dart';
 import 'package:PiliPlus/utils/ai_copy_service.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
@@ -1239,7 +1240,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       SmartDialog.dismiss();
       if (!mounted) return;
       await _showAiCopyResult(result);
-    } on AiCopyException catch (e) {
+    } on AiChatException catch (e) {
       SmartDialog.dismiss();
       SmartDialog.showToast(e.message);
     } catch (e) {

@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/avatars.dart';
+import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
@@ -58,66 +59,80 @@ class DynamicPanel extends StatelessWidget {
       onSetReplySubject: onSetReplySubject,
     );
 
-    void showMore() => _imageSaveDialog(context, authorWidget.morePanel);
+    // A Listener records where the press landed without joining the gesture
+    // arena, so a long press can open the menu at the finger while the tap
+    // stays on the InkWell for its ripple. A long press a screen reader fires
+    // has no pointer, and the menu then falls back to the card's own box.
+    Offset lastPointerPosition = Offset.zero;
+    void showMore() => _imageSaveDialog(
+      context,
+      lastPointerPosition == Offset.zero
+          ? null
+          : contextMenuAnchor(lastPointerPosition),
+      authorWidget.morePanel,
+    );
 
     final child = Material(
       type: MaterialType.transparency,
-      child: InkWell(
-        onTap:
-            isDetail &&
-                !const {
-                  'DYNAMIC_TYPE_AV',
-                  'DYNAMIC_TYPE_UGC_SEASON',
-                  'DYNAMIC_TYPE_PGC_UNION',
-                  'DYNAMIC_TYPE_PGC',
-                  'DYNAMIC_TYPE_LIVE',
-                  'DYNAMIC_TYPE_LIVE_RCMD',
-                  'DYNAMIC_TYPE_MEDIALIST',
-                  'DYNAMIC_TYPE_COURSES_SEASON',
-                }.contains(item.type)
-            ? null
-            : () => PageUtils.pushDynDetail(item),
-        onLongPress: showMore,
-        onSecondaryTap: PlatformUtils.isMobile ? null : showMore,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-              child: authorWidget,
-            ),
-            if (item.modules.moduleDispute case final moduleDispute?)
-              _buildDispute(theme, moduleDispute),
-            ...dynContent(
-              context,
-              theme: theme,
-              isSave: isSave,
-              isDetail: isDetail,
-              item: item,
-              floor: 1,
-            ),
-            const SizedBox(height: 2),
-            if (!isDetail) ...[
-              if (item.modules.moduleInteraction case ModuleInteraction(
-                :final items,
-              ))
-                if (items != null && items.isNotEmpty)
-                  dynInteraction(
-                    theme: theme,
-                    items: items,
+      child: Listener(
+        onPointerDown: (event) => lastPointerPosition = event.position,
+        child: InkWell(
+          onTap:
+              isDetail &&
+                  !const {
+                    'DYNAMIC_TYPE_AV',
+                    'DYNAMIC_TYPE_UGC_SEASON',
+                    'DYNAMIC_TYPE_PGC_UNION',
+                    'DYNAMIC_TYPE_PGC',
+                    'DYNAMIC_TYPE_LIVE',
+                    'DYNAMIC_TYPE_LIVE_RCMD',
+                    'DYNAMIC_TYPE_MEDIALIST',
+                    'DYNAMIC_TYPE_COURSES_SEASON',
+                  }.contains(item.type)
+              ? null
+              : () => PageUtils.pushDynDetail(item),
+          onLongPress: showMore,
+          onSecondaryTap: PlatformUtils.isMobile ? null : showMore,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+                child: authorWidget,
+              ),
+              if (item.modules.moduleDispute case final moduleDispute?)
+                _buildDispute(theme, moduleDispute),
+              ...dynContent(
+                context,
+                theme: theme,
+                isSave: isSave,
+                isDetail: isDetail,
+                item: item,
+                floor: 1,
+              ),
+              const SizedBox(height: 2),
+              if (!isDetail) ...[
+                if (item.modules.moduleInteraction case ModuleInteraction(
+                  :final items,
+                ))
+                  if (items != null && items.isNotEmpty)
+                    dynInteraction(
+                      theme: theme,
+                      items: items,
+                    ),
+                ActionPanel(item: item),
+                if (item.modules.moduleFold case final moduleFold?) ...[
+                  Divider(
+                    height: 1,
+                    color: theme.dividerColor.withValues(alpha: 0.1),
                   ),
-              ActionPanel(item: item),
-              if (item.modules.moduleFold case final moduleFold?) ...[
-                Divider(
-                  height: 1,
-                  color: theme.dividerColor.withValues(alpha: 0.1),
-                ),
-                _buildFoldItem(theme, moduleFold),
-              ],
-            ] else if (!isSave)
-              const SizedBox(height: 12),
-          ],
+                  _buildFoldItem(theme, moduleFold),
+                ],
+              ] else if (!isSave)
+                const SizedBox(height: 12),
+            ],
+          ),
         ),
       ),
     );
@@ -142,7 +157,8 @@ class DynamicPanel extends StatelessWidget {
 
   void _imageSaveDialog(
     BuildContext context,
-    Function(BuildContext) morePanel,
+    Rect? anchor,
+    void Function(BuildContext, [Rect?]) morePanel,
   ) {
     String? title;
     String? cover;
@@ -195,7 +211,7 @@ class DynamicPanel extends StatelessWidget {
         }
         break;
       default:
-        morePanel(context);
+        morePanel(context, anchor);
         return;
     }
     imageSaveDialog(

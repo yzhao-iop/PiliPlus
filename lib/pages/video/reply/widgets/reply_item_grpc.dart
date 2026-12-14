@@ -28,6 +28,7 @@ import 'package:PiliPlus/grpc/reply.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/reply.dart';
 import 'package:PiliPlus/http/video.dart';
+import 'package:PiliPlus/models/common/user_tag.dart';
 import 'package:PiliPlus/pages/article/view.dart';
 import 'package:PiliPlus/pages/dynamics/widgets/vote.dart';
 import 'package:PiliPlus/pages/member/widget/medal_widget.dart';
@@ -37,6 +38,8 @@ import 'package:PiliPlus/pages/video/reply/widgets/reply_threaded_indent_box.dar
 import 'package:PiliPlus/pages/video/reply/widgets/zan_grpc.dart';
 import 'package:PiliPlus/pages/video/reply_reply/tree.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/ai_account_service.dart';
+import 'package:PiliPlus/utils/ai_chat.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/ban_word_utils.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
@@ -1470,6 +1473,17 @@ class ReplyItemGrpc extends StatelessWidget {
               SmartDialog.showToast('删除失败, $res');
             }
           },
+        ),
+      if (item.mid != ownerMid)
+        AppContextMenuItem(
+          '检测 AI 账号',
+          icon: Icons.smart_toy_outlined,
+          onPressed: () => showAiAccountDialog(
+            context: context,
+            item: item,
+            isUploader: upMid != null && item.mid == upMid,
+            onRemove: onDelete,
+          ),
         ),
       if (item.mid != ownerMid)
         AppContextMenuItem(
