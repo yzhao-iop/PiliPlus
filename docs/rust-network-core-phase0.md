@@ -1,0 +1,158 @@
+# Rust 网络内核 Phase 0 验证
+
+对应 [rust-network-core.md](rust-network-core.md) 的 Phase 0: 立起 `rust/pili_net` 骨架,
+打通 flutter_rust_bridge 代码生成与 cargokit 交叉编译, 新增独立的 Rust CI, 并产出一个
+能跑通一次真实 GET, POST 与流式响应的 dev APK.
+
+## 1. 交付内容
+
+| 路径 | 说明 |
+| --- | --- |
+| `rust/pili_net/` | reqwest + rustls + hickory-resolver + tokio 的传输 crate |
+| `rust/pili_net/tests/transport.rs` | 本地 mock server 上的 11 个传输测试 |
+| `flutter_rust_bridge.yaml` | frb 配置, `rust_input: crate::api` |
+| `lib/src/rust/` | 生成的 Dart 桥接 (由 CI 重新生成并格式化) |
+| `rust_builder/` | FFI 插件, 内置 cargokit, Gradle 构建时自动交叉编译 |
+| `lib/utils/rust_net_selftest.dart` | 受 `RUST_NET_SELFTEST` 控制的自测入口 |
+| `.github/workflows/rust.yml` | 独立 Rust CI, 不需要 Flutter |
+| `.github/workflows/rust_net_phase0.yml` | dev APK 构建, 体积与 16 KB 对齐测量 |
+
+### 1.1 桥接面
+
+`api.rs` 只暴露四个普通 DTO 与一个错误类型, 刻意不用复杂枚举与泛型, 避免把 freezed 与
+build_runner 拖进生成代码:
+
+- `HttpRequest { method, url, headers, body, timeout_ms, follow_redirects }`
+- `HttpResponse { status, headers, body, url }`
+- `HttpHeader { name, value }`
+- `StreamEvent { kind, status, headers, data, url }`, `kind` 为 `start / chunk / done`
+- `NetError { kind, message }`, `kind` 的词表与 `DioExceptionType` 对齐
+  (`timeout`, `connectionError`, `redirect`, `decode`, `request`, `invalidRequest`, `dns`, ...)
+
+函数只有四个: `http_request`, `http_stream`, `resolve_host`, `version`.
+
+### 1.2 传输层
+
+- 两个静态 `reqwest::Client` (跟随 / 不跟随重定向): reqwest 的重定向策略是客户端级设置,
+  这样按请求切换时不必每次建池.
+- gzip 与 brotli 在 Rust 线程池解压, 不占 UI isolate, 这正是本项目的首要动机.
+- 默认 30 s 总超时, 10 s 连接超时, 90 s 空闲连接回收, 60 s TCP keepalive; 单次请求可用
+  `timeout_ms` 覆盖.
+- `http_stream` 用 `bytes_stream()` 逐块回传, Dart 侧拿到的是 `Stream<StreamEvent>`.
+- `resolve_host` 先走 hickory, 失败或返回空时在线程池上回退系统解析器.
+
+## 2. 关键决策与取舍
+
+| 决策 | 原因 |
+| --- | --- |
+| `rustls` + webpki-roots, 只开 ring provider | 与 reqwest 的 `rustls-tls-webpki-roots` 共用一套 feature, 体积最小; 系统根证书留到 Phase 1 再议 |
+| `crate-type` 加 `rlib` | `tests/transport.rs` 需要链接 crate, `cdylib` 单独存在时没有 rlib |
+| `panic = "abort"` | 计划里的体积预算按 abort 构建估算; 代价是 frb 的 catch_unwind 失效, Rust panic 会终止进程 |
+| Android release 加 `force-unwind-tables=no` | x86_64 的原始 `.so` 超出 4 MiB; crate 是 abort 构建, 也没有 C++ 异常穿过 Rust 帧, `.eh_frame` 只剩体积. 保留帧指针, 崩溃报告仍能回溯. 只能写进 `CARGO_ENCODED_RUSTFLAGS`, 见下一行 |
+| 补丁打在 cargokit 的 `android_environment.dart` | cargokit 给 Android 固定设置 `CARGO_ENCODED_RUSTFLAGS` (libgcc workaround 与 16 KB page size), 而 cargo 只要看到这个变量就**完全忽略** `.cargo/config.toml` 和 `--config` 里的 `target.*.rustflags`. 所以 `cargokit.yaml` 的 `extra_flags` 与仓库根 `.cargo/config.toml` 两条路都没生效, 必须把 flag 追加进这个变量 |
+| `android.newDsl=false` | AGP 9 默认移除 legacy variant API, cargokit 的 `plugin.gradle` 仍用它挂接构建任务 |
+| 补丁打在 cargokit 的 `cargokit.cmake` | Flutter 通过 `windows/flutter/ephemeral/.plugin_symlinks` 链接插件, 插件 CMakeLists 是经 junction 配置的. cargokit 用 `<源目录>/../../rust/pili_net` 拼 `CARGOKIT_MANIFEST_DIR`, 而 Windows 在跟随 junction 之前就按字面折叠 `..`, 路径落到不存在的 `.plugin_symlinks/rust/pili_net`. 让 `apply_cargokit` 接受绝对路径, Windows 侧改用 `CMAKE_SOURCE_DIR` (应用真实的 windows 目录) 拼出 manifest 路径; 不解析 junction 是因为 cargokit 自带的 `resolve_symlinks.ps1` 依赖 `LinkTarget`, CMake 调用的 Windows PowerShell 5.1 没有这个属性 |
+| 桥接层不传请求 ID | Phase 0 不需要取消; Phase 1 的 Dio 适配器才需要 |
+| `runtime.rs` 只服务测试 | frb 自己创建 tokio runtime 跑桥接调用, 我们的 runtime 留给阻塞回退与测试 |
+
+## 3. 验证
+
+### 3.1 代码级测试
+
+`tests/transport.rs` 用裸 TCP 起 mock server, 覆盖:
+
+1. GET 的状态码, 响应头, 响应体与默认 UA
+2. POST 回显请求体与自定义头
+3. 流式响应逐块到达 (首块与末块间隔 >= 150 ms)
+4. 超时映射为 `timeout`
+5. 跟随重定向与不跟随重定向
+6. gzip 自动解压
+7. 截断响应映射为 `decode`
+8. 非法请求头映射为 `invalidRequest`
+9. `resolve_host("localhost")`
+10. `version()`
+11. 流式事件字段一致性
+
+CI 上的 `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test --all-targets` 全部通过.
+
+### 3.2 桌面与真机
+
+同一份 crate 也接进了 cargokit 的 CMake 模块 (`rust_builder/windows/CMakeLists.txt`),
+工作流的 `windows` 任务在 `windows-latest` 上构建完整桌面版, 打包
+`build/windows/x64/runner/Release`, 然后直接运行一次: 自测把日志写到
+`%TEMP%\piliplus_rustnet_selftest.txt` 并自行退出, 任务读取日志, 出现 `=fail` 即失败.
+产物 `phase0-windows-x64` 也可以下载到本机双击运行, 用于没有手机时的验证.
+
+真机路径: 安装 `phase0-arm64-v8a` 的 dev APK (`com.example.piliplus.dev`), 启动后
+`adb logcat -d | grep RUSTNET_SELFTEST` 读取同一份结果.
+
+## 4. 结果
+
+### 4.1 构建
+
+- `.github/workflows/rust.yml` (fmt / clippy / test) 在所有改动 Rust 代码的提交上全绿,
+  在分支上手动触发的 run `49240659285` 也全绿.
+- `.github/workflows/rust_net_phase0.yml` run `49237208165` (commit `d1d46bd38`) 两个任务都成功:
+  `Windows desktop build` 构建完整桌面版并跑完自测, `Android dev APK` 构建三个 ABI 的 dev APK
+  并通过体积与 16 KB 对齐门禁.
+
+### 4.2 真实请求
+
+Windows 上跑的是同一份 `phase0-windows-x64` 产物, CI runner 与本机各一次, 全部通过:
+
+```
+[RUSTNET_SELFTEST] bridge=pili_net 0.1.0
+[RUSTNET_SELFTEST] get status=200 bytes=259 url=https://api.bilibili.com/x/web-interface/nav
+[RUSTNET_SELFTEST] post status=200 bytes=43 body={"code":0,"message":"OK","ttl":1,"data":{}}
+[RUSTNET_SELFTEST] stream start status=200 url=https://m.bilibili.com/
+[RUSTNET_SELFTEST] stream done status=200 chunks=43 bytes=148224 firstChunk=1054ms total=1247ms
+[RUSTNET_SELFTEST] dns addresses=148.153.56.163,148.153.64.18,192.254.90.178,192.254.90.179
+[RUSTNET_SELFTEST] RESULT get=ok post=ok stream=ok dns=ok
+```
+
+本机复跑 (同一产物, 网络路径不同, 流式响应被重定向到 `www.bilibili.com/index.html`):
+`chunks=4 bytes=13016 firstChunk=270ms total=271ms`, `RESULT` 四项同样全 `ok`.
+本机运行时自测结束后 `exit(0)` 会在引擎退出阶段触发一次段错误 (exit 139), 日志在崩溃前已完整写出;
+这是测试钩子直接退出进程的写法, 不影响结果.
+
+CPH2653 真机: 验证时手机不在线 (`adb devices` 为空, PC 的 WLAN 也处于断开状态), 这一步没有完成.
+三个 APK 已作为 artifact 上传 (`phase0-arm64-v8a` 等), 手机恢复连接后
+`adb install -r` 安装 dev 包, 再 `adb logcat -d | grep RUSTNET_SELFTEST` 即可补上.
+
+### 4.3 每 ABI 体积
+
+| ABI | `libpili_net.so` | APK 内压缩 | APK | LOAD align | 16 KB | < 4 MiB |
+| --- | --- | --- | --- | --- | --- | --- |
+| arm64-v8a | 3,418,064 | 1,711,728 | 27,023,140 | 0x4000 | 是 | 是 |
+| armeabi-v7a | 2,445,172 | 1,332,713 | 26,677,686 | 0x1000 | 不适用 | 是 |
+| x86_64 | 3,952,936 | 1,730,979 | 27,959,153 | 0x4000 | 是 | 是 |
+
+预算按 4 MiB = 4,194,304 B 计, 三个 ABI 都在预算内, x86_64 是 3.77 MiB.
+`force-unwind-tables=no` 加 `force-frame-pointers=yes` 前后:
+
+- arm64-v8a: 3,939,264 -> 3,418,064 B, 减少 13.2%
+- x86_64: 4,425,496 -> 3,952,936 B, 减少 10.7%, 从超预算回到预算内
+- armeabi-v7a: 2,386,132 -> 2,445,172 B, 增加 2.5%; 压缩后 1,336,514 -> 1,332,713 B, 反而略小.
+  ARM32 的 `.ARM.exidx` 本来就小, 去掉它省下的空间不如帧指针占得多, 但仍在预算内.
+
+增量口径是 `libpili_net.so` 本身, 也就是相对不带 Rust 传输层的安装包多出来的部分.
+
+## 5. Phase 1 起步建议
+
+1. **先补取消与配置, 再写适配器.** `RustHttpAdapter` 的 `cancelFuture` 需要请求 ID 与
+   取消句柄 (`tokio_util::sync::CancellationToken` 或 oneshot), `set_config` 需要代理,
+   证书与连接池参数; 这两块定下来之前, 适配器只能覆盖 happy path.
+2. **上传要单独的流式入口.** Phase 0 的 `body: Option<Vec<u8>>` 只能缓冲整个请求体,
+   视频投稿等场景需要 frb 的字节流通道加 `Body::wrap_stream`.
+3. **把 hickory 接进 reqwest.** Phase 0 只有 `resolve_host` 用 hickory, 真正的请求仍走
+   `getaddrinfo`; Phase 1 要用 `ClientBuilder::dns_resolver` 换成 hickory, 才能拿到进程内
+   缓存与 DoH.
+4. **证书策略需要重新决策.** webpki-roots 不含用户证书, 抓包调试与自签证书会失败;
+   若要维持现有 `badCertificateCallback` 语义, 需要 `rustls-native-certs` 加自定义
+   `ServerCertVerifier`.
+5. **错误映射放进 Dart.** Rust 只给 `kind` 与 `message`, `DioExceptionType` 的映射写在
+   适配器里, 保持 Rust 与 Dio 解耦.
+6. **性能基准与功能回归并行.** 同一批接口 (首页推荐, 动态, 评论, 搜索) 各跑 30 次, 记录
+   TTFB, 总耗时, CPU 与内存; 大响应单独测解压耗时.
+7. **重新审视 `panic = "abort"`.** 一旦 Rust 路径成为默认, 一个 panic 就是一次崩溃,
+   届时应改回 unwind 并让 frb 把它转成 Dart 异常.
