@@ -152,3 +152,6 @@ dist
 test*
 !/test/
 !/test/**
+# The Flutter ignore above also hides the Rust crate's integration tests.
+!/rust/pili_net/tests/
+!/rust/pili_net/tests/**
