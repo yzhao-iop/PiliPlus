@@ -269,6 +269,13 @@ List<SettingsModel> get extraSettings => [
     popoverBuilder: _aiCopyHelpPopoverBuilder,
   ),
   NormalModel(
+    title: 'AI 账号检测',
+    subtitle: '在评论菜单判断账号是否像 AI 或机器人，可一键屏蔽',
+    leading: const Icon(Icons.person_search_outlined),
+    onTap: _showAiAccountHelp,
+    popoverBuilder: _aiAccountHelpPopoverBuilder,
+  ),
+  NormalModel(
     title: 'AI 检测接口',
     subtitle: Pref.aiBaseUrl.isEmpty ? '未配置，视频页暂不显示「AI 检测文案」' : Pref.aiBaseUrl,
     leading: const Icon(Icons.link),
@@ -1310,6 +1317,84 @@ Widget _aiCopyHelpPopoverBuilder(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: _aiCopyHelpContent(context),
+      ),
+    ),
+  );
+}
+
+/// What the AI account check is, where the rules run and what a check costs.
+Widget _aiAccountHelpContent(BuildContext context) {
+  final theme = Theme.of(context);
+  final heading = GlassTypography.primary(context, theme.textTheme.titleSmall);
+  final body = GlassTypography.body(context, theme.textTheme.bodySmall);
+  Widget section(String title, String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: heading),
+        const SizedBox(height: 2),
+        Text(text, style: body.copyWith(height: 1.5)),
+      ],
+    ),
+  );
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      section(
+        '用途',
+        '在评论长按菜单里判断这条评论的作者是否像 AI 机器人或批量运营号，'
+            '给出 0-99 分。60 分及以上显示为「疑似 AI 账号」，'
+            '可一键屏蔽并标记为「AI 评论」，标记只保存在本机。',
+      ),
+      section(
+        '本地规则',
+        '昵称、等级、认证、会员状态和评论内容全部在本机比对，'
+            '不联网、不消耗 token，结果立即返回。',
+      ),
+      section(
+        'AI 精判（可选）',
+        '配置 AI 接口后，检测窗口会出现「AI 精判」。'
+            '只有点击才会请求一次，发送昵称、等级、认证信息和这条评论（最多 300 字），'
+            '单次约 300-800 token，属于很低的消耗；同一账号 7 天内只请求一次。',
+      ),
+      section(
+        '触发方式',
+        '只在评论菜单点击「检测 AI 账号」时运行，不会在后台自动检测。',
+      ),
+    ],
+  );
+}
+
+void _showAiAccountHelp(BuildContext context, VoidCallback setState) {
+  showGlassDialog<void>(
+    context: context,
+    builder: (context) => GlassAlertDialog(
+      title: const Text('AI 账号检测'),
+      content: SingleChildScrollView(child: _aiAccountHelpContent(context)),
+      actions: [
+        TextButton(onPressed: Get.back, child: const Text('知道了')),
+      ],
+    ),
+  );
+}
+
+Widget _aiAccountHelpPopoverBuilder(
+  BuildContext context,
+  VoidCallback close,
+  VoidCallback setState,
+) {
+  return GlassDialogBody(
+    title: 'AI 账号检测',
+    onConfirm: close,
+    confirmText: '知道了',
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 420),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: _aiAccountHelpContent(context),
       ),
     ),
   );

@@ -1,21 +1,9 @@
 import 'dart:convert';
 
+import 'package:PiliPlus/utils/ai_chat.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
-import 'package:PiliPlus/utils/storage_pref.dart';
-import 'package:dio/dio.dart';
 import 'package:hive_ce/hive.dart';
-
-/// A failure the user can act on: a missing setting, an unreachable endpoint,
-/// or an answer that is not the JSON the prompt asked for.
-class AiCopyException implements Exception {
-  const AiCopyException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => message;
-}
 
 /// How likely the video copy is AI generated, 0 (human) to 100 (certain).
 class AiCopyResult {
@@ -59,21 +47,7 @@ abstract final class AiCopyService {
 
   static final Box _cache = GStorage.localCache;
 
-  /// The API key is optional so that a local Ollama or LM Studio needs no
-  /// secret at all.
-  static bool get isConfigured =>
-      Pref.aiBaseUrl.trim().isNotEmpty && Pref.aiModel.trim().isNotEmpty;
-
-  static String get _endpoint {
-    var base = Pref.aiBaseUrl.trim();
-    while (base.endsWith('/')) {
-      base = base.substring(0, base.length - 1);
-    }
-    if (base.endsWith('/chat/completions')) {
-      return base;
-    }
-    return '$base/chat/completions';
-  }
+  static bool get isConfigured => AiChat.isConfigured;
 
   /// The cached score for [bvid], if this video was checked before.
   static AiCopyResult? cached(String bvid) {
@@ -90,13 +64,13 @@ abstract final class AiCopyService {
 
   /// Sends the copy to the endpoint and caches what comes back.
   ///
-  /// Throws [AiCopyException] with a message meant for a toast.
+  /// Throws [AiChatException] with a message meant for a toast.
   static Future<AiCopyResult> analyze({
     required String bvid,
     required String title,
     String? desc,
   }) async {
-    final content = await _chat([
+    final content = await AiChat.chat([
       {'role': 'system', 'content': _systemPrompt},
       {
         'role': 'user',
@@ -111,11 +85,11 @@ abstract final class AiCopyService {
   /// Returns null when the endpoint answered, or the reason it did not.
   static Future<String?> testConnection() async {
     try {
-      await _chat([
+      await AiChat.chat([
         {'role': 'user', 'content': '回复 OK'},
       ], maxTokens: 8);
       return null;
-    } on AiCopyException catch (e) {
+    } on AiChatException catch (e) {
       return e.message;
     }
   }
@@ -132,108 +106,27 @@ abstract final class AiCopyService {
     final start = content.indexOf('{');
     final end = content.lastIndexOf('}');
     if (start == -1 || end <= start) {
-      throw const AiCopyException('接口返回的内容无法解析');
+      throw const AiChatException('接口返回的内容无法解析');
     }
     Object? json;
     try {
       json = jsonDecode(content.substring(start, end + 1));
     } on FormatException {
-      throw const AiCopyException('接口返回的内容无法解析');
+      throw const AiChatException('接口返回的内容无法解析');
     }
     if (json is! Map) {
-      throw const AiCopyException('接口返回的内容无法解析');
+      throw const AiChatException('接口返回的内容无法解析');
     }
     final rawScore = json['score'];
     final score = rawScore is num ? rawScore : num.tryParse('$rawScore');
     if (score == null) {
-      throw const AiCopyException('接口返回的内容缺少评分');
+      throw const AiChatException('接口返回的内容缺少评分');
     }
     final reason = json['reason'];
     return AiCopyResult(
       score: score.round().clamp(0, 100).toInt(),
       reason: reason is String ? reason.trim() : '',
     );
-  }
-
-  static Future<String> _chat(
-    List<Map<String, String>> messages, {
-    required int maxTokens,
-  }) async {
-    if (!isConfigured) {
-      throw const AiCopyException('请先在设置中配置 AI 接口');
-    }
-    final apiKey = Pref.aiApiKey.trim();
-    final dio = Dio(
-      BaseOptions(
-        connectTimeout: const Duration(seconds: 15),
-        sendTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 60),
-      ),
-    );
-    Response<dynamic> res;
-    try {
-      res = await dio.post<dynamic>(
-        _endpoint,
-        data: {
-          'model': Pref.aiModel.trim(),
-          'messages': messages,
-          'temperature': .2,
-          'max_tokens': maxTokens,
-        },
-        options: Options(
-          headers: {
-            if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
-            'Content-Type': 'application/json',
-          },
-        ),
-      );
-    } on DioException catch (e) {
-      throw AiCopyException(_describe(e));
-    }
-    final data = res.data;
-    if (data is! Map) {
-      throw const AiCopyException('接口返回格式不正确');
-    }
-    final choices = data['choices'];
-    if (choices is! List || choices.isEmpty) {
-      throw AiCopyException(_errorMessage(data) ?? '接口没有返回内容');
-    }
-    final message = choices.first;
-    final content = message is Map
-        ? (message['message'] is Map
-              ? (message['message'] as Map)['content']
-              : null)
-        : null;
-    if (content is! String || content.trim().isEmpty) {
-      throw const AiCopyException('接口没有返回内容');
-    }
-    return content;
-  }
-
-  static String? _errorMessage(Object? data) {
-    if (data is! Map) return null;
-    final error = data['error'];
-    if (error is Map && error['message'] is String) {
-      return '接口报错：${error['message']}';
-    }
-    return null;
-  }
-
-  static String _describe(DioException e) => switch (e.type) {
-    DioExceptionType.connectionTimeout ||
-    DioExceptionType.sendTimeout ||
-    DioExceptionType.receiveTimeout => '接口响应超时',
-    DioExceptionType.badResponse => _describeBadResponse(e),
-    DioExceptionType.connectionError => '无法连接接口，请检查地址和网络',
-    DioExceptionType.badCertificate => '接口证书无效',
-    DioExceptionType.cancel => '请求已取消',
-    _ => '请求失败：${e.message ?? '未知错误'}',
-  };
-
-  static String _describeBadResponse(DioException e) {
-    final status = e.response?.statusCode;
-    final detail = _errorMessage(e.response?.data);
-    return detail == null ? '接口报错：HTTP $status' : '$detail（HTTP $status）';
   }
 
   static void _writeCache(String bvid, AiCopyResult result) {

@@ -273,6 +273,7 @@ abstract final class LocalCacheKey {
       blackMids = 'blackMids',
       userTags = 'userTags',
       aiCopyCache = 'aiCopyCache',
+      aiAccountCache = 'aiAccountCache',
       danmakuFilterRules = 'danmakuFilterRules',
       mixinKey = 'mixinKey',
       timeStamp = 'timeStamp';
