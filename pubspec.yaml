@@ -98,6 +98,7 @@ dependencies:
       url: https://github.com/bggRGjQaUbCoE/flutter_html.git
       ref: dev
   flutter_inappwebview: ^6.1.5
+  flutter_rust_bridge: 2.13.0
   flutter_smart_dialog:
     git:
       url: https://github.com/bggRGjQaUbCoE/flutter_smart_dialog.git
@@ -152,6 +153,8 @@ dependencies:
   permission_handler_android: ^14.0.0
   permission_handler_apple: ^9.4.7
   permission_handler_platform_interface: ^4.4.0
+  pili_net:
+    path: rust_builder
   pretty_qr_code: ^3.3.0
   protobuf: ^6.0.0
   re_highlight: ^0.0.3

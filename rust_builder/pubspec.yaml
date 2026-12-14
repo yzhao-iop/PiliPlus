@@ -1,0 +1,21 @@
+name: pili_net
+description: "Builds the pili_net Rust crate for Flutter"
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+  flutter: '>=3.3.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  # Only Android is wired up in Phase 0. iOS, macOS, Windows and Linux are
+  # Phase 2 (docs/rust-network-core.md); declaring them here would make those
+  # CI jobs require a Rust toolchain before the code is ready.
+  plugin:
+    platforms:
+      android:
+        ffiPlugin: true
