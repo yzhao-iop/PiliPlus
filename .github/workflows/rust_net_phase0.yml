@@ -56,8 +56,10 @@ jobs:
               with:
                   targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
 
+            # flutter_rust_bridge_codegen shells out to cargo-expand, and the
+            # taiki-e shorthand has no tag for it, so build it from source.
             - name: Install cargo-expand
-              uses: taiki-e/install-action@cargo-expand
+              run: cargo install cargo-expand --locked
 
             - name: Install flutter_rust_bridge_codegen
               run: |
