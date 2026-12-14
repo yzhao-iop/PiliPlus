@@ -125,7 +125,7 @@ A 层的落地方式: 新增 `showGlassSelectMenu`, 签名与 `SelectDialog` 对
 - 菜单与弹层 `MorphSpeed.fast`, 对话框入场 320 ms
 - 每个 wrapper 在玻璃关闭时必须回退 Material 原件
 - 新表面必须跟随透明度滑杆: 在 `GlassEffect.revision` 上重建, 不预解析 optics
-- 播放器控件, 内容卡片, AppBar 不加玻璃
+- 播放器控件, 内容卡片, AppBar 不加玻璃; 例外是「听视频」页, 它背后没有视频画面, 进度条, 时间与传输键合并为一块玻璃底板
 
 ## 5. 不做的事
 

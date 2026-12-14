@@ -26,8 +26,19 @@ class DynamicsTabController
   @override
   void onInit() {
     super.onInit();
+    DynamicsDataModel.filterRevision.addListener(_onFilterChanged);
     queryData();
   }
+
+  @override
+  void onClose() {
+    DynamicsDataModel.filterRevision.removeListener(_onFilterChanged);
+    super.onClose();
+  }
+
+  /// The ban-word list decides what a fetch keeps, so a list that is already
+  /// loaded has to be fetched again to drop the items it now rejects.
+  void _onFilterChanged() => onReload();
 
   @override
   Future<void> onRefresh() {

@@ -614,19 +614,39 @@ Future<void> showVoteDialog(
   final voteInfo = await DynamicsHttp.voteInfo(voteId);
   if (context.mounted) {
     if (voteInfo case Success(:final response)) {
-      showDialog(
+      showGlassDialog(
         context: context,
-        builder: (context) => Dialog(
-          constraints: const BoxConstraints(minWidth: 280, maxWidth: 625),
-          child: Padding(
-            padding: const .all(24),
-            child: VotePanel(
-              voteInfo: response,
-              onVote: (votes, anonymous) => DynamicsHttp.doVote(
-                voteId: voteId,
-                votes: votes.toList(),
-                anonymous: anonymous,
-                dynamicId: dynamicId,
+        builder: (context) => GlassAdaptive(
+          material: (context) => Dialog(
+            constraints: const BoxConstraints(minWidth: 280, maxWidth: 625),
+            child: Padding(
+              padding: const .all(24),
+              child: VotePanel(
+                voteInfo: response,
+                onVote: (votes, anonymous) => DynamicsHttp.doVote(
+                  voteId: voteId,
+                  votes: votes.toList(),
+                  anonymous: anonymous,
+                  dynamicId: dynamicId,
+                ),
+              ),
+            ),
+          ),
+          glass: (context) => GlassAlertDialog(
+            contentPadding: EdgeInsets.zero,
+            // The panel keeps its own title and 投票 button, so the platter
+            // only supplies the window; the width matches the Material cap.
+            constraints: const BoxConstraints.tightFor(width: 625),
+            content: Padding(
+              padding: const .all(24),
+              child: VotePanel(
+                voteInfo: response,
+                onVote: (votes, anonymous) => DynamicsHttp.doVote(
+                  voteId: voteId,
+                  votes: votes.toList(),
+                  anonymous: anonymous,
+                  dynamicId: dynamicId,
+                ),
               ),
             ),
           ),

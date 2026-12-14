@@ -30,7 +30,9 @@
 
 ## Changes in This Repository
 
-- **Liquid glass**: Reworked the interface material with [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets). Dialogs, bottom sheets, page chrome, switches, popup menus, search fields, follow buttons and pull-to-refresh share one glass implementation, so changing the shared widget updates the whole app; translucency and highlights are tuned to keep text readable, and the effect can be turned off in settings.
+- **Liquid glass**: Reworked the interface material with [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets). Dialogs, bottom sheets, page chrome, switches, popup menus, search fields, follow buttons and pull-to-refresh share one glass implementation, so changing the shared widget updates the whole app; translucency and highlights are tuned to keep text readable, and the effect can be turned off in settings. The audio-only page, the settings search, the account switcher and the settings popovers use the same glass surfaces, with type weight and ink chosen per light and dark mode.
+- **AI copy detection**: The video page's overflow menu can score a title and description through any OpenAI-compatible endpoint (0-100) with a written reason, cached per BV id; a hit can tag the uploader as suspected AI copy. The endpoint, model and API key are set in settings, the key never leaves the device, and local models such as Ollama need none; a settings row explains what the check does, when it runs and what it sends.
+- **Comment tags**: Blocking a commenter can record a reason (ad, scam, AI comment, suspected AI copy or other); the blocklist page colors entries by tag and can filter to one.
 - **SponsorBlock**: Adapted to the community-maintained [BilibiliSponsorBlock](https://github.com/yingluom/BilibiliSponsorBlock). The legacy bsbsb.top/bsbsb.cc service is discontinued and is migrated automatically; install tokens now use UUID format, and segments from bound reposted videos can be merged. The SponsorBlock settings page can import the community's public historical snapshot ([data-2026-11-22](https://github.com/yingluom/BilibiliSponsorBlock/releases/tag/data-2026-11-22), CC BY-NC-SA 4.0) into a local index that is merged with online results, so historical segments still skip when the server is unreachable.
 - **Comment anti-fraud check**: When the external "哔哩发评反诈" app is missing or fails to launch, the app now reports the reason and falls back to the built-in check instead of doing nothing; sourceId passing is fixed for video, article and dynamic pages.
 
@@ -53,6 +55,7 @@
   - Multiple accounts, Cookie login, Geetest and SMS login on Windows/macOS
   - Profile editing: avatar, username, signature, gender and birthday
   - Watch history, Watch Later, favorites, offline cache
+  - Blocklist entries colored and filtered by tag
   - WebDAV backup and restore
 
 - **Dynamics**
@@ -86,6 +89,7 @@
   - Commenter identity badges, comment like/dislike, image comments, save comment, unpin/pin comment, notes
   - Viewing and saving note images in comments
   - Reporting users, comments, videos and dynamics
+  - AI copy detection with a suspected-AI tag for uploaders
   - Interactive videos, classroom videos, polls
 
 - **Live**
@@ -115,11 +119,14 @@
   - Light, dark and system theme with dynamic color
   - Quality, audio and decoder presets, image quality
   - Haptic feedback, high refresh rate, landscape adaptation
+  - AI endpoint, model and API key settings (OpenAI-compatible, local models supported)
   - Comment anti-fraud check
 
 ## Download
 
 Download a build from [Releases](https://github.com/yzhao-iop/PiliPlus/releases), or clone the repository and build it locally.
+
+Android builds ship as three APKs (arm64-v8a, armeabi-v7a and x86_64); iOS ships an unsigned IPA that needs to be signed before installing.
 
 This repository has used its own version line since 1.0.0, independent of upstream.
 

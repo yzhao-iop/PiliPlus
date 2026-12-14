@@ -1317,25 +1317,38 @@ Future<void> _showMsgUnReadDialog(
 
 /// The colour picker, expanded out of its row.
 ///
-/// The picker itself is unchanged: it still applies each colour immediately
-/// and still asks before a colour that dark, so the popover only changes where
-/// the surface comes from.
-class _ReduceColorPopoverBody extends StatelessWidget {
+/// The picker draws only its sliders here and the popover's own 确定 commits
+/// the colour, so dismissing the card by tapping outside leaves the stored
+/// colour alone. The picker's built-in row would close with `Get.back()`,
+/// which dismisses the settings page rather than the popover.
+class _ReduceColorPopoverBody extends StatefulWidget {
   const _ReduceColorPopoverBody({required this.close, required this.setState});
 
   final VoidCallback close;
   final VoidCallback setState;
 
   @override
+  State<_ReduceColorPopoverBody> createState() =>
+      _ReduceColorPopoverBodyState();
+}
+
+class _ReduceColorPopoverBodyState extends State<_ReduceColorPopoverBody> {
+  Color? _preview;
+
+  @override
   Widget build(BuildContext context) {
     return GlassDialogBody(
       title: 'Color Picker',
-      onConfirm: close,
+      onConfirm: () {
+        _applyReduceLuxColor(context, _preview, widget.setState);
+        widget.close();
+      },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: SlideColorPicker(
           color: Pref.reduceLuxColor ?? Colors.white,
-          onChanged: (color) => _applyReduceLuxColor(context, color, setState),
+          showActions: false,
+          onPreview: (color) => _preview = color,
         ),
       ),
     );
@@ -1403,21 +1416,28 @@ void _showReduceColorDialog(
             onChanged: onColorChanged,
           ),
         ),
-        glass: (context) => GlassAlertDialog(
-          clipBehavior: Clip.hardEdge,
-          contentPadding: EdgeInsets.zero,
-          content: GlassDialogBody(
-            title: 'Color Picker',
-            onConfirm: Get.back,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SlideColorPicker(
-                color: reduceLuxColor ?? Colors.white,
-                onChanged: onColorChanged,
+        glass: (_) {
+          var preview = reduceLuxColor;
+          return GlassAlertDialog(
+            clipBehavior: Clip.hardEdge,
+            contentPadding: EdgeInsets.zero,
+            content: GlassDialogBody(
+              title: 'Color Picker',
+              onConfirm: () {
+                Get.back();
+                _applyReduceLuxColor(context, preview, setState);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: SlideColorPicker(
+                  color: reduceLuxColor ?? Colors.white,
+                  showActions: false,
+                  onPreview: (color) => preview = color,
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       );
     },
   );

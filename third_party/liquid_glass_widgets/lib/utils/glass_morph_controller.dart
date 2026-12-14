@@ -68,6 +68,21 @@ class GlassMorphController extends ChangeNotifier {
     _speed = speed;
   }
 
+  /// Half-diagonal of the surface being morphed, in logical pixels, or `null`
+  /// when the caller does not know it.
+  ///
+  /// Every morph runs on one calibrated spring, so a surface twice as tall
+  /// travels twice as far in the same time and reads as opening faster: the
+  /// eye judges speed by pixels per second, not by normalised progress. Given
+  /// the extent, the spring is stretched so larger surfaces keep roughly the
+  /// same pixel speed. Set it before [open]; the close inherits it.
+  void setMorphExtent(double? extent) {
+    if (extent == _morphExtent) return;
+    _morphExtent = extent;
+  }
+
+  double? _morphExtent;
+
   /// Visual shape style of the morph transition.
   final MorphStyle style;
 
@@ -339,8 +354,15 @@ class GlassMorphController extends ChangeNotifier {
 
   SpringDescription get _effectiveSpring {
     final base = _baseSpring;
-    final scale = _durationScale;
-    if (scale == 0.0 || scale == 1.0) return base;
+    // Reduced motion and the instant profile must stay instant, whatever the
+    // surface size asks for.
+    if (_isInstantProfile) return base;
+    final speed = _durationScale;
+    // `0` collapses the morph into a single frame, so the size stretch must
+    // not turn that setting into a very slow spring.
+    if (speed == 0.0) return base;
+    final scale = speed * _sizeStretch;
+    if (scale == 1.0) return base;
     // Stretching the duration by `scale` while keeping the damping ratio:
     // ω₀ ∝ √k, so stiffness / scale² and damping / scale.
     return SpringDescription(
@@ -348,6 +370,23 @@ class GlassMorphController extends ChangeNotifier {
       stiffness: base.stiffness / (scale * scale),
       damping: base.damping / scale,
     );
+  }
+
+  /// Half-diagonal of a surface at the size the springs are calibrated for,
+  /// in logical pixels — roughly a 400 x 400 menu.
+  static const double _referenceExtent = 283.0;
+
+  /// Longest stretch, so a very tall surface still feels responsive.
+  static const double _maxSizeStretch = 1.45;
+
+  /// How much longer the morph runs because the surface is large.
+  ///
+  /// Small surfaces are left exactly as calibrated; only the ones that would
+  /// otherwise cover their distance in the same fixed time are stretched.
+  double get _sizeStretch {
+    final extent = _morphExtent;
+    if (extent == null || extent <= _referenceExtent) return 1.0;
+    return (extent / _referenceExtent).clamp(1.0, _maxSizeStretch).toDouble();
   }
 
   SpringDescription get _baseSpring {

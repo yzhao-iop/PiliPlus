@@ -39,6 +39,7 @@ abstract final class BanWordUtils {
     final regex = RegExp(next, caseSensitive: false);
     DynamicsDataModel.banWordForDyn = regex;
     DynamicsDataModel.enableFilter = regex.pattern.isNotEmpty;
+    DynamicsDataModel.filterRevision.value++;
     return true;
   }
 

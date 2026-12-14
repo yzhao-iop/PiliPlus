@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/skeleton/msg_feed_top.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
+import 'package:PiliPlus/common/widgets/dialog/user_tag_dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/glass_fab.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
@@ -15,11 +16,13 @@ import 'package:PiliPlus/common/widgets/view_sliver_safe_area.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
 import 'package:PiliPlus/models/common/image_type.dart';
+import 'package:PiliPlus/models/common/user_tag.dart';
 import 'package:PiliPlus/models_new/blacklist/list.dart';
 import 'package:PiliPlus/pages/blacklist/controller.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
+import 'package:PiliPlus/utils/user_tag_store.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -49,6 +52,9 @@ class _BlackListPageState extends State<BlackListPage>
   late final TabController _tabController;
   final _blackListController = Get.put(BlackListController());
   late EdgeInsets padding;
+
+  UserTag? _tagFilter;
+  bool _untaggedOnly = false;
 
   @override
   void initState() {
@@ -166,6 +172,7 @@ class _BlackListPageState extends State<BlackListPage>
   }
 
   Widget get _local {
+    final mids = _filteredMids;
     return ScaffoldLayout(
       fab: Padding(
         padding: .only(
@@ -212,49 +219,132 @@ class _BlackListPageState extends State<BlackListPage>
           ],
         ),
       ),
-      body: CustomScrollView(
-        key: const PageStorageKey(_BlockType.local),
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          ViewSliverSafeArea(
-            bottom: 180,
-            sliver: SliverPadding(
-              padding: const .fromLTRB(12, 12, 12, 0),
-              sliver: SliverFixedWrap(
-                spacing: 8,
-                runSpacing: 8,
-                mainAxisExtent: 30,
-                delegate: SliverChildBuilderDelegate(
-                  addAutomaticKeepAlives: false,
-                  addRepaintBoundaries: false,
-                  childCount: _blackListController.blackMids.length,
-                  (context, index) {
-                    final mid = _blackListController.blackMids.elementAt(index);
-                    return SearchText(
-                      text: mid.toString(),
-                      onTap: (mid) => Get.toNamed('/member?mid=$mid'),
-                      onLongPress: (_) => showConfirmDialog(
-                        context: context,
-                        title: const Text('确定移除该用户？'),
-                        onConfirm: () {
-                          _blackListController.blackMids.remove(mid);
-                          setState(() {});
+      body: Column(
+        children: [
+          _buildTagFilter(),
+          Expanded(
+            child: CustomScrollView(
+              key: const PageStorageKey(_BlockType.local),
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                ViewSliverSafeArea(
+                  bottom: 180,
+                  sliver: SliverPadding(
+                    padding: const .fromLTRB(12, 12, 12, 0),
+                    sliver: SliverFixedWrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      mainAxisExtent: 30,
+                      delegate: SliverChildBuilderDelegate(
+                        addAutomaticKeepAlives: false,
+                        addRepaintBoundaries: false,
+                        childCount: mids.length,
+                        (context, index) {
+                          final mid = mids[index];
+                          final tag = UserTagStore.of(mid)?.tag;
+                          return SearchText(
+                            text: mid.toString(),
+                            onTap: (mid) => Get.toNamed('/member?mid=$mid'),
+                            onLongPress: (_) => _editTag(context, mid),
+                            height: 1,
+                            maxLines: 1,
+                            fontSize: 14,
+                            overflow: .ellipsis,
+                            padding: const .fromLTRB(11, 8, 11, 0),
+                            bgColor: tag?.color.withValues(alpha: .14),
+                            textColor: tag?.color,
+                          );
                         },
                       ),
-                      height: 1,
-                      maxLines: 1,
-                      fontSize: 14,
-                      overflow: .ellipsis,
-                      padding: const .fromLTRB(11, 8, 11, 0),
-                    );
-                  },
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ],
       ),
     );
+  }
+
+  List<int> get _filteredMids {
+    final all = _blackListController.blackMids;
+    if (_untaggedOnly) {
+      return [
+        for (final mid in all)
+          if (!UserTagStore.tags.containsKey(mid)) mid,
+      ];
+    }
+    final filter = _tagFilter;
+    if (filter == null) {
+      return all.toList();
+    }
+    return [
+      for (final mid in all)
+        if (UserTagStore.of(mid)?.tag == filter) mid,
+    ];
+  }
+
+  Widget _buildTagFilter() {
+    return SizedBox(
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const .symmetric(horizontal: 12, vertical: 6),
+        children: [
+          _filterChip(
+            '全部',
+            _tagFilter == null && !_untaggedOnly,
+            () => setState(() {
+              _tagFilter = null;
+              _untaggedOnly = false;
+            }),
+          ),
+          for (final tag in UserTag.values)
+            _filterChip(
+              tag.label,
+              _tagFilter == tag,
+              () => setState(() {
+                _tagFilter = tag;
+                _untaggedOnly = false;
+              }),
+            ),
+          _filterChip(
+            '未标记',
+            _untaggedOnly,
+            () => setState(() {
+              _tagFilter = null;
+              _untaggedOnly = true;
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filterChip(String label, bool selected, VoidCallback onTap) {
+    return Padding(
+      padding: const .only(right: 8),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) => onTap(),
+      ),
+    );
+  }
+
+  Future<void> _editTag(BuildContext context, int mid) async {
+    final tag = await showUserTagPicker(
+      context: context,
+      mid: mid,
+      onUnblock: () {
+        UserTagStore.unblock(mid);
+        setState(() {});
+      },
+    );
+    if (tag == null) return;
+    UserTagStore.tag(mid, tag);
+    setState(() {});
   }
 
   Widget _buildBody(LoadingState<List<BlackListItem>?> loadingState) {
@@ -307,6 +397,9 @@ class _BlackListPageState extends State<BlackListPage>
                           item.mid,
                         );
                         if (mounted && removed) {
+                          if (item.mid case final mid?) {
+                            UserTagStore.untag(mid);
+                          }
                           if (_blackListController.blackMids.remove(item.mid)) {
                             setState(() {});
                           }

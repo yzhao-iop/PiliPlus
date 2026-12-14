@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:PiliPlus/common/widgets/glass_typography.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -165,8 +166,11 @@ GlassMenuLayout buildGlassMenu<T>(
   final boldText = MediaQuery.boldTextOf(context);
   // Rows render with the menu's title style, so measure with it too; the
   // inherited style is a different size and would under-fit every platter.
-  var style = DefaultTextStyle.of(context).style.merge(
-    const TextStyle(fontSize: GlassOverlayMetrics.titleSize),
+  var style = GlassTypography.primary(
+    context,
+    DefaultTextStyle.of(
+      context,
+    ).style.merge(const TextStyle(fontSize: GlassOverlayMetrics.titleSize)),
   );
   if (boldText) {
     style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
@@ -224,6 +228,7 @@ GlassMenuLayout buildGlassMenu<T>(
     } else if (entry is PopupMenuItem<T>) {
       items.add(
         _glassItem(
+          context,
           entry,
           initialValue,
           onSelected,
@@ -237,6 +242,7 @@ GlassMenuLayout buildGlassMenu<T>(
 }
 
 Widget _glassItem<T>(
+  BuildContext context,
   PopupMenuItem<T> entry,
   T? initialValue,
   void Function(T value) onSelected, {
@@ -263,7 +269,10 @@ Widget _glassItem<T>(
         ? GlassOverlayMetrics.rowHeight
         : GlassOverlayMetrics.rowHeight + 16,
     maxLines: maxLines,
-    titleStyle: const TextStyle(fontSize: GlassOverlayMetrics.titleSize),
+    titleStyle: GlassTypography.primary(
+      context,
+      const TextStyle(fontSize: GlassOverlayMetrics.titleSize),
+    ),
     enabled: entry.enabled,
     isSelected: selected,
     semanticsSelected: initialValue == null ? null : selected,

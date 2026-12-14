@@ -263,9 +263,15 @@ class _GlassMenuState extends State<GlassMenu> with TickerProviderStateMixin {
       // AnimatedBuilder in build() already listens to _morphController.animation,
       // so calling setState() here would double-rebuild the entire menu on every
       // morph tick. Only settle/hide the overlay when the morph finishes.
+      // The status alone is not enough: at a duration scale of 0 the spring is
+      // skipped and the endpoint is assigned directly, and an unbounded
+      // controller reports `forward` for every direct assignment. Without the
+      // ticker check that close never settles, so the overlay stays mounted
+      // and the next open is refused as already-open.
       if (_overlayController.isShowing &&
           !_morphController.isShowing &&
-          _morphController.status != AnimationStatus.forward) {
+          (_morphController.status != AnimationStatus.forward ||
+              !_morphController.animation.isAnimating)) {
         if (SchedulerBinding.instance.schedulerPhase ==
             SchedulerPhase.persistentCallbacks) {
           SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -949,6 +955,12 @@ class _GlassMenuState extends State<GlassMenu> with TickerProviderStateMixin {
     if (!_overlayController.isShowing) {
       _overlayController.show();
     }
+    // A taller menu covers more pixels in the same calibrated spring, which
+    // reads as opening faster than a short one; hand the controller its
+    // extent so only the large menus get a stretched spring.
+    _morphController.setMorphExtent(
+      Offset(widget.menuWidth.toDouble(), menuHeight).distance / 2,
+    );
     // GlassMorphController.open() uses 0.0 velocity — spring starts from rest
     // for a clean, smooth teardrop expansion with no artificial kick.
     _morphController.open();

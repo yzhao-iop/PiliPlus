@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:PiliPlus/common/widgets/glass_typography.dart';
 import 'package:flutter/gestures.dart' show GestureBinding, PointerDownEvent;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:liquid_glass_widgets/utils/glass_motion.dart';
@@ -224,11 +225,13 @@ class GlassAlertDialog extends StatelessWidget {
               bottom: content == null ? 20 : 0,
             ),
         child: DefaultTextStyle(
-          style:
-              titleTextStyle ??
-              dialogTheme.titleTextStyle ??
-              theme.textTheme.headlineSmall ??
-              const TextStyle(),
+          style: GlassTypography.platterTitle(
+            context,
+            titleTextStyle ??
+                dialogTheme.titleTextStyle ??
+                theme.textTheme.headlineSmall ??
+                const TextStyle(),
+          ),
           textAlign: icon == null ? TextAlign.start : TextAlign.center,
           child: Semantics(
             namesRoute: false,
@@ -251,11 +254,13 @@ class GlassAlertDialog extends StatelessWidget {
               bottom: 24,
             ),
         child: DefaultTextStyle(
-          style:
-              contentTextStyle ??
-              dialogTheme.contentTextStyle ??
-              theme.textTheme.bodyMedium ??
-              const TextStyle(),
+          style: GlassTypography.body(
+            context,
+            contentTextStyle ??
+                dialogTheme.contentTextStyle ??
+                theme.textTheme.bodyMedium ??
+                const TextStyle(),
+          ),
           child: Semantics(
             container: true,
             explicitChildNodes: true,
@@ -525,7 +530,7 @@ Widget _glassDialogPlatter({
     // opened without a touch (a shortcut, a controller) simply fades up where
     // it lands.
     child: _GlassDialogEntrance(
-      builder: (context, animation) => Dialog(
+      builder: (context, animation, onPlatterSize) => Dialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         shadowColor: Colors.transparent,
@@ -542,7 +547,7 @@ Widget _glassDialogPlatter({
           animation: animation,
           scaleFrom: 1.0,
           contentSigma: 6.0,
-          child: platter,
+          child: _PlatterExtent(onExtent: onPlatterSize, child: platter),
         ),
       ),
     ),
@@ -552,29 +557,73 @@ Widget _glassDialogPlatter({
 /// Grows a dialog out of the point that was last touched.
 ///
 /// Material's dialog route is a plain cross-fade, which reads as the platter
-/// simply popping into the middle of the screen. This travels from the touch
-/// point to the dialog's resting place while scaling up, so the window appears
-/// to come from the row that opened it.
+/// simply popping into the middle of the screen. This scales the platter up
+/// from 65 % and drifts it a short way toward the touch, so the window appears
+/// to come from the row that opened it while still opening in place: the
+/// travel is capped at [_GlassDialogEntranceState._maxTravel], because a
+/// trigger in a screen corner is otherwise half a display away and the dialog
+/// would look like it flies in from the edge.
 ///
 /// It reads the route's own animation rather than owning a controller, so the
 /// grow and the route's fade are one motion on one clock: [showGlassDialog]
 /// stretches that animation to [GlassMotion.dialogRiseDuration] while the
 /// effect is on, and a dialog pushed by anything else simply inherits that
 /// route's timing.
+///
+/// The grow is normalised by the platter's own size: every dialog runs on the
+/// same 333 ms clock, so a grow of a fixed percentage moves a tall platter's
+/// corners several times further than a short one's in the same time, and the
+/// tall one reads as snapping open while the short one looks smooth. Holding
+/// the corner travel constant instead keeps the perceived speed the same at
+/// any size, which is also what iOS does — large panels barely scale.
 class _GlassDialogEntrance extends StatefulWidget {
   const _GlassDialogEntrance({required this.builder});
 
-  final Widget Function(BuildContext context, Animation<double> animation)
-      builder;
+  final Widget Function(
+    BuildContext context,
+    Animation<double> animation,
+    ValueChanged<Size> onPlatterSize,
+  ) builder;
 
   @override
   State<_GlassDialogEntrance> createState() => _GlassDialogEntranceState();
 }
 
 class _GlassDialogEntranceState extends State<_GlassDialogEntrance> {
+  /// Longest distance the platter drifts toward the touch that opened it.
+  ///
+  /// A dialog comes to rest in the middle of the screen, so the touch is only
+  /// a hint of where it came from. A button in a screen corner sits half a
+  /// display away from that resting place, and travelling the whole distance
+  /// reads as the window flying in from the edge rather than opening in place.
+  static const double _maxTravel = 48.0;
+
+  /// Corner travel the grow is tuned to, in logical pixels.
+  ///
+  /// The 35 % grow was tuned on the 320 x 280 alert platter, whose corners sit
+  /// 213 px from the centre, so this is what that platter's corner covers.
+  static const double _referenceTravel = 74.0;
+
+  /// Bounds on the grow: a tiny platter must still read as arriving, and a
+  /// near-full-screen one must not visibly shrink.
+  static const double _minGrow = 0.06;
+  static const double _maxGrow = 0.35;
+
+  /// Half-diagonal of the laid-out platter, known from the frame after the
+  /// first layout. Until then the reference grow is used, which is exactly the
+  /// old behaviour for the alert-sized platters that make up most dialogs.
+  double? _platterRadius;
+
   /// Fixed at mount: the finger that opened this dialog is the one the
   /// platter grows out of, even if the content rebuilds mid-flight.
   late final Offset? _origin = _DialogTouchOrigin.fresh();
+
+  void _measurePlatter(Size size) {
+    if (size.isEmpty) return;
+    final radius = Offset(size.width, size.height).distance / 2;
+    if (radius <= 0 || radius == _platterRadius) return;
+    setState(() => _platterRadius = radius);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -583,22 +632,76 @@ class _GlassDialogEntranceState extends State<_GlassDialogEntrance> {
         const AlwaysStoppedAnimation<double>(1.0);
     final origin = _origin;
     final centre = MediaQuery.sizeOf(context).center(Offset.zero);
-    final travel = origin == null ? Offset.zero : origin - centre;
+    final travel = origin == null
+        ? Offset.zero
+        : _clampTravel(origin - centre);
+    final radius = _platterRadius;
+    final grow = radius == null
+        ? _maxGrow
+        : (_referenceTravel / radius).clamp(_minGrow, _maxGrow).toDouble();
     return AnimatedBuilder(
       animation: animation,
       // Built once, not per frame: the dialog subtree must not rebuild 60
       // times for one entrance.
-      child: widget.builder(context, animation),
+      child: widget.builder(context, animation, _measurePlatter),
       builder: (context, child) {
-        final t = Curves.easeOutQuart.transform(animation.value);
+        // `showGlassDialog` hands the route an `AnimationStyle` and the route
+        // applies that curve when it creates its animation, so the value is
+        // read as-is — the same value the platter's materialize transition
+        // uses. Curving it again stacked two `easeOutQuart`s into
+        // `1 - (1 - t)^16`, which put ~95 % of the travel in the first 60 ms:
+        // invisible on a short platter, a hard snap on a tall one.
+        final t = animation.value;
         // Scaling the full-screen `Dialog` box scales the centred platter
         // about the screen centre, which is where it comes to rest.
         return Transform.translate(
           offset: travel * (1 - t),
-          child: Transform.scale(scale: 0.65 + 0.35 * t, child: child!),
+          child: Transform.scale(scale: 1 - grow * (1 - t), child: child!),
         );
       },
     );
+  }
+
+  static Offset _clampTravel(Offset delta) {
+    final distance = delta.distance;
+    if (distance <= _maxTravel) return delta;
+    return delta * (_maxTravel / distance);
+  }
+}
+
+/// Reports the laid-out size of its child one frame after laying it out.
+///
+/// The entrance sits above the platter and needs its extent to size the grow,
+/// but a dialog's size only exists once the route has laid it out. The report
+/// therefore arrives one frame late, which the materialize effect hides: the
+/// glass is still at zero visibility on the frame the correction lands.
+class _PlatterExtent extends StatefulWidget {
+  const _PlatterExtent({required this.onExtent, required this.child});
+
+  final ValueChanged<Size> onExtent;
+  final Widget child;
+
+  @override
+  State<_PlatterExtent> createState() => _PlatterExtentState();
+}
+
+class _PlatterExtentState extends State<_PlatterExtent> {
+  /// The entrance is a one-shot, so only the size it starts from matters. A
+  /// platter that later grows (an `AnimatedSize` inside the dialog) would
+  /// otherwise rebuild the whole dialog subtree on every frame of that grow.
+  bool _reported = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_reported) return widget.child;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _reported) return;
+      final size = context.size;
+      if (size == null || size.isEmpty) return;
+      _reported = true;
+      widget.onExtent(size);
+    });
+    return widget.child;
   }
 }
 

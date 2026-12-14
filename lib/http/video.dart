@@ -38,6 +38,7 @@ import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/subtitle_utils.dart';
+import 'package:PiliPlus/utils/user_tag_store.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:PiliPlus/utils/wbi_sign.dart';
 import 'package:dio/dio.dart';
@@ -750,6 +751,7 @@ abstract final class VideoHttp {
       } else if (act == 6) {
         // unblock
         Pref.removeBlackMid(mid);
+        UserTagStore.untag(mid);
       }
       return const Success(null);
     } else {

@@ -33,6 +33,38 @@ Future<String?> showSponsorBlockServerPicker(
   ),
 );
 
+/// The same picker, laid out for the settings popover that grows out of the
+/// 服务器地址 row.
+///
+/// The probe and validation logic is shared with the dialog; only the surface
+/// it is drawn on differs, so the two can never disagree about which
+/// addresses are offered.
+class SponsorBlockServerPickerPopover extends StatelessWidget {
+  const SponsorBlockServerPickerPopover({
+    super.key,
+    required this.current,
+    required this.onSelected,
+    required this.close,
+    this.allowDisable = false,
+  });
+
+  final String current;
+  final bool allowDisable;
+  final ValueChanged<String> onSelected;
+  final VoidCallback close;
+
+  @override
+  Widget build(BuildContext context) {
+    return _ServerPickerDialog(
+      current: current,
+      allowDisable: allowDisable,
+      popover: true,
+      onSelected: onSelected,
+      close: close,
+    );
+  }
+}
+
 class _Preset {
   const _Preset(this.name, this.url);
 
@@ -62,11 +94,29 @@ class _ServerPickerDialog extends StatefulWidget {
     required this.current,
     required this.allowDisable,
     this.titleStyle,
+    this.popover = false,
+    this.onSelected,
+    this.close,
   });
 
   final String current;
   final bool allowDisable;
   final TextStyle? titleStyle;
+
+  /// Whether the picker is drawn inside a settings popover instead of a
+  /// dialog.
+  ///
+  /// The sponsor page opens every row's control as a platter that grows out
+  /// of the row, so this picker has to be able to live inside one; a dialog
+  /// route would fade in over the page and read as a different kind of
+  /// control.
+  final bool popover;
+
+  /// The chosen address, used in popover mode.
+  final ValueChanged<String>? onSelected;
+
+  /// Dismisses the popover, used in popover mode.
+  final VoidCallback? close;
 
   @override
   State<_ServerPickerDialog> createState() => _ServerPickerDialogState();
@@ -161,7 +211,7 @@ class _ServerPickerDialogState extends State<_ServerPickerDialog> {
         : _selected;
     if (value.isEmpty) {
       if (widget.allowDisable) {
-        Navigator.pop(context, '');
+        _finish('');
         return;
       }
       SmartDialog.showToast('请输入服务器地址');
@@ -171,11 +221,30 @@ class _ServerPickerDialogState extends State<_ServerPickerDialog> {
       SmartDialog.showToast('地址需以 http:// 或 https:// 开头');
       return;
     }
-    Navigator.pop(context, value);
+    _finish(value);
+  }
+
+  /// Returns the chosen address, either as a dialog result or to the row that
+  /// grew the popover.
+  void _finish(String value) {
+    if (widget.popover) {
+      widget.onSelected?.call(value);
+      widget.close?.call();
+    } else {
+      Navigator.pop(context, value);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.popover) {
+      return GlassDialogBody(
+        title: '服务器地址',
+        onCancel: widget.close,
+        onConfirm: _confirm,
+        child: _body(context, glass: true),
+      );
+    }
     return GlassAdaptive(
       material: _materialDialog,
       glass: _glassDialog,

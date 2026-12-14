@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
@@ -127,44 +129,56 @@ class _PopularSeriesPageState extends State<PopularSeriesPage> with GridMixin {
         final controller = ScrollController(
           initialScrollOffset: max(0, currIndex * 44 + 34 - width / 2),
         );
-        showDialog(
-          context: context,
-          builder: (context) => Dialog(
-            clipBehavior: Clip.hardEdge,
-            child: SizedBox(
-              width: width,
-              height: width,
-              child: ListView.builder(
-                controller: controller,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                itemCount: seriesList.length,
-                itemExtent: 44,
-                itemBuilder: (context, index) {
-                  final item = seriesList[index];
-                  final isCurr = index == currIndex;
-                  return ListTile(
-                    dense: true,
-                    minTileHeight: 44,
-                    enabled: !isCurr,
-                    onTap: () {
-                      Get.back();
-                      if (!isCurr) {
-                        _controller
-                          ..number = item.number!
-                          ..onReload();
-                      }
-                    },
-                    title: Text(
-                      item.name!,
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                    trailing: isCurr ? const Icon(Icons.check, size: 20) : null,
-                    contentPadding: const EdgeInsetsGeometry.symmetric(
-                      horizontal: 16,
-                    ),
-                  );
+        final list = SizedBox(
+          width: width,
+          height: width,
+          child: ListView.builder(
+            controller: controller,
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            itemCount: seriesList.length,
+            itemExtent: 44,
+            itemBuilder: (context, index) {
+              final item = seriesList[index];
+              final isCurr = index == currIndex;
+              return ListTile(
+                dense: true,
+                minTileHeight: 44,
+                enabled: !isCurr,
+                onTap: () {
+                  Get.back();
+                  if (!isCurr) {
+                    _controller
+                      ..number = item.number!
+                      ..onReload();
+                  }
                 },
+                title: Text(
+                  item.name!,
+                  style: const TextStyle(fontSize: 14),
+                ),
+                trailing: isCurr ? const Icon(Icons.check, size: 20) : null,
+                contentPadding: const EdgeInsetsGeometry.symmetric(
+                  horizontal: 16,
+                ),
+              );
+            },
+          ),
+        );
+        showGlassDialog(
+          context: context,
+          builder: (context) => GlassAdaptive(
+            material: (context) => Dialog(
+              clipBehavior: Clip.hardEdge,
+              child: list,
+            ),
+            glass: (context) => GlassAlertDialog(
+              clipBehavior: Clip.hardEdge,
+              contentPadding: EdgeInsets.zero,
+              constraints: BoxConstraints.tightFor(
+                width: width,
+                height: width,
               ),
+              content: list,
             ),
           ),
         ).whenComplete(controller.dispose);

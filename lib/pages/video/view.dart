@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
+import 'package:PiliPlus/common/widgets/dialog/ai_copy_dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/glass_popover_trigger.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
@@ -22,6 +23,7 @@ import 'package:PiliPlus/common/widgets/sliver/video_header.dart';
 import 'package:PiliPlus/common/widgets/svg/play_icon.dart';
 import 'package:PiliPlus/models/common/episode_panel_type.dart';
 import 'package:PiliPlus/models/common/pgc_episode_type.dart';
+import 'package:PiliPlus/models/common/user_tag.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/result.dart';
 import 'package:PiliPlus/models_new/video/video_tag/data.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
@@ -60,6 +62,7 @@ import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart'
     show shutdownTimerService;
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/ai_copy_service.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -72,6 +75,7 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
+import 'package:PiliPlus/utils/user_tag_store.dart';
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, clampDouble;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -1190,6 +1194,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           onTap: videoDetailController.toAudioPage,
           child: const Text('听音频'),
         ),
+      if (videoDetailController.isUgc && AiCopyService.isConfigured)
+        PopupMenuItem(
+          onTap: _aiCopyCheck,
+          child: const Text('AI 检测文案'),
+        ),
       PopupMenuItem(
         onTap: () {
           if (!Accounts.main.isLogin) {
@@ -1202,6 +1211,74 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       ),
     ],
   );
+
+  Future<void> _aiCopyCheck() async {
+    final detail = ugcIntroController.videoDetail.value;
+    final title = detail.title;
+    if (title == null || title.isEmpty) {
+      SmartDialog.showToast('暂未获取到视频标题');
+      return;
+    }
+    final bvid = videoDetailController.bvid;
+    final cached = AiCopyService.cached(bvid);
+    if (cached != null) {
+      await _showAiCopyResult(cached);
+      return;
+    }
+    await _runAiCopyCheck(bvid, title, detail.desc);
+  }
+
+  Future<void> _runAiCopyCheck(String bvid, String title, String? desc) async {
+    SmartDialog.showLoading(msg: 'AI 检测中');
+    try {
+      final result = await AiCopyService.analyze(
+        bvid: bvid,
+        title: title,
+        desc: desc,
+      );
+      SmartDialog.dismiss();
+      if (!mounted) return;
+      await _showAiCopyResult(result);
+    } on AiCopyException catch (e) {
+      SmartDialog.dismiss();
+      SmartDialog.showToast(e.message);
+    } catch (e) {
+      SmartDialog.dismiss();
+      SmartDialog.showToast('AI 检测失败：$e');
+    }
+  }
+
+  Future<void> _showAiCopyResult(AiCopyResult result) async {
+    final owner = ugcIntroController.videoDetail.value.owner;
+    final mid = owner?.mid;
+    final action = await showAiCopyResultDialog(
+      context: context,
+      result: result,
+      ownerName: owner?.name ?? '',
+      canTag: mid != null && UserTagStore.of(mid) == null,
+    );
+    if (!mounted) return;
+    switch (action) {
+      case AiCopyAction.tag:
+        if (mid == null) return;
+        UserTagStore.tag(mid, UserTag.aiCopy);
+        SmartDialog.showToast('已标记为 ${UserTag.aiCopy.label}');
+        break;
+      case AiCopyAction.retry:
+        final detail = ugcIntroController.videoDetail.value;
+        final title = detail.title;
+        if (title != null && title.isNotEmpty) {
+          await _runAiCopyCheck(
+            videoDetailController.bvid,
+            title,
+            detail.desc,
+          );
+        }
+        break;
+      case null:
+        break;
+    }
+  }
 
   Widget plPlayer({
     required double width,

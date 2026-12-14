@@ -219,21 +219,32 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
                           onChanged: onChanged,
                         ),
                       ),
-                      glass: (context) => GlassAlertDialog(
-                        clipBehavior: .hardEdge,
-                        contentPadding: EdgeInsets.zero,
-                        content: GlassDialogBody(
-                          title: 'Color Picker',
-                          onConfirm: Get.back,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: SlideColorPicker(
-                              color: color,
-                              onChanged: onChanged,
+                      // The picker draws only its sliders on glass; the dialog
+                      // body's own 确定 commits, so the two rows cannot stack.
+                      glass: (_) {
+                        var preview = color;
+                        return GlassAlertDialog(
+                          clipBehavior: .hardEdge,
+                          contentPadding: EdgeInsets.zero,
+                          content: GlassDialogBody(
+                            title: 'Color Picker',
+                            onConfirm: () {
+                              Get.back();
+                              onChanged(preview);
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: SlideColorPicker(
+                                color: color,
+                                showActions: false,
+                                onPreview: (value) => preview = value,
+                              ),
                             ),
                           ),
-                        ),
-                      ),
+                        );
+                      },
                     ),
                   );
                 },

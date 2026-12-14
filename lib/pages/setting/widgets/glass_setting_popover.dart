@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:PiliPlus/common/widgets/glass_typography.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:material_ui/material_ui.dart';
@@ -157,16 +158,18 @@ class _GlassDualSliderPopoverState extends State<GlassDualSliderPopover> {
           children: [
             Expanded(
               child: DefaultTextStyle(
-                style: theme.textTheme.labelLarge!.copyWith(
-                  color: theme.colorScheme.outline,
+                style: GlassTypography.secondary(
+                  context,
+                  theme.textTheme.labelLarge,
                 ),
                 child: description,
               ),
             ),
             Text(
               _label(value),
-              style: theme.textTheme.titleSmall!.copyWith(
-                color: theme.colorScheme.primary,
+              style: GlassTypography.accent(
+                context,
+                theme.textTheme.titleSmall,
               ),
             ),
           ],
@@ -395,9 +398,9 @@ class _GlassOrderedMultiSelectPopoverState<T>
     }
     return Text(
       '$pos',
-      style: TextStyle(
-        fontSize: GlassOverlayMetrics.titleSize,
-        color: Theme.of(context).colorScheme.primary,
+      style: GlassTypography.accent(
+        context,
+        const TextStyle(fontSize: GlassOverlayMetrics.titleSize),
       ),
     );
   }
@@ -468,6 +471,7 @@ class GlassTextInputPopover extends StatefulWidget {
     this.keyboardType,
     this.inputFormatters,
     this.autofocus = true,
+    this.obscureText = false,
     this.suffixIcon,
     this.suffixText,
     this.confirmText = '保存',
@@ -493,6 +497,10 @@ class GlassTextInputPopover extends StatefulWidget {
   final TextInputType? keyboardType;
   final List<TextInputFormatter>? inputFormatters;
   final bool autofocus;
+
+  /// Hides the text, for secrets such as an API key.
+  final bool obscureText;
+
   final Widget? suffixIcon;
   final String? suffixText;
   final String confirmText;
@@ -522,7 +530,6 @@ class _GlassTextInputPopoverState extends State<GlassTextInputPopover> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return GlassDialogBody(
       title: widget.title,
       onCancel: widget.close,
@@ -540,9 +547,9 @@ class _GlassTextInputPopoverState extends State<GlassTextInputPopover> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Text(
                   description,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: theme.colorScheme.outline,
+                  style: GlassTypography.secondary(
+                    context,
+                    const TextStyle(fontSize: 13),
                   ),
                 ),
               ),
@@ -556,6 +563,7 @@ class _GlassTextInputPopoverState extends State<GlassTextInputPopover> {
               keyboardType: widget.keyboardType,
               inputFormatters: widget.inputFormatters,
               autofocus: widget.autofocus,
+              obscureText: widget.obscureText,
               suffixIcon: widget.suffixIcon,
               suffixText: widget.suffixText,
               onChanged: widget.onChanged,

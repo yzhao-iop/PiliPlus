@@ -51,6 +51,7 @@ class GlassContextMenuAction extends StatefulWidget {
     this.trailing,
     this.height = 42.0,
     this.enabled = true,
+    this.enableHaptics = true,
   });
 
   /// Primary label or content widget of the action.
@@ -81,6 +82,13 @@ class GlassContextMenuAction extends StatefulWidget {
   /// Whether the action is interactive.
   final bool enabled;
 
+  /// Whether tapping this row fires [HapticFeedback.selectionClick].
+  ///
+  /// A host whose own gesture already gave feedback, such as a long press
+  /// that opened the menu, turns this off so the tap does not read as a
+  /// second vibration.
+  final bool enableHaptics;
+
   @override
   State<GlassContextMenuAction> createState() => _GlassContextMenuActionState();
 }
@@ -89,7 +97,9 @@ class _GlassContextMenuActionState extends State<GlassContextMenuAction>
     with GlassInteractionStateMixin {
   void _handleTap(BuildContext context) {
     if (!widget.enabled) return;
-    HapticFeedback.selectionClick();
+    if (widget.enableHaptics) {
+      HapticFeedback.selectionClick();
+    }
     final navigator = Navigator.maybeOf(context, rootNavigator: true);
     if (navigator != null && navigator.canPop()) {
       navigator.pop();

@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:PiliPlus/common/widgets/glass_typography.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -115,6 +116,11 @@ Future<void> showAppContextMenu({
   await showGlassContextMenu<void>(
     context: context,
     targetRect: targetRect,
+    // The platter adds no haptics of its own: the row tap's selection click
+    // landed right after the long press's system feedback and read as one
+    // quick double vibration, while the glass-off showMenu path vibrates on
+    // neither. This flag silences the glide ticks; each row silences its tap.
+    enableHaptics: false,
     menuWidth: _menuWidth(context, items),
     borderRadius: GlassRadii.platter,
     rowBorderRadius: GlassOverlayMetrics.rowRadius,
@@ -124,6 +130,7 @@ Future<void> showAppContextMenu({
       for (final item in items)
         GlassContextMenuAction(
           enabled: item.enabled,
+          enableHaptics: false,
           isDestructive: item.isDestructive,
           height: GlassOverlayMetrics.rowHeight,
           icon: item.isSelected
@@ -135,7 +142,10 @@ Future<void> showAppContextMenu({
           onPressed: item.onPressed,
           child: Text(
             item.label,
-            style: const TextStyle(fontSize: GlassOverlayMetrics.titleSize),
+            style: GlassTypography.primary(
+              context,
+              const TextStyle(fontSize: GlassOverlayMetrics.titleSize),
+            ),
           ),
         ),
     ],
@@ -153,12 +163,16 @@ double _menuWidth(BuildContext context, List<AppContextMenuItem> items) {
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
   );
+  // The rows render with the glass label weight, so the fitted width has to
+  // be measured with it too; a w400 measurement comes out narrow and every
+  // row ellipsises once the real w500 label is painted.
+  final labelStyle = GlassTypography.primary(
+    context,
+    const TextStyle(fontSize: GlassOverlayMetrics.titleSize),
+  );
   var widest = 0.0;
   for (final item in items) {
-    painter.text = TextSpan(
-      text: item.label,
-      style: const TextStyle(fontSize: GlassOverlayMetrics.titleSize),
-    );
+    painter.text = TextSpan(text: item.label, style: labelStyle);
     painter.layout();
     if (painter.width > widest) widest = painter.width;
   }
