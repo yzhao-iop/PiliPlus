@@ -24,6 +24,7 @@ import 'package:PiliPlus/utils/device_utils.dart';
 import 'package:PiliPlus/utils/extension/core_palettes_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
+import 'package:PiliPlus/utils/glass_perf_probe.dart';
 import 'package:PiliPlus/utils/ios/pip_helper.dart';
 import 'package:PiliPlus/utils/json_file_handler.dart';
 import 'package:PiliPlus/utils/max_screen_size.dart';
@@ -184,6 +185,12 @@ void main() async {
     GlassEffect.initialized = true;
   } catch (e) {
     if (kDebugMode) debugPrint('liquid glass init error: $e');
+  }
+  if (!kReleaseMode) {
+    // Step 0 of docs/glass-performance-plan.md: on-device frame timings,
+    // read from 设置 -> 液态玻璃 -> 性能诊断. Release builds skip all of it.
+    GlassPerformanceMonitor.rasterBudget = const Duration(microseconds: 8333);
+    GlassPerfProbe.start();
   }
   // One knob stretches every glass morph; read once here so menus, sheets and
   // dialogs share it without rebuilding anything.

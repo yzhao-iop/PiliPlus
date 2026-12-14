@@ -3,7 +3,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb, kReleaseMode;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -15,6 +15,7 @@ import '../../src/engine/rendering/liquid_glass_render_object.dart'
 import '../../src/renderer/glass_backdrop_group.dart';
 import '../../src/renderer/liquid_glass_renderer.dart';
 import '../../theme/glass_theme.dart';
+import '../../utils/glass_surface_stats.dart';
 
 import 'inherited_liquid_glass.dart';
 
@@ -667,6 +668,7 @@ class _RenderLightweightGlass extends RenderProxyBox
     if (wasCompositing != alwaysNeedsCompositing) {
       markNeedsCompositingBitsUpdate();
     }
+    _syncSurfaceStats();
     markNeedsPaint();
   }
 
@@ -691,6 +693,7 @@ class _RenderLightweightGlass extends RenderProxyBox
     if (wasCompositing != alwaysNeedsCompositing) {
       markNeedsCompositingBitsUpdate();
     }
+    _syncSurfaceStats();
     markNeedsPaint();
   }
 
@@ -713,6 +716,7 @@ class _RenderLightweightGlass extends RenderProxyBox
     if (wasCompositing != alwaysNeedsCompositing) {
       markNeedsCompositingBitsUpdate();
     }
+    _syncSurfaceStats();
     markNeedsPaint();
   }
 
@@ -772,6 +776,64 @@ class _RenderLightweightGlass extends RenderProxyBox
   final LayerHandle<BackdropFilterLayer> _backdropLayerHandle =
       LayerHandle<BackdropFilterLayer>();
 
+  // ── Live surface statistics (perf probe) ─────────────────────────────────
+  // Whether this surface is currently counted in GlassSurfaceStats, and with
+  // which area. Release builds never register — every path bails on
+  // kReleaseMode before touching the registry.
+  bool _statsRegistered = false;
+  double _statsArea = 0.0;
+
+  /// Keeps [GlassSurfaceStats] in sync with this surface's compositing state
+  /// and size. Cheap: one flag check per call, and a no-op in release builds.
+  void _syncSurfaceStats() {
+    if (kReleaseMode) return;
+    if (!attached || !alwaysNeedsCompositing) {
+      if (_statsRegistered) {
+        GlassSurfaceStats.unregister(_statsArea);
+        _statsRegistered = false;
+        _statsArea = 0.0;
+      }
+      return;
+    }
+    final area = hasSize && size.width.isFinite && size.height.isFinite
+        ? size.width * size.height
+        : 0.0;
+    if (!_statsRegistered) {
+      _statsRegistered = true;
+      _statsArea = area;
+      GlassSurfaceStats.register(area);
+    } else if (area != _statsArea) {
+      GlassSurfaceStats.updateArea(_statsArea, area);
+      _statsArea = area;
+    }
+  }
+
+  void _clearSurfaceStats() {
+    if (_statsRegistered) {
+      GlassSurfaceStats.unregister(_statsArea);
+      _statsRegistered = false;
+      _statsArea = 0.0;
+    }
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _syncSurfaceStats();
+  }
+
+  @override
+  void detach() {
+    _clearSurfaceStats();
+    super.detach();
+  }
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    _syncSurfaceStats();
+  }
+
   @override
   Rect? get activeBackdropPassRectLocal =>
       hasSize && _backdropLayerHandle.layer != null
@@ -780,6 +842,7 @@ class _RenderLightweightGlass extends RenderProxyBox
 
   @override
   void dispose() {
+    _clearSurfaceStats();
     _backdropLayerHandle.layer = null;
     _cachedBlurFilter = null;
     _cachedFaceOpticsSettings = null;

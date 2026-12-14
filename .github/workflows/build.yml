@@ -17,6 +17,12 @@ on:
                 default: true
                 type: boolean
 
+            build_android_profile:
+                description: "Build Android profile APK (on-device perf measurement)"
+                required: false
+                default: false
+                type: boolean
+
             build_ios:
                 description: "Build iOS"
                 required: false
@@ -49,7 +55,7 @@ on:
 
 jobs:
     android:
-        if: ${{ (github.event_name == 'pull_request' && github.repository == 'bggRGjQaUbCoE/PiliPlus') || github.event.inputs.build_android == 'true' }}
+        if: ${{ (github.event_name == 'pull_request' && github.repository == 'bggRGjQaUbCoE/PiliPlus') || github.event.inputs.build_android == 'true' || github.event.inputs.build_android_profile == 'true' }}
         name: Release Android
         runs-on: ubuntu-latest
         permissions: write-all
@@ -99,8 +105,12 @@ jobs:
               run: lib/scripts/build.ps1 android
 
             - name: Flutter Build Release Apk
-              if: ${{ github.event_name == 'workflow_dispatch' }}
+              if: ${{ github.event.inputs.build_android == 'true' }}
               run: flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json --no-pub
+
+            - name: Flutter Build Profile Apk
+              if: ${{ github.event.inputs.build_android_profile == 'true' }}
+              run: flutter build apk --profile --split-per-abi --dart-define-from-file=pili_release.json --no-pub
 
             - name: Flutter Build Dev Apk
               if: ${{ github.event_name == 'pull_request' }}
@@ -109,14 +119,19 @@ jobs:
 
             - name: Rename
               run: |
+                  shopt -s nullglob
                   for file in build/app/outputs/flutter-apk/app-*-release.apk; do
                     abi=$(echo "$file" | sed -E 's|.*app-(.*)-release\.apk|\1|')
                     mv "$file" "PiliPlus_android_${{ env.version }}_${abi}.apk"
                   done
+                  for file in build/app/outputs/flutter-apk/app-*-profile.apk; do
+                    abi=$(echo "$file" | sed -E 's|.*app-(.*)-profile\.apk|\1|')
+                    mv "$file" "PiliPlus_profile_android_${{ env.version }}_${abi}.apk"
+                  done
               shell: bash
 
             - name: Release
-              if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag != '' }}
+              if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.build_android == 'true' && github.event.inputs.tag != '' }}
               uses: softprops/action-gh-release@v3
               with:
                   tag_name: ${{ github.event.inputs.tag }}
@@ -128,6 +143,7 @@ jobs:
                   files: PiliPlus_android_*.apk
 
             - name: 上传
+              if: ${{ github.event_name == 'pull_request' || github.event.inputs.build_android == 'true' }}
               uses: actions/upload-artifact@v7
               with:
                   archive: false
@@ -135,6 +151,7 @@ jobs:
                   path: PiliPlus_android_*_arm64-v8a.apk
 
             - name: 上传
+              if: ${{ github.event_name == 'pull_request' || github.event.inputs.build_android == 'true' }}
               uses: actions/upload-artifact@v7
               with:
                   archive: false
@@ -142,11 +159,20 @@ jobs:
                   path: PiliPlus_android_*_armeabi-v7a.apk
 
             - name: 上传
+              if: ${{ github.event_name == 'pull_request' || github.event.inputs.build_android == 'true' }}
               uses: actions/upload-artifact@v7
               with:
                   archive: false
                   name: Android_x86_64
                   path: PiliPlus_android_*_x86_64.apk
+
+            - name: 上传Profile
+              if: ${{ github.event.inputs.build_android_profile == 'true' }}
+              uses: actions/upload-artifact@v7
+              with:
+                  archive: false
+                  name: Android_arm64-v8a_profile
+                  path: PiliPlus_profile_android_*_arm64-v8a.apk
 
     ios:
         if: ${{ (github.event_name == 'pull_request' && github.repository == 'bggRGjQaUbCoE/PiliPlus') || github.event.inputs.build_ios == 'true' }}

@@ -9,6 +9,7 @@ import 'package:PiliPlus/pages/setting/widgets/settings_group.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
+import 'package:PiliPlus/utils/glass_perf_probe.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -176,6 +177,13 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
                   ),
                   _opacityItem(),
                   _motionItem(),
+                  if (GlassPerfProbe.isAvailable)
+                    NormalItem(
+                      title: '性能诊断',
+                      subtitle: '记录帧时间与玻璃面数量, 仅调试构建可见',
+                      leading: const Icon(Icons.speed_outlined),
+                      onTap: (context, _) => Get.toNamed('/glassPerf'),
+                    ),
                 ],
               ),
             ),
