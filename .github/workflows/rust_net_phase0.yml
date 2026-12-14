@@ -209,6 +209,7 @@ jobs:
                   path: artifacts/**
 
             - name: Upload arm64-v8a APK
+              if: always()
               uses: actions/upload-artifact@v7
               with:
                   archive: false
@@ -216,6 +217,7 @@ jobs:
                   path: PiliPlus_phase0_arm64-v8a.apk
 
             - name: Upload armeabi-v7a APK
+              if: always()
               uses: actions/upload-artifact@v7
               with:
                   archive: false
@@ -223,6 +225,7 @@ jobs:
                   path: PiliPlus_phase0_armeabi-v7a.apk
 
             - name: Upload x86_64 APK
+              if: always()
               uses: actions/upload-artifact@v7
               with:
                   archive: false
@@ -305,7 +308,32 @@ jobs:
                     -DestinationPath "PiliPlus_phase0_windows_x64.zip" -Force
                   Get-Item "PiliPlus_phase0_windows_x64.zip" | Format-List Length
 
+            # Runs the packaged app once. The self-test writes
+            # %TEMP%\piliplus_rustnet_selftest.txt and exits by itself, so this
+            # checks the real request path on a real network stack, not just
+            # that the crate compiles.
+            - name: Run self-test
+              shell: pwsh
+              run: |
+                  $log = Join-Path $env:TEMP "piliplus_rustnet_selftest.txt"
+                  Remove-Item $log -ErrorAction SilentlyContinue
+                  $exe = "build/windows/x64/runner/Release/piliplus.exe"
+                  $process = Start-Process -FilePath $exe `
+                    -WorkingDirectory (Split-Path $exe) -PassThru
+                  if (-not $process.WaitForExit(180000)) {
+                      $process.Kill()
+                      throw "self-test did not exit within 180 s"
+                  }
+                  if (-not (Test-Path $log)) {
+                      throw "self-test log missing: $log"
+                  }
+                  $text = Get-Content $log -Raw
+                  Write-Host $text
+                  if ($text -notmatch "RESULT ") { throw "no RESULT line in $log" }
+                  if ($text -match "=fail") { throw "self-test reported a failure" }
+
             - name: Upload package
+              if: always()
               uses: actions/upload-artifact@v7
               with:
                   archive: false
