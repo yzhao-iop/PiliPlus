@@ -31,7 +31,9 @@
 
 [![Packaging status](https://repology.org/badge/vertical-allrepos/piliplus.svg)](https://repology.org/project/piliplus/versions)
 
-## 本仓库改动
+## 与上游仓库的差异
+
+本仓库基于 [bggRGjQaUbCoE/PiliPlus](https://github.com/bggRGjQaUbCoE/PiliPlus) 二次开发, 自 1.0.0 起使用独立版本号, 与上游版本线互不影响. 上游已有的功能全部保留, 与上游相比的主要差异如下:
 
 - **液态玻璃**: 基于 [liquid_glass_widgets](https://github.com/sdegenaar/liquid_glass_widgets) 重做界面材质. 对话框, 底部弹层, 页面栏, 开关, 弹出菜单, 搜索框, 关注按钮与下拉刷新等共享控件统一玻璃化, 只改主类即可全局生效; 在保证阅读性的前提下提供半透明折射与高光, 可在设置中关闭. 听视频页, 设置搜索, 账号切换与各类设置浮层也使用同一套玻璃表面, 文字的字重与墨色按明暗模式单独取值.
 - **AI 文案检测**: 视频页的三点菜单可调用任意 OpenAI 兼容接口给标题与简介打分 (0-100) 并给出理由, 结果按 BV 号缓存; 命中后可把 UP 主标记为 疑似 AI 文案. 接口地址, 模型与密钥在设置页填写, 密钥只保存在本机, Ollama 等本地模型可留空; 设置页另有说明行交代用途, 触发方式与发送的数据.
@@ -39,6 +41,7 @@
 - **评论标记**: 屏蔽评论作者时可记录原因 (广告号, 引流诈骗, AI 评论, 疑似 AI 文案 或其他), 黑名单页按标签着色, 并可只看某一类.
 - **空降助手**: 已适配社区维护版 [BilibiliSponsorBlock](https://github.com/yingluom/BilibiliSponsorBlock). 原 bsbsb.top/bsbsb.cc 服务已失效, 应用会自动迁移到社区版接口; 安装令牌改为 UUID 格式, 并支持合并已绑定搬运视频的片段. 支持在空降助手设置页导入社区公开的历史标注快照 ([data-2026-11-22](https://github.com/yingluom/BilibiliSponsorBlock/releases/tag/data-2026-11-22), CC BY-NC-SA 4.0), 建立本地索引后与在线结果合并, 服务器不可用时也能跳过历史视频的片段.
 - **发评反诈**: 外部应用 "哔哩发评反诈" 未安装或启动失败时, 会提示原因并回退到内置检查, 不再无响应; 同时修复了视频/专栏/动态等页面 sourceId 的传递.
+- **渲染性能**: 玻璃表面加图层边界, 弹层内容在形变期间缓存为独立图层, 着色器改为调度器空闲后预热; 设置页滚动光栅 P90 从 4.2 ms 降到 2.3 ms, 其余场景开销不变, 画面与优化前视觉一致.
 
 ## refactor
 
