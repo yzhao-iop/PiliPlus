@@ -196,6 +196,22 @@ class AndroidEnvironment {
     } else {
       rustFlags = '$rustFlags-L\x1f$workaroundDir';
     }
+
+    // PiliPlus: docs/rust-network-core.md budgets libpili_net.so at under 4 MiB
+    // per ABI. The crate is a panic = "abort" build and no foreign frame unwinds
+    // through it, so the .eh_frame tables are dead weight on Android; dropping
+    // them takes about 11 % off the library. Frame pointers stay on so native
+    // crash reports can still walk Rust frames. These have to ride on
+    // CARGO_ENCODED_RUSTFLAGS: while it is set, cargo ignores target.*.rustflags
+    // from .cargo/config.toml and from --config, which is why a crate-level
+    // cargokit.yaml extra_flags never reached the Android build.
+    const piliPlusFlags = [
+      '-C',
+      'force-unwind-tables=no',
+      '-C',
+      'force-frame-pointers=yes',
+    ];
+    rustFlags = '$rustFlags\x1f${piliPlusFlags.join('\x1f')}';
     return rustFlags;
   }
 }

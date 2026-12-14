@@ -324,9 +324,12 @@ jobs:
                   & "$root\rust_builder\cargokit\run_build_tool.cmd" build-cmake
                   Write-Host "probe exit code: $LASTEXITCODE"
 
+            # -v is deliberate: it puts MSBuild into diagnostic verbosity, the
+            # only way the stdout of the cargokit custom build step reaches the
+            # log. Drop it once the Windows build is green.
             - name: Build Windows
               run: |
-                  flutter build windows --release `
+                  flutter build windows --release -v `
                     --dart-define=RUST_NET_SELFTEST=${{ github.event.inputs.selftest || 'true' }} `
                     --no-pub
 
@@ -335,6 +338,9 @@ jobs:
               shell: pwsh
               run: |
                   Get-ChildItem -Path build/windows -Recurse -Filter "*.rule" -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Name -like "*pili_net*" } |
+                    ForEach-Object { Write-Host "=== $($_.FullName)"; Get-Content $_.FullName }
+                  Get-ChildItem -Path build/windows -Recurse -Filter "pili_net*.vcxproj" -ErrorAction SilentlyContinue |
                     ForEach-Object { Write-Host "=== $($_.FullName)"; Get-Content $_.FullName }
                   Get-ChildItem -Path build/windows -Recurse -Filter "*.log" -ErrorAction SilentlyContinue |
                     ForEach-Object { Write-Host "=== $($_.FullName)"; Get-Content $_.FullName }
