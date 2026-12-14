@@ -1,5 +1,6 @@
 use std::net::ToSocketAddrs;
 
+#[cfg(not(target_os = "android"))]
 use hickory_resolver::TokioResolver;
 
 use crate::error::NetError;
@@ -7,9 +8,10 @@ use crate::error::NetError;
 /// Resolves `host` to IP strings.
 ///
 /// hickory is tried first because Phase 1 will route reqwest through it for
-/// DoH and per-request DNS control. Android has no `/etc/resolv.conf`, so
-/// `builder_tokio()` (or the lookup itself) may fail there; in that case the
-/// platform resolver is used, which is exactly what reqwest would have done.
+/// DoH and per-request DNS control. On Android hickory's system-config path
+/// needs the JVM context registered through `ndk-context`, so it is skipped
+/// there for now and the platform resolver is used, which is exactly what
+/// reqwest would have done.
 pub async fn resolve(host: &str) -> Result<Vec<String>, NetError> {
     match resolve_with_hickory(host).await {
         Ok(addresses) if !addresses.is_empty() => Ok(addresses),
@@ -18,6 +20,18 @@ pub async fn resolve(host: &str) -> Result<Vec<String>, NetError> {
     }
 }
 
+/// Android is handled separately on purpose: hickory's `builder_tokio()` reads
+/// the system configuration through `ndk_context::android_context()`, which
+/// aborts the process when the host app never registered the JVM context, and
+/// with `panic = "abort"` that abort is a crash. It does not return an error,
+/// so a fallback around the call cannot catch it. Phase 1 registers the
+/// context when reqwest is routed through hickory.
+#[cfg(target_os = "android")]
+async fn resolve_with_hickory(_host: &str) -> Result<Vec<String>, String> {
+    Err("hickory needs the JVM context on Android".to_owned())
+}
+
+#[cfg(not(target_os = "android"))]
 async fn resolve_with_hickory(host: &str) -> Result<Vec<String>, String> {
     let resolver = TokioResolver::builder_tokio()
         .map_err(|error| format!("hickory config: {error}"))?
