@@ -1542,8 +1542,15 @@ class _GlassPopoverState extends State<GlassPopover>
         ? (currentWidth / widget.popoverWidth).clamp(0.20, 1.2)
         : 1.0;
 
-    final content =
-        _cachedContent ?? widget.contentBuilder(context, _closePopover);
+    // The morph rebuilds this subtree every frame, and the [Opacity],
+    // [ImageFiltered] and [Transform.scale] below all wrap the content, so
+    // without a boundary each frame re-records the menu's whole tree into the
+    // opacity layer. The content itself never changes during a morph — it is
+    // cached in [_cachedContent] — so rasterize it once and let the per-frame
+    // effects composite the cached texture.
+    final content = RepaintBoundary(
+      child: _cachedContent ?? widget.contentBuilder(context, _closePopover),
+    );
 
     Widget measuredContent;
     if (widget.popoverHeight == null) {

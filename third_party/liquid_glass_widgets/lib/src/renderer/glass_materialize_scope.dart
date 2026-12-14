@@ -93,7 +93,12 @@ class GlassMaterializeScope extends InheritedWidget {
           sigmaX: scope.contentSigma,
           sigmaY: scope.contentSigma,
         ),
-        child: child,
+        // Both effects above change every frame of a materialize transition,
+        // and without a boundary they re-record the child's whole subtree into
+        // their layers on every one of those frames. The child is ordinary
+        // content that does not change during the transition, so rasterize it
+        // once and let the fade and the blur composite the cached texture.
+        child: RepaintBoundary(child: child),
       ),
     );
   }
