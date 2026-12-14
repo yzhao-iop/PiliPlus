@@ -1,9 +1,9 @@
-# The Android Gradle Plugin builds the native code with the Android NDK.
-#
-# This is the flutter_rust_bridge 2.13 rust_builder template, trimmed to
-# Android and adjusted for AGP 9:
-#   * no buildscript classpath (the root project already puts AGP on it)
-#   * no package= attribute in AndroidManifest.xml (rejected since AGP 8)
+// The Android Gradle Plugin builds the native code with the Android NDK.
+//
+// This is the flutter_rust_bridge 2.13 rust_builder template, trimmed to
+// Android and adjusted for AGP 9:
+//   * no buildscript classpath (the root project already puts AGP on it)
+//   * no package= attribute in AndroidManifest.xml (rejected since AGP 8)
 
 group 'com.example.piliplus.pili_net'
 version '1.0'
