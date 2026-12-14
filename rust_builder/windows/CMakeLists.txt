@@ -9,6 +9,15 @@ set(PROJECT_NAME "pili_net")
 project(${PROJECT_NAME} LANGUAGES CXX)
 
 include("../cargokit/cmake/cargokit.cmake")
+
+# cargokit copies the built library into ${CMAKE_CURRENT_BINARY_DIR}/<config>
+# from the build tool, and nothing creates that directory: MSBuild makes the
+# intermediate one but not the output one. Create it for every configuration
+# here so the copy has somewhere to land.
+foreach(config ${CMAKE_CONFIGURATION_TYPES})
+  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${config}")
+endforeach()
+
 apply_cargokit(${PROJECT_NAME} ../../rust/pili_net pili_net "")
 
 # List of absolute paths to libraries that should be bundled with the plugin.

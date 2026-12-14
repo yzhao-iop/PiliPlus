@@ -115,7 +115,12 @@ jobs:
                     echo keyPassword='${{ secrets.KEY_PASSWORD }}' >> android/key.properties
                   fi
 
+            # CARGOKIT_VERBOSE makes the build tool log the exact cargo command
+            # line it runs, which is how the rustflags in .cargo/config.toml
+            # are confirmed to reach rustc.
             - name: Build dev APK
+              env:
+                  CARGOKIT_VERBOSE: "1"
               run: |
                   flutter build apk --release --split-per-abi \
                     --android-project-arg dev=1 \
@@ -295,11 +300,44 @@ jobs:
               working-directory: rust/pili_net
               run: cargo test --all-targets
 
+            # Runs the same cargokit entry point CMake runs, but from the
+            # workflow, so its stdout reaches the job log. MSBuild swallows the
+            # output of custom build steps at normal verbosity, which is why a
+            # failure there shows up only as "exited with code -1".
+            - name: Probe cargokit build tool
+              shell: pwsh
+              env:
+                  CARGOKIT_VERBOSE: "1"
+              run: |
+                  $root = (Get-Location).Path
+                  $env:FLUTTER_ROOT = Split-Path (Split-Path (Get-Command flutter).Source -Parent) -Parent
+                  $env:CARGOKIT_MANIFEST_DIR = Join-Path $root "rust_builder\windows\..\..\rust\pili_net"
+                  $env:CARGOKIT_CONFIGURATION = "Release"
+                  $env:CARGOKIT_TARGET_PLATFORM = "windows-x64"
+                  $env:CARGOKIT_TARGET_TEMP_DIR = Join-Path $root "build\_cargokit_probe\target"
+                  $env:CARGOKIT_OUTPUT_DIR = Join-Path $root "build\_cargokit_probe\out"
+                  $env:CARGOKIT_TOOL_TEMP_DIR = Join-Path $root "build\_cargokit_probe\tool"
+                  $env:CARGOKIT_ROOT_PROJECT_DIR = $root
+                  New-Item -ItemType Directory -Force -Path $env:CARGOKIT_OUTPUT_DIR | Out-Null
+                  Write-Host "FLUTTER_ROOT=$env:FLUTTER_ROOT"
+                  Write-Host "CARGOKIT_MANIFEST_DIR=$env:CARGOKIT_MANIFEST_DIR"
+                  & "$root\rust_builder\cargokit\run_build_tool.cmd" build-cmake
+                  Write-Host "probe exit code: $LASTEXITCODE"
+
             - name: Build Windows
               run: |
                   flutter build windows --release `
                     --dart-define=RUST_NET_SELFTEST=${{ github.event.inputs.selftest || 'true' }} `
                     --no-pub
+
+            - name: Dump cargokit build rules
+              if: failure()
+              shell: pwsh
+              run: |
+                  Get-ChildItem -Path build/windows -Recurse -Filter "*.rule" -ErrorAction SilentlyContinue |
+                    ForEach-Object { Write-Host "=== $($_.FullName)"; Get-Content $_.FullName }
+                  Get-ChildItem -Path build/windows -Recurse -Filter "*.log" -ErrorAction SilentlyContinue |
+                    ForEach-Object { Write-Host "=== $($_.FullName)"; Get-Content $_.FullName }
 
             - name: Package
               shell: pwsh

@@ -1,0 +1,16 @@
+# docs/rust-network-core.md budgets libpili_net.so at under 4 MiB per ABI.
+#
+# Rust emits .eh_frame / .eh_frame_hdr for every function so that a backtrace
+# can unwind, and on x86_64 that is ~1.4 MB of libpili_net.so. The crate is
+# built with panic = "abort" and no foreign frame unwinds through it, so the
+# tables are dead weight on Android. Dropping them takes about 11 % off a
+# release build; frame pointers stay on so native crash reports can still walk
+# Rust frames. Desktop builds keep the tables because their size budget is not
+# tight.
+#
+# This lives at the repository root because cargo discovers .cargo/config.toml
+# by walking up from the working directory, not from --manifest-path. cargokit
+# runs cargo with the working directory inside build/, so the crate-local
+# rust/pili_net/cargokit.yaml extra_flags route is not enough on its own.
+[target.'cfg(target_os = "android")']
+rustflags = ["-C", "force-unwind-tables=no", "-C", "force-frame-pointers=yes"]
