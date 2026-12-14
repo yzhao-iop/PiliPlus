@@ -155,6 +155,28 @@ backtrace: #01..#12 全在 libpili_net.so
 
 增量口径是 `libpili_net.so` 本身, 也就是相对不带 Rust 传输层的安装包多出来的部分.
 
+### 4.4 网络性能
+
+Phase 0 没有把性能基准列为交付项, 这里补一次基线, 用 `examples/netbench.rs` 在 WSL 的
+x86_64 上打真实接口 (`https://api.bilibili.com/x/web-interface/nav`, 259 B), release 构建:
+
+| 场景 | 结果 |
+| --- | --- |
+| 冷启动 (DNS + TCP + TLS) | 200.6 ms |
+| 顺序小请求 30 次, 复用连接 | mean 94.6 ms, p50 90.5 ms, p90 117.5 ms |
+| 并发 10 个, 墙钟 | mean 108.3 ms, p50 97.0 ms |
+| 大响应 (bilibili 首页, 159,935 B) 5 次 | mean 152.5 ms, p50 150.3 ms |
+| `resolve_host` 10 次 | mean 42.6 ms, p50 43.1 ms |
+| 流式首页 | 首块 127.3 ms, 全程 155.7 ms |
+
+同机 curl 对照: 冷连接 223–280 ms, 复用连接 86–127 ms. 复用连接后 pili_net 与 curl
+在同一量级, 说明传输层没有额外开销, 90 ms 左右基本是 bilibili 服务端与网络 RTT 的成本.
+
+目前生效的优化: 连接池复用 (冷 200 ms -> 复用 90 ms), gzip/brotli 解压, HTTP/2.
+还没有做的: DNS 缓存 (hickory 每次 `resolve_host` 都是全量查询, 约 43 ms), DoH,
+连接预热, 以及与现有 Dio 客户端在同机同网下的 A/B. 这些放到 Phase 1, 与第 5 节第 6 条
+的基准一起做; 本机没有 Flutter 工具链, Dio 侧对比只能走 CI 或桌面构建.
+
 ## 5. Phase 1 起步建议
 
 1. **先补取消与配置, 再写适配器.** `RustHttpAdapter` 的 `cancelFuture` 需要请求 ID 与
