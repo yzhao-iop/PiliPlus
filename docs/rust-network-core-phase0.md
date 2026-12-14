@@ -54,6 +54,7 @@ build_runner 拖进生成代码:
 | 补丁打在 cargokit 的 `cargokit.cmake` | Flutter 通过 `windows/flutter/ephemeral/.plugin_symlinks` 链接插件, 插件 CMakeLists 是经 junction 配置的. cargokit 用 `<源目录>/../../rust/pili_net` 拼 `CARGOKIT_MANIFEST_DIR`, 而 Windows 在跟随 junction 之前就按字面折叠 `..`, 路径落到不存在的 `.plugin_symlinks/rust/pili_net`. 让 `apply_cargokit` 接受绝对路径, Windows 侧改用 `CMAKE_SOURCE_DIR` (应用真实的 windows 目录) 拼出 manifest 路径; 不解析 junction 是因为 cargokit 自带的 `resolve_symlinks.ps1` 依赖 `LinkTarget`, CMake 调用的 Windows PowerShell 5.1 没有这个属性 |
 | 桥接层不传请求 ID | Phase 0 不需要取消; Phase 1 的 Dio 适配器才需要 |
 | `runtime.rs` 只服务测试 | frb 自己创建 tokio runtime 跑桥接调用, 我们的 runtime 留给阻塞回退与测试 |
+| Android 上 DNS 不走 hickory | hickory 0.26 的 system-config 在 Android 上经 `ndk-context` 读系统配置, 宿主应用没注册 JVM context 时 `ndk_context::android_context()` 直接 abort 进程, 这不是能捕获的错误; frb 不注册这个 context, 真机第一次 `resolve_host` 就 SIGABRT. Phase 0 在 Android 上回落到平台解析器 (reqwest 默认路径), 注册 context 留给 Phase 1 |
 
 ## 3. 验证
 
@@ -95,6 +96,8 @@ CI 上的 `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test --all-
 - `.github/workflows/rust_net_phase0.yml` run `49237208165` (commit `d1d46bd38`) 两个任务都成功:
   `Windows desktop build` 构建完整桌面版并跑完自测, `Android dev APK` 构建三个 ABI 的 dev APK
   并通过体积与 16 KB 对齐门禁.
+- 真机崩溃修复后 (commit `955f536e4`) 的 run `49244435914` 重新构建了三个 ABI 的 dev APK,
+  `Android dev APK` 任务成功.
 
 ### 4.2 真实请求
 
@@ -115,9 +118,24 @@ Windows 上跑的是同一份 `phase0-windows-x64` 产物, CI runner 与本机�
 本机运行时自测结束后 `exit(0)` 会在引擎退出阶段触发一次段错误 (exit 139), 日志在崩溃前已完整写出;
 这是测试钩子直接退出进程的写法, 不影响结果.
 
-CPH2653 真机: 验证时手机不在线 (`adb devices` 为空, PC 的 WLAN 也处于断开状态), 这一步没有完成.
-三个 APK 已作为 artifact 上传 (`phase0-arm64-v8a` 等), 手机恢复连接后
-`adb install -r` 安装 dev 包, 再 `adb logcat -d | grep RUSTNET_SELFTEST` 即可补上.
+CPH2653 真机: dev APK (`com.example.piliplus.dev`) 安装并启动成功, 但第一次 `resolve_host`
+就把进程打崩了:
+
+```
+F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 21164 (tokio-rt-worker)
+F DEBUG   : Abort message: 'android context was not initialized'
+backtrace: #01..#12 全在 libpili_net.so
+```
+
+`dumpsys activity exit-info` 显示 `reason=5 (APP CRASH(NATIVE)) status=6`. 根因是 hickory 0.26
+的 system-config 在 Android 上经 `ndk-context` 读系统 DNS 配置, 宿主应用没注册 JVM context 时
+`ndk_context::android_context()` 直接 abort; release 是 `panic = "abort"`, 而且 abort 不是
+错误返回值, 外层的 fallback 捕获不到. 修法是 Android 上跳过 hickory, 让 `resolve_host`
+回落到平台解析器 (commit `955f536e4`), 重新构建的 run `49244435914` 成功.
+
+复测时装包前手机掉线: IP 能 ping 通, 但无线调试的 adb 端口超时, mDNS 也搜不到服务, 需要用户
+在手机上重开无线调试. 手机恢复后 `adb install -r` 安装新 APK, 启动后
+`adb logcat -d | grep RUSTNET_SELFTEST` 读取同一份结果即可补上这一步.
 
 ### 4.3 每 ABI 体积
 
@@ -146,7 +164,9 @@ CPH2653 真机: 验证时手机不在线 (`adb devices` 为空, PC 的 WLAN 也�
    视频投稿等场景需要 frb 的字节流通道加 `Body::wrap_stream`.
 3. **把 hickory 接进 reqwest.** Phase 0 只有 `resolve_host` 用 hickory, 真正的请求仍走
    `getaddrinfo`; Phase 1 要用 `ClientBuilder::dns_resolver` 换成 hickory, 才能拿到进程内
-   缓存与 DoH.
+   缓存与 DoH. Android 上还要先注册 `ndk-context` (JNI VM 与 application context), 否则
+   hickory 的 system-config 会直接 abort 进程; 可以在 Rust 侧从 frb 或 Dart 传入的
+   `JNIEnv`/context 初始化, 注册一次即可.
 4. **证书策略需要重新决策.** webpki-roots 不含用户证书, 抓包调试与自签证书会失败;
    若要维持现有 `badCertificateCallback` 语义, 需要 `rustls-native-certs` 加自定义
    `ServerCertVerifier`.
