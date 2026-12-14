@@ -18,7 +18,12 @@ foreach(config ${CMAKE_CONFIGURATION_TYPES})
   file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${config}")
 endforeach()
 
-apply_cargokit(${PROJECT_NAME} ../../rust/pili_net pili_net "")
+# Flutter configures this plugin through windows/flutter/ephemeral/.plugin_symlinks,
+# and Windows collapses ".." lexically before following that junction, so the
+# relative ../../rust/pili_net would land in .plugin_symlinks/rust/pili_net.
+# Build the manifest path from the app's real source directory instead.
+get_filename_component(pili_net_manifest "${CMAKE_SOURCE_DIR}/../rust/pili_net" ABSOLUTE)
+apply_cargokit(${PROJECT_NAME} "${pili_net_manifest}" pili_net "")
 
 # List of absolute paths to libraries that should be bundled with the plugin.
 # This list could contain prebuilt libraries, or libraries created by an
