@@ -86,8 +86,10 @@ CI 实际跑的是 0 个测试; 已在 commit `97105ce90` 把该目录重新包�
 `%TEMP%\piliplus_rustnet_selftest.txt` 并自行退出, 任务读取日志, 出现 `=fail` 即失败.
 产物 `phase0-windows-x64` 也可以下载到本机双击运行, 用于没有手机时的验证.
 
-真机路径: 安装 `phase0-arm64-v8a` 的 dev APK (`com.example.piliplus.dev`), 启动后
-`adb logcat -d | grep RUSTNET_SELFTEST` 读取同一份结果.
+真机路径: 安装 `phase0-arm64-v8a` 的 dev APK (`com.example.piliplus.dev`), 启动后自测结果会追加到
+应用临时目录下的 `piliplus_rustnet_selftest.txt`. release 包里 `debugPrint` 的 stdout 不会进
+logcat, 所以 `adb logcat -d | grep RUSTNET_SELFTEST` 读不到; 在 Android 上该文件位于
+`/data/user/0/com.example.piliplus.dev/code_cache/`, release 包不能 `run-as`, 需要 root 读取.
 
 ## 4. 结果
 
@@ -135,9 +137,27 @@ backtrace: #01..#12 全在 libpili_net.so
 错误返回值, 外层的 fallback 捕获不到. 修法是 Android 上跳过 hickory, 让 `resolve_host`
 回落到平台解析器 (commit `955f536e4`), 重新构建的 run `49244435914` 成功.
 
-复测时装包前手机掉线: IP 能 ping 通, 但无线调试的 adb 端口超时, mDNS 也搜不到服务, 需要用户
-在手机上重开无线调试. 手机恢复后 `adb install -r` 安装新 APK, 启动后
-`adb logcat -d | grep RUSTNET_SELFTEST` 读取同一份结果即可补上这一步.
+复测: 手机恢复在线后, 安装 run `49343828137` 的 arm64 dev APK (设备上已有 versionCode 5810 的
+1.1.3 release, dev 包名带 `.dev` 后缀与之共存), 启动后自测四项全部通过:
+
+```
+[RUSTNET_SELFTEST] start
+[RUSTNET_SELFTEST] bridge=pili_net 0.1.0
+[RUSTNET_SELFTEST] get status=200 bytes=259 url=https://api.bilibili.com/x/web-interface/nav body={"code":-101,"message":"账号未登录",...
+[RUSTNET_SELFTEST] post status=200 bytes=43 body={"code":0,"message":"OK","ttl":1,"data":{}}
+[RUSTNET_SELFTEST] stream start status=200 url=https://m.bilibili.com/
+[RUSTNET_SELFTEST] stream done status=200 chunks=36 bytes=146066 firstChunk=594ms total=596ms
+[RUSTNET_SELFTEST] dns addresses=117.23.60.14,106.118.30.8,117.23.60.12,117.23.60.13
+[RUSTNET_SELFTEST] RESULT get=ok post=ok stream=ok dns=ok
+```
+
+`dns` 走的是 Android 平台解析器, 没有触发之前的 `ndk-context` abort; 应用启动和后续使用正常,
+`dumpsys activity exit-info` 没有新的崩溃记录. 流式响应跟随重定向到了 `m.bilibili.com`,
+首块 594 ms, 全程 596 ms, 36 块共 146,066 B.
+
+读取方式: 这台机器上 release 包的 `debugPrint` 没有进入 logcat (整段 logcat 里没有自测行),
+结果是从 `/data/user/0/com.example.piliplus.dev/code_cache/piliplus_rustnet_selftest.txt`
+用 `su -c cat` 读出来的. 无 root 的设备需要在 debug 包里跑, 或者靠 logcat.
 
 ### 4.3 每 ABI 体积
 

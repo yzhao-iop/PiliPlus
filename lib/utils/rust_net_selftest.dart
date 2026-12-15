@@ -17,6 +17,11 @@ import 'package:flutter/foundation.dart';
 ///
 ///     adb logcat -d | grep RUSTNET_SELFTEST
 ///     type %TEMP%\piliplus_rustnet_selftest.txt
+///
+/// On Android release builds debugPrint output does not reach logcat; read the
+/// file instead. It lives in the app's code_cache directory and, since release
+/// builds are not debuggable, needs root:
+/// `/data/user/0/<package>/code_cache/piliplus_rustnet_selftest.txt`.
 const bool rustNetSelfTestEnabled = bool.fromEnvironment('RUST_NET_SELFTEST');
 
 final File _logFile = File(
