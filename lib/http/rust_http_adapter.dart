@@ -28,7 +28,11 @@ class RustHttpAdapter implements HttpClientAdapter {
   /// Total timeout is disabled to mirror Dio, where only connect, send and
   /// receive phase timeouts exist.
   static const int _disabledTotalTimeoutMs = 0x7fffffff;
-  static const int _poolIdleTimeoutMs = 15000;
+
+  /// Matches the Rust default: keeping idle connections around avoids
+  /// repeating DNS, TCP and TLS handshakes after short pauses. Network changes
+  /// reset the pool through a new adapter generation.
+  static const int _poolIdleTimeoutMs = 90000;
   static const Set<String> _hopByHopHeaders = {
     'connection',
     'keep-alive',

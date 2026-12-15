@@ -166,7 +166,7 @@ pub async fn upload_fail(request_id: u32, message: String) -> Result<(), NetErro
     requests::upload_fail(request_id, message).await
 }
 
-/// Resolves `host` through hickory, falling back to the platform resolver.
+/// Resolves `host` through the cached resolver, with a DoH fallback.
 pub async fn resolve_host(host: String) -> Result<Vec<String>, NetError> {
     dns::resolve(&host).await
 }

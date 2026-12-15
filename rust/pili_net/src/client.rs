@@ -11,6 +11,7 @@ use reqwest::{Body, Client, ClientBuilder, Proxy};
 use tokio::sync::mpsc;
 
 use crate::api::{HttpHeader, HttpRequest, HttpResponse, NetConfig, StreamEvent, StreamEventKind};
+use crate::dns::DnsResolver;
 use crate::error::NetError;
 use crate::requests::{self, UploadItem};
 
@@ -94,6 +95,7 @@ type ClientKey = (bool, Duration);
 struct ClientState {
     config: ResolvedConfig,
     generation: u64,
+    resolver: Arc<DnsResolver>,
     clients: HashMap<ClientKey, Arc<Client>>,
 }
 
@@ -103,6 +105,7 @@ fn state() -> &'static Mutex<ClientState> {
         Mutex::new(ClientState {
             config: ResolvedConfig::default(),
             generation: 0,
+            resolver: Arc::new(DnsResolver::new()),
             clients: HashMap::new(),
         })
     })
@@ -126,6 +129,7 @@ pub fn set_config(config: NetConfig) -> Result<(), NetError> {
     let mut state = lock_state();
     state.config = resolved;
     state.generation = state.generation.wrapping_add(1);
+    state.resolver = Arc::new(DnsResolver::new());
     state.clients.clear();
     Ok(())
 }
@@ -134,6 +138,7 @@ fn build_client(
     follow_redirects: bool,
     connect_timeout: Duration,
     config: &ResolvedConfig,
+    resolver: &Arc<DnsResolver>,
 ) -> Result<Client, NetError> {
     let policy = if follow_redirects {
         Policy::limited(MAX_REDIRECTS)
@@ -148,7 +153,8 @@ fn build_client(
         .tcp_keepalive(config.tcp_keepalive)
         .redirect(policy)
         .brotli(true)
-        .gzip(true);
+        .gzip(true)
+        .dns_resolver(resolver.clone());
     if let Some(max_idle) = config.pool_max_idle_per_host {
         builder = builder.pool_max_idle_per_host(max_idle);
     }
@@ -175,19 +181,25 @@ fn client_for(
     connect_timeout_ms: Option<u32>,
 ) -> Result<Arc<Client>, NetError> {
     loop {
-        let (key, config, generation, cached) = {
+        let (key, config, generation, resolver, cached) = {
             let state = lock_state();
             let connect_timeout = connect_timeout_ms
                 .map(milliseconds)
                 .unwrap_or(state.config.connect_timeout);
             let key = (follow_redirects, connect_timeout);
             let cached = state.clients.get(&key).cloned();
-            (key, state.config.clone(), state.generation, cached)
+            (
+                key,
+                state.config.clone(),
+                state.generation,
+                state.resolver.clone(),
+                cached,
+            )
         };
         if let Some(client) = cached {
             return Ok(client);
         }
-        let client = Arc::new(build_client(follow_redirects, key.1, &config)?);
+        let client = Arc::new(build_client(follow_redirects, key.1, &config, &resolver)?);
         let mut state = lock_state();
         if state.generation != generation {
             // Configuration changed while building; retry with the new one.

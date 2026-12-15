@@ -373,6 +373,20 @@ fn get_returns_status_headers_and_body() {
 }
 
 #[test]
+fn hostname_urls_use_the_custom_resolver() {
+    let _test = test_guard();
+    let server = MockServer::start(|_| MockResponse::ok("resolved via hostname"));
+    let url = server
+        .url("/hostname")
+        .replacen("127.0.0.1", "localhost", 1);
+    let response = runtime()
+        .block_on(api::http_request(request("GET", url, None)))
+        .expect("GET through resolver-backed hostname should succeed");
+    assert_eq!(response.status, 200);
+    assert_eq!(response.body, b"resolved via hostname");
+}
+
+#[test]
 fn post_sends_body_and_headers() {
     let _test = test_guard();
     let seen = Arc::new(Mutex::new(Vec::new()));
