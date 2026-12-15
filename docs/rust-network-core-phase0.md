@@ -212,6 +212,18 @@ release (`com.example.piliplus`), 用 `adb install -r -d PiliPlus_phase0_arm64-v
   Wi-Fi 下冷启动能加载首页; 前台经历 Wi-Fi -> 蜂窝 15 s -> Wi-Fi 的切换后进程仍在、仍是前台
   页面, `dumpsys activity exit-info` 没有新崩溃, `code_cache` 下也不再生成自测结果文件.
 
+无 VPN 对照 (同日 14:47-14:51 CST, 关闭 Surfboard 后重测, 确认没有 VPN network agent,
+应用 uid 的路由直走 `wlan0` / `rmnet_data3`):
+
+- Wi-Fi 直连 3 次冷启动全部通过: `firstChunk` 742 / 1423 / 389 ms,
+  `total` 1075 / 1463 / 425 ms, 39-41 块 / 144-148 KB; DNS 为 `106.13.245.216` 等 4 个 IPv4 地址.
+- LTE 直连 4 次冷启动全部通过: `firstChunk` 434 / 501 / 408 / 412 ms,
+  `total` 467 / 541 / 448 / 457 ms, 40-45 块 / 146-148 KB; DNS 为 IPv6
+  `240e:bf:b800:4300:1::12` - `::15`.
+- 有 VPN 与无 VPN 的耗时差不能直接归因于 VPN: 两条路径的 DNS 应答与落到的 CDN 节点不同
+  (IPv4 与 IPv6 地址也不同), 样本各只有 3-4 次; 能确定的是四种组合 (Wi-Fi / LTE x 有 / 无 VPN)
+  下传输层都稳定返回 200, 无崩溃. 清理后构建在无 VPN 的 Wi-Fi 下冷启动同样正常加载首页.
+
 ### 4.3 每 ABI 体积
 
 | ABI | `libpili_net.so` | APK 内压缩 | APK | LOAD align | 16 KB | < 4 MiB |
