@@ -195,6 +195,23 @@ release (`com.example.piliplus`), 用 `adb install -r -d PiliPlus_phase0_arm64-v
 正常记录, 没有 `APP CRASH` 或 ANR; 自测后应用保持前台, logcat 的 crash 缓冲区没有
 `com.example.piliplus` 的条目.
 
+不同网络环境复测 (2026-12-15 14:28-14:37 CST, 同一台 CPH2653, 复用 run `49474489452`
+的自测 APK, 该 APK 在源码删除自测钩子之前构建): 手机日常配置带 Surfboard VPN, 应用 uid 的
+路由走 `tun0`; 两种网络环境下 VPN 都保持连接. Wi-Fi 为 `YANTOO_5.0` (11ax, 5 GHz),
+蜂窝为 LTE (`ctnet`).
+
+- Wi-Fi 下冷启动 3 次, 全部 `RESULT get=ok post=ok stream=ok dns=ok`: 流式 `firstChunk`
+  433-452 ms, `total` 438-474 ms, 36-38 块 / 146-148 KB; DNS 为 `117.23.60.14/.13/.15`
+  与 `106.118.30.5`.
+- 关闭 Wi-Fi 等蜂窝 `ctnet` 成为默认网络后冷启动 4 次, 全部通过: `firstChunk` 289-359 ms,
+  `total` 327-402 ms, 37-43 块 / 146-148 KB; DNS 为 `106.118.30.6/.5/.7/.8`.
+- Wi-Fi 关闭、网络切换的瞬间发起的那一次 (切换测试的 run 1): `get` / `post` / `stream` 都报
+  `connectionError ... tls handshake eof`, `dns` 仍为 ok; 进程没有崩溃, 切换完成后重新启动
+  即四项全过. selftest 本身不做重试.
+- 清理后的正常构建 (commit `85bbd76be`, run `49478042193`, `1.1.3-85bbd76be+5833`):
+  Wi-Fi 下冷启动能加载首页; 前台经历 Wi-Fi -> 蜂窝 15 s -> Wi-Fi 的切换后进程仍在、仍是前台
+  页面, `dumpsys activity exit-info` 没有新崩溃, `code_cache` 下也不再生成自测结果文件.
+
 ### 4.3 每 ABI 体积
 
 | ABI | `libpili_net.so` | APK 内压缩 | APK | LOAD align | 16 KB | < 4 MiB |
@@ -263,3 +280,6 @@ x86_64 上打真实接口 (`https://api.bilibili.com/x/web-interface/nav`, 259 B
    TTFB, 总耗时, CPU 与内存; 大响应单独测解压耗时.
 7. **重新审视 `panic = "abort"`.** 一旦 Rust 路径成为默认, 一个 panic 就是一次崩溃,
    届时应改回 unwind 并让 frb 把它转成 Dart 异常.
+8. **网络切换时的连接失败要有重试.** 真机从 Wi-Fi 切到蜂窝的瞬间, 正在发起的请求会以
+   `connectionError` (`tls handshake eof`) 失败, 传输层本身不重试; 适配器要正确归类这类
+   错误, 由 Dio 的 `RetryInterceptor` 或适配器内的有限重试兜底, 并在网络变化时按需重建连接池.
