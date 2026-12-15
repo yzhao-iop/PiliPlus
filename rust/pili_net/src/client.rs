@@ -470,7 +470,10 @@ pub async fn stream_upload(
                 NetError::from_reqwest(error)
             }
         };
-        let response = send_request(builder, &request, &config, send_failed).await?;
+        // Uploads may legitimately take longer than receive_timeout while the
+        // body is still being sent; keep the header timeout for bodyless and
+        // buffered requests only so long uploads are not cut off.
+        let response = builder.send().await.map_err(|error| send_failed(&error))?;
         consume_stream(response, &request, &config, Some(timed_out), &mut on_event).await
     })
     .await;

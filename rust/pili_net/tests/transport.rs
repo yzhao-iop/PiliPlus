@@ -1071,6 +1071,34 @@ fn streaming_upload_honors_explicit_content_length() {
 }
 
 #[test]
+fn streaming_upload_longer_than_receive_timeout_succeeds() {
+    let _test = test_guard();
+    let server = MockServer::start(|_| MockResponse::ok("uploaded slowly"));
+
+    let id = api::next_request_id();
+    runtime().block_on(async {
+        api::upload_begin(id).await.expect("upload_begin");
+        let mut http_request = request("POST", server.url("/slow-upload"), None);
+        http_request.request_id = Some(id);
+        http_request.timeout_ms = Some(5_000);
+        http_request.receive_timeout_ms = Some(50);
+        http_request.send_timeout_ms = Some(5_000);
+
+        let pump = runtime().spawn(async move {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            api::upload_chunk(id, b"payload".to_vec())
+                .await
+                .expect("upload_chunk");
+            api::upload_end(id).await.expect("upload_end");
+        });
+
+        let result = pili_net::client::stream_upload(http_request, |_| true).await;
+        pump.await.expect("pump should not panic");
+        result.expect("upload taking longer than receive_timeout should still succeed");
+    });
+}
+
+#[test]
 fn send_timeout_reports_kind() {
     let _test = test_guard();
     let server = MockServer::start(|_| MockResponse {
