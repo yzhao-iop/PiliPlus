@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/pressable_scale.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
@@ -129,18 +130,21 @@ class _PopupListTileState<T> extends State<PopupListTile<T>> {
       valueListenable: GlassEffect.revision,
       builder: (context, _, _) {
         final active = GlassEffect.isActive;
-        final tile = ListTile(
-          dense: widget.dense,
-          safeArea: widget.safeArea,
-          enabled: widget.enabled,
-          onTapUp: active
-              ? (_) => _showGlassMenu()
-              : (details) => _showButtonMenu(details, value),
-          leading: widget.leading,
-          title: title,
-          titleTextStyle: widget.titleStyle ?? theme.textTheme.titleMedium,
-          subtitle: subtitle,
-          trailing: trailing,
+        final tile = PressableScale(
+          pressedScale: 0.985,
+          child: ListTile(
+            dense: widget.dense,
+            safeArea: widget.safeArea,
+            enabled: widget.enabled,
+            onTapUp: active
+                ? (_) => _showGlassMenu()
+                : (details) => _showButtonMenu(details, value),
+            leading: widget.leading,
+            title: title,
+            titleTextStyle: widget.titleStyle ?? theme.textTheme.titleMedium,
+            subtitle: subtitle,
+            trailing: trailing,
+          ),
         );
         if (!active) {
           return tile;

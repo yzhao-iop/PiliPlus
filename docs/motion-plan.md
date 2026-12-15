@@ -1,0 +1,233 @@
+# 全应用动效与动画性能提升计划
+
+状态: 实现完成, 自动化验证通过; 真机测量因 CPH2653 离线未执行 (见 §6).
+
+范围: 在 PiliPlus 1.1.4 (Flutter 3.47.9) 的液态玻璃预设之上, 建立统一动效
+基础层, 升级核心交互动效, 并同步做不回退画质的动画性能优化. 玻璃关闭时的
+Material 路径保持原样.
+
+## 1. 动效基础层 (`lib/common/motion/`)
+
+| 文件 | 内容 |
+| --- | --- |
+| `motion_clock.dart` | `MotionClock`: 把 `Pref.glassMotionScale` / `GlassMotion.durationScale` 统一映射为应用自绘动效的速度系数. 默认值 `1.5` 为参考节奏 (`referenceScale`), 映射为 `1.0`; `0` ("关闭") 映射为 `0`, 所有自定义动效直接落到终态并跳过 ticker; 玻璃未启用时恒为 `1.0`, 不触碰玻璃设置. |
+| `reduced_motion.dart` | 双重减弱动效信号: `MediaQuery.disableAnimations` (Android "移除动画") 与平台 `AccessibilityFeatures.reduceMotion` / `disableAnimations` (iOS "减弱动态效果"). `MotionAccessibilityHost` 监听平台变化, 并把平台标志同步映射到 `MediaQuery.disableAnimations`, 让框架与 `liquid_glass_widgets` 内部动效同样降级; `shouldReduceMotion` / `isMotionDisabled` 同时考虑辅助功能与时钟 `0`. |
+| `springs.dart` | `MotionSpring` (标称稳定时长 + 回弹量, 转成 `SpringDescription`), `Springs` 调色板 (`snappy`/`smooth`/`bouncy`/`jelly`/`tap`/`sheet`/`dock`/`page`/`hero`/`press`), `SpringCurve`/`MotionCurves`, `SpringFollower` (拖动/重定向保留速度), `AnimationControllerSprings.springTo`, `SpringRectTween`. |
+| `pressable_scale.dart` | `PressableScale`: 基于 `Listener` 的按压缩放, 不参与手势竞技场; 45 ms 延迟防误触, 超过 `kTouchSlop` 或多指取消, 松手按当前速度回弹. 减弱动效/停用/时钟 `0` 时直接返回子组件 (零包装/零 ticker/零定时器). |
+| `appear_in.dart` | `AppearScope` + `AppearIn` / `RiseIn`: 列表首屏/刷新的一次性交错上升淡入. 按稳定 id 记录会话内已出现项, 滚出再滚回、滑块复用、发生滚动/分页后均不重播; 子组件始终挂在 `AnimatedBuilder.child`, 动画前后树形一致, 图片不重挂载; 会话切换 (刷新成功 `CommonListController.listSession`) 才重播. 减弱动效时直接返回子组件. |
+| `spring_slide.dart` | `SpringSlide`: 弹簧滑入/滑出, 中途翻转可见性保留动量; 减弱动效时静态定位, 无 ticker. |
+| `page_transition.dart` | `MotionPageRoute` (继承 `GetPageRoute`), `GlassSpringPageTransition`, `GlassSpringPageTransitionsBuilder`, `MotionRouter`. 详见 §2. |
+| `motion_hero.dart` | `MotionHero` / `fromHero` / `createEndRectTween`: 弹簧 Hero 矩形补间, 源/目标圆角形变 (`ClipRRect` 插值), 飞行中安全区过渡, 减弱动效时退化为普通子组件 (不做飞行). |
+
+所有自定义动效在减弱动效或速度 `0` 下都不创建/不调度 ticker; 玻璃关闭时
+仍走原有 Material 动画路径 (时长、曲线不变).
+
+## 2. 视觉动效升级
+
+### 2.1 页面转场与返回手势 (`lib/common/motion/page_transition.dart`, `lib/main.dart`)
+
+- 玻璃启用、`Pref.pageTransition` 为默认 `Transition.native` 且非
+  iOS/macOS/Fuchsia 时, 入栈页面从右侧滑入 (`MotionCurves.page`, 临界阻尼
+  不撞边), 旧页面向左退让 `28%` 并叠加最多 `18%` 黑色遮罩; 退场弹簧时长
+  380 ms (均受 `MotionClock` 缩放). 其它 `Pref.pageTransition` 选项、玻璃
+  关闭路径、桌面/iOS 路径继续走 GetX 原有 transition 分支.
+- 兼容 GetX: 不修改 GetX 源码. `MyApp.build` 通过 `MotionRouter.install` 把
+  `Routes.getPages` 装入 GetX 路由树, `GetMaterialApp` 传入 `getPages: null`
+  并接管 `onGenerateRoute` / `onGenerateInitialRoutes`; 内部复用 GetX 的
+  `PageRedirect` (中间件、参数、重定向、unknownRoute) 后构造
+  `MotionPageRoute` (`GetPageRoute` 子类), 所以 `Get.toNamed` / `Get.offNamed`
+  历史与参数行为不变. 同时覆盖 `canTransitionTo` 以让出栈页面参与视差, 并
+  覆盖 `popGestureInProgress` 报告拖拽返回状态.
+- 左侧 24 px 边缘拖拽返回: 自定义
+  `HorizontalDragGestureRecognizer` 只在左边缘且路由可 pop 时接收; 拖动直接
+  驱动路由 controller, 松手值 < 55% 或右滑速度 > 650 px/s 触发 pop, 否则用
+  `Springs.page` 带速度弹回. 收尾使用会话号避免组件销毁后回调.
+- 模态/发布页/图库 (非 GetX `PageRoute`): `PublishRoute`, `HeroDialogRoute`
+  在玻璃启用时使用 `MotionCurves.sheet`/`MotionCurves.smooth` 与
+  `MotionClock` 时长; 玻璃关闭时保持原时长与曲线.
+- 系统预测性返回 (Android Predictive Back): 清单当前为
+  `android:enableOnBackInvokedCallback="false"`. 开启它需要重做全部返回处理
+  到 `OnBackInvokedCallback` 并验证平台合成动画, 风险高且不属于本次视觉
+  改造, 故未启用; 自定义边缘返回手势不依赖该开关. 后续可单独评估.
+
+### 2.2 按压回弹
+
+- `VideoCardV` (`0.96`), `VideoCardH` (`0.975`), 设置页 `normal_item` /
+  `switch_item` / `popup_item` (`0.985`) 包在 `PressableScale` 中; 弹出菜单
+  兄弟节点在缩放之外.
+- 玻璃包内 `GlassButton` / `GlassPillButton` / `GlassIconButton` 已带
+  press-scale 与饱和动画且读取 `GlassAccessibilityData.reduceMotion`, 本次
+  `MotionAccessibilityHost` 把平台减弱动效同步进 `MediaQuery.disableAnimations`
+  后它们也随系统降级; Material fallback 不改动. 自绘 FAB (GlassExtendedFab)
+  复用 `GlassPillButton`, 不重复包 `PressableScale`.
+
+### 2.3 列表卡片交错入场
+
+- `CommonListController.listSession` (`ValueNotifier<int>`) 仅在刷新成功且
+  列表被替换时自增, 分页不触发; `onClose` 中释放.
+- 推荐页 `lib/pages/rcmd/view.dart` 与热门页 `lib/pages/hot/view.dart`:
+  `ValueListenableBuilder` 包 `AppearScope(session: controller.listSession)`,
+  子 `CustomScrollView` 作为缓存 child 不随 session 重建; 卡片用 `RiseIn`
+  包住 `VideoCardV`/`VideoCardH`, id 取 `bvid`/`aid` (回退 index).
+  刷新时同位置子组件 State 不变, 图片不重载; 滑动、回滚、分页不重播.
+- 其它列表页可按同一模式接入; 本次只改首页推荐与热门两个主列表, 避免扩大
+  改动面与性能风险.
+
+### 2.4 底部导航与胶囊指示器
+
+- `FloatingNavigationBar` 改为持有单个 `SpringFollower(spring: Springs.dock)`
+  的贯穿式胶囊: 选中项切换时弹簧移动, 速度驱动宽度拉伸 (最多 +22 px) 与
+  轻微高度收缩, 欠阻尼回弹收束; 所有目标项保留 `FloatingNavigationDestination`
+  选中态动画, 且统一走 `MotionClock`/减弱动效 (禁用时直接跳变, 无 ticker).
+  `_NavigateDestinationBuilder` 的选中动画时长默认 420 ms 纳入时钟缩放.
+- `main/view.dart` 底栏显隐由 `AnimatedSlide` 改为 `SpringSlide` (弹簧, 保留
+  动量), 减弱动效时静态定位.
+- `GlassTabBar`: 点击切换改用 `SpringCurve.smooth` + `MotionClock` 时长; 拖拽
+  切页仍由 `TabController` 驱动, 指示条拉伸逻辑保留; 减弱动效直接设 index.
+- `RefreshIndicator_`: 减弱动效时不播收回动画, 初始化时长按 `MotionClock` 缩放.
+
+### 2.5 弹层 / 对话框 / 底部面板
+
+- `glass_dialog.dart`: 玻璃对话框使用 `MotionCurves.sheet` 与
+  `Springs.sheet.duration` (经 `MotionClock` 缩放), 退场反转曲线; 减弱动效时
+  时长 `0` 且 `_GlassDialogEntrance` 直接输出完整 platter (保留从触点展开的
+  `GlassMaterializeTransition` 玻璃材质形变).
+- `glass_bottom_sheet.dart`: 同样统一 `AnimationStyle` (正常进入 `MotionCurves.sheet`,
+  退出 300 ms 缩短), 减弱动效时长 `0` 并跳过材质形变包装.
+- `GlassProgress`: 减弱动效时给包内无限进度指示传静态 value, 停掉重复动画;
+  Material fallback 不变.
+- `ExpandablePanel`: 减弱动效时直接返回展开/收起结果, 不建动画控制器.
+
+### 2.6 Hero 封面飞行与圆角形变
+
+- `MotionHero` 已接入: 图片网格 (`image_grid_view.dart`) ↔ 图库
+  (`gallery_viewer.dart`), 文章页图片 ↔ 图库, 收藏夹/订阅/动态/我的收藏与
+  订阅卡片 ↔ 收藏夹/订阅详情 (圆角统一取 `Style.mdRadius`).
+- 图库侧 `preferForFlight: true`, 飞行中在动画 `ClipRRect` 内绘制未裁剪大图,
+  圆角从卡片 10 px 平滑过渡到 0; 矩形补间使用 `Springs.hero` 欠阻尼轻回弹;
+  GoRouter/旧 `fromHero` 调用点保留导出兼容.
+- 减弱动效时 `MotionHero` 返回原 child, 不做 Hero 飞行.
+- 视频卡片 → 播放器页封面 Hero 本次未接入: 播放器页含平台视图与复杂生命周期,
+  飞行中重建封面风险高, 留待单独验证.
+
+### 2.7 加载骨架 / 跑马灯 / 展开收起
+
+- `Skeleton`: 改为 `TickerProviderStateMixin` + `WidgetsBindingObserver`;
+  应用进入后台暂停, 减弱动效或时钟 `0` 时释放 controller 并直接返回子组件
+  (无 `ShaderMask`); 动画只通过 `ShaderMask` 的 shader 移动, `AnimatedBuilder.child`
+  缓存骨架树, 不重建整棵占位子树.
+- `M3ELoadingIndicator`: 应用后台 / `TickerMode` 关闭时暂停, 恢复时从当前值
+  续播; 减弱动效时释放 controller, 渲染静态 `RawM3ELoadingIndicator` (无
+  ticker); 生命周期恢复不再从 0 重启.
+- `Marquee`: render object 接收 `motionDisabled` 并在运行时响应变化; 减弱动效
+  时取消 ticker 并居中静止; 滚出/被覆盖由 `TickerMode`/`ContextSingleTicker`
+  自动暂停; 不可见或未溢出时不启动 ticker.
+- `AnimatedHeight` / `AnimatedMultiHeight`: 时长经 `MotionClock` 缩放; 减弱动效
+  时直接 `snapToEnd` (无 ticker), 运行时切换为减弱动效也会即时吸附.
+
+## 3. 动画性能优化
+
+- **GlassBackdropGroup**: 首页 (`lib/pages/home/view.dart`) 把搜索胶囊与
+  `GlassTabBar` 这组互不重叠的顶栏玻璃面放入
+  `GlassBackdropGroup(enabled: GlassEffect.isActive)`, 共享一次背景捕获;
+  不包裹 Navigator/页面栈/重叠玻璃, 不改变布局、圆角、模糊与颜色.
+- **不启用 `GlassScaffold` / hoisted 迁移**: 评估后放弃. 现有页面使用普通
+  `Scaffold` + 多点独立 `GlassSurface`, 迁移到 `GlassScaffold` 会改变背景
+  层、边缘渐隐与滚动内容布局, 无法保证静态截图逐像素一致; `hoisted` 还要求
+  premium 档, 与当前 standard 路径不符. 用 `GlassBackdropGroup` 做局部无损
+  共享即可.
+- **`liquid_glass_widgets` 1.27.0 → 1.30.0 评估**: 上游 1.30.0 与本地 1.27.0
+  有 63 个文件差异及新增文件, 并包含本地补丁需要重新合并的改动; 其中 iOS
+  27 亮度/外观行为有可见变化, 违反"静态画面尽量逐像素一致"的验收口径;
+  Android 侧可量化的收益有限. 本次保持 1.27.0, 不动 `third_party` 与
+  `pubspec.lock`, 留待单独升级验证.
+- **无限重复 ticker 审计**: `AnimationController.repeat(` 在 `lib/` 中只剩
+  `Skeleton` 一处, 已接入生命周期与减弱动效暂停/释放; `M3E` 的 Spring 循环
+  与 `Marquee` ticker 同样受 `TickerMode` (Navigator 非当前路由/离屏自动
+  静音) 与生命周期控制; `RefreshIndicator` 只有交互期间运行.
+- **重建与图层卫生**: `Skeleton`、`SpringSlide`、`PressableScale`、`AppearIn`、
+  `MediaQuery` 过渡等均把子树放到 `AnimatedBuilder.child` 或常量子树,
+  避免逐帧重建整棵卡片; 既有 `RepaintBoundary` (底栏指示器等) 保持.
+- **不降画质**: 未降低模糊半径、透明度、圆角、刷新率, 未减少玻璃面数量, 未
+  修改 PNG/截图静态外观. `GlassRadii` 约束保持不变.
+
+## 4. 测试与静态检查
+
+新增 59 个测试 (全部通过):
+
+- `test/common/motion/springs_test.dart`: 时钟映射/零速/夹取, 弹簧数学与曲线
+  端点/过冲, `SpringFollower` 动量/重定向/吸附/dispose, `springTo` 零时长同步
+  完成, `SpringRectTween`/裁切补间.
+- `test/common/motion/reduced_motion_test.dart`: `MediaQuery.disableAnimations`,
+  显式 scope, 平台 `reduceMotion` / `disableAnimations` 监听与 MediaQuery 映射.
+- `test/common/motion/pressable_scale_test.dart`: 减弱/停用零包装, 延迟下压,
+  快速点击/拖动取消, 子组件 State 保持, dispose.
+- `test/common/motion/appear_in_test.dart`: 交错节奏, 刷新会话重播且不重挂载,
+  滚动/复用不重播, 新 id 吸附, 减弱动效直接子组件, 待触发定时器 dispose.
+- `test/common/motion/spring_slide_test.dart`: 弹簧显隐/中途重定向, 减弱动效
+  静态定位, dispose.
+- `test/common/motion/page_transition_test.dart`: MotionRouter 生成/未知路由/
+  幂等安装, 转场平移与遮罩, 边缘拖拽 pop/回弹/内侧忽略, 减弱动效, builder,
+  dispose.
+- `test/common/motion/floating_navigation_bar_test.dart`: 胶囊随选中移动/拉伸,
+  减弱动效吸附, 行程中 dispose.
+- `test/common/motion/widgets_motion_test.dart`: Skeleton/M3E 生命周期与
+  `TickerMode` 暂停恢复, 减弱动效静态化无帧调度, Marquee 减弱暂停恢复与
+  dispose.
+- `test/pages/common/common_list_controller_test.dart`: 刷新自增 `listSession`、
+  分页不自增、空刷新也开会话、`onClose` 释放.
+
+静态检查:
+
+- `flutter analyze lib/common/motion test/common/motion test/pages/common`:
+  0 issues.
+- 全仓 `flutter analyze`: 98 个既有 info/warning (未改动的旧文件, 如
+  `glass_dialog.dart` 既有 `use_null_aware_elements`, `refresh_indicator.dart`
+  既有 `prefer_const_declarations`, 其余历史警告), 无新增 error/warning; 本次
+  改动文件未新增问题.
+- `flutter test test/common/motion test/pages/common`: 59/59 通过.
+- 全量 `flutter test`: 84/86 通过; 2 个既有失败 (`test/utils/accounts/
+  deleted_account_test.dart` 期望 `GStorage.setting` 已初始化而抛出
+  `LateInitializationError`), 与本次改动无关且单独运行同样失败.
+- WSL 环境缺少 GTK3/X11 开发头文件, `cnativeapi` 的宿主原生资产 hook 无法
+  编译; 测试通过 `FLUTTER_NATIVE_ASSETS=false FLUTTER_DART_DATA_ASSETS=true`
+  跳过宿主 code-asset 编译, 仅影响测试宿主, 不影响 Android 构建.
+
+## 5. 基线参考 (`docs/glass-performance-plan.md` §9)
+
+本次未改动玻璃模糊/透明度/圆角/玻璃面数量, 静态外观理论上保持不变, 但
+`GlassBackdropGroup` 共享背景捕获的采样一致性仍需真机截图比对确认. 既有
+基线 (设备 CPH2653, 120 Hz, CI profile 包, 原地覆盖):
+
+| 场景 | 既有基线 |
+| --- | --- |
+| 首页滚动 | P90 raster 7.7 ms |
+| 设置页滚动 | P90 raster 4.2 ms (W3 后 2.3 ms) |
+| 首页卡片弹层 | P50 8.2 ms |
+| 设置 push/pop | P90 2.4 ms |
+| 视频底部面板 (播放中) | P50 11.0 ms; 暂停态 W2+W4 P90 3.7-3.8 ms, max 14.6-16.7 ms |
+| 验收口径 | 120 Hz P90 raster ≤ 8.3 ms, 无 > 33 ms 帧, 静态截图逐像素一致 |
+
+## 6. 真机验证状态
+
+- **CPH2653 设备**: 会话期间无线调试设备为 offline, `adb reconnect offline`
+  后从设备列表消失, 历史直连地址 `192.168.100.246:40353` 超时; 无法执行
+  `adb install -r`、GlassPerfProbe 五场景采样、录屏与截图比对. 未清空设备
+  日志. 待设备重新在线后按既有流程 (profile 包, 正常包名
+  `com.example.piliplus`, `adb install -r`, 场景 >= 20 s, `adb logcat -d -s
+  flutter | grep GlassPerf | tail -1`) 补测并补填数据.
+- **本地构建**: WSL Flutter 3.47.9 + Android SDK 37/NDK 28.2 本地 profile arm64
+  构建通过: `flutter build apk --profile --target-platform android-arm64`
+  成功产出 `app-profile.apk` (62.3 MB), 正常包名 `com.example.piliplus`,
+  版本名 `1.1.4-eaa1cb12e` / versionCode 5900; Rust `pili_net` aarch64 编译与
+  Gradle `assembleProfile` 均成功. 构建副本位于 `/home/yzhao/pili-motion`
+  (由提交归档, 未改动工作树与 `pubspec.lock`).
+
+## 7. 已知延后项
+
+1. 视频卡片 → 播放器页 Hero 飞行 (平台视图/生命周期复杂).
+2. Android 预测性返回 (`enableOnBackInvokedCallback`) 全局迁移.
+3. `liquid_glass_widgets` 1.30.0 升级与本地补丁合并.
+4. `GlassScaffold` / hoisted 玻璃面迁移 (需先做像素一致性验证).
+5. 其它二级列表页的交错入场接入 (目前仅首页推荐与热门).
+6. 真机性能/截图补测 (设备离线).

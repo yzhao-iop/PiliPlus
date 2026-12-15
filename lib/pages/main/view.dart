@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:PiliPlus/common/motion/spring_slide.dart';
+import 'package:PiliPlus/common/motion/springs.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/floating_navigation_bar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
@@ -20,7 +22,7 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Springs;
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 
 class MainApp extends StatefulWidget {
@@ -221,11 +223,11 @@ class _MainAppState extends PopScopeState<MainApp>
         }
         if (_mainController.showBottomBar case final showBottomBar?) {
           return Obx(
-            () => AnimatedSlide(
-              curve: Curves.easeInOutCubicEmphasized,
-              duration: const Duration(milliseconds: 500),
-              offset: Offset(0, showBottomBar.value ? 0 : 1),
-              child: bottomNav,
+            () => SpringSlide(
+              visible: showBottomBar.value,
+              offset: const Offset(0, 1),
+              spring: Springs.dock,
+              child: bottomNav!,
             ),
           );
         }

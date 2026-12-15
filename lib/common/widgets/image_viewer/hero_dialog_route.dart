@@ -1,4 +1,8 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:PiliPlus/common/motion/motion_clock.dart';
+import 'package:PiliPlus/common/motion/reduced_motion.dart';
+import 'package:PiliPlus/common/motion/springs.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:material_ui/material_ui.dart' hide Springs;
 
 /// https://github.com/qq326646683/interactiveviewer_gallery
 
@@ -22,8 +26,20 @@ class HeroDialogRoute<T> extends PageRoute<T> {
   @override
   String? get barrierLabel => null;
 
+  bool get _platformAnimationsDisabled {
+    final features =
+        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures;
+    return features.disableAnimations || features.reduceMotion;
+  }
+
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 300);
+  Duration get transitionDuration {
+    if (!GlassEffect.isActive) return const Duration(milliseconds: 300);
+    if (_platformAnimationsDisabled || MotionClock.isInstant) {
+      return Duration.zero;
+    }
+    return MotionClock.scale(Springs.hero.duration);
+  }
 
   @override
   bool get maintainState => true;
@@ -38,6 +54,15 @@ class HeroDialogRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (GlassEffect.isActive) {
+      if (_platformAnimationsDisabled || isMotionDisabled(context)) {
+        return child;
+      }
+      return FadeTransition(
+        opacity: animation.drive(CurveTween(curve: MotionCurves.smooth)),
+        child: child,
+      );
+    }
     return FadeTransition(
       opacity: animation.drive(CurveTween(curve: Curves.easeOut)),
       child: child,

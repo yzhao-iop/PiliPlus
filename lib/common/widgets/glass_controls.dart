@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/reduced_motion.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -319,8 +320,12 @@ class GlassProgress extends StatelessWidget {
             ),
           );
         }
+        // Reduced motion: show a still arc instead of an endless rotate, so
+        // the package's spinner never schedules frames.
+        final reducedValue =
+            value ?? (isMotionDisabled(context) ? 0.25 : null);
         return GlassProgressIndicator.circular(
-          value: value,
+          value: reducedValue,
           size: size,
           strokeWidth: strokeWidth,
           color: color ??

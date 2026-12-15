@@ -17,8 +17,9 @@
 
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/motion/reduced_motion.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/morphs.dart';
-import 'package:flutter/physics.dart' show SpringSimulation;
+import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 import 'package:flutter/semantics.dart';
 import 'package:material_new_shapes/material_new_shapes.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,26 +45,28 @@ class M3ELoadingIndicator extends StatefulWidget {
 }
 
 class _M3ELoadingIndicatorState extends State<M3ELoadingIndicator>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   static const int _morphIntervalMs = 650;
   static const double _fullRotation = 2 * math.pi;
   static const int _globalRotationDurationMs = 4666;
   static const double _quarterRotation = _fullRotation / 4;
 
   late final List<Morph> _morphs;
-  late final AnimationController _controller;
+  AnimationController? _controller;
 
   int _morphIndex = 1;
 
   double _morphRotationTarget = _quarterRotation;
 
-  static final _morphAnimationSpec = SpringSimulation(
+  bool _animationsDisabled = false;
+  bool _appActive = true;
+
+  static SpringSimulation _makeSimulation(double from) => SpringSimulation(
     SpringDescription.withDampingRatio(ratio: 0.6, stiffness: 200.0, mass: 1.0),
-    0.0,
+    from,
     1.0,
     5.0,
     snapToEnd: true,
-    // tolerance: const Tolerance(velocity: 0.1, distance: 0.1),
   );
 
   void _statusListener(AnimationStatus status) {
@@ -73,29 +76,72 @@ class _M3ELoadingIndicatorState extends State<M3ELoadingIndicator>
   }
 
   void _startAnimation() {
+    final controller = _controller;
+    if (controller == null) return;
     _morphIndex++;
     _morphRotationTarget =
         (_morphRotationTarget + _quarterRotation) % _fullRotation;
-    _controller.animateWith(_morphAnimationSpec);
+    controller.animateWith(_makeSimulation(0.0));
   }
 
   @override
   void initState() {
     super.initState();
     _morphs = widget.morphs ?? Morphs.loadingMorphs;
-    _controller =
-        AnimationController(
-            vsync: this,
-            duration: const Duration(milliseconds: _morphIntervalMs),
-          )
-          ..addStatusListener(_statusListener)
-          ..animateWith(_morphAnimationSpec);
+    WidgetsBinding.instance.addObserver(this);
+    final state = WidgetsBinding.instance.lifecycleState;
+    _appActive = state == null || state == AppLifecycleState.resumed;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _animationsDisabled = isMotionDisabled(context);
+    _syncController();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appActive = state == AppLifecycleState.resumed;
+    _syncController();
+  }
+
+  void _syncController() {
+    final shouldRun = !_animationsDisabled && _appActive;
+    if (shouldRun) {
+      if (_controller == null) {
+        _morphIndex = 1;
+        _morphRotationTarget = _quarterRotation;
+        final controller = AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: _morphIntervalMs),
+        )..addStatusListener(_statusListener);
+        _controller = controller;
+        controller.animateWith(_makeSimulation(0.0));
+      } else if (!_controller!.isAnimating) {
+        // Resume the current morph from wherever it paused instead of
+        // restarting from zero.
+        _controller!.animateWith(_makeSimulation(_controller!.value));
+      }
+      return;
+    }
+    final controller = _controller;
+    if (controller == null) return;
+    controller.stop(canceled: false);
+    if (_animationsDisabled) {
+      _controller = null;
+      controller.removeStatusListener(_statusListener);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!controller.isAnimating) controller.dispose();
+      });
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller
-      ..removeStatusListener(_statusListener)
+      ?..removeStatusListener(_statusListener)
       ..dispose();
     super.dispose();
   }
@@ -103,7 +149,7 @@ class _M3ELoadingIndicatorState extends State<M3ELoadingIndicator>
   double _calcAngle(double progress) {
     final elapsedInMs =
         _morphIntervalMs * (_morphIndex - 1) +
-        (_controller.lastElapsedDuration?.inMilliseconds ?? 0);
+        (_controller?.lastElapsedDuration?.inMilliseconds ?? 0);
     final globalRotation =
         (elapsedInMs % _globalRotationDurationMs) /
         _globalRotationDurationMs *
@@ -115,10 +161,20 @@ class _M3ELoadingIndicatorState extends State<M3ELoadingIndicator>
   @override
   Widget build(BuildContext context) {
     final color = widget.color ?? ColorScheme.of(context).secondaryFixedDim;
+    final controller = _controller;
+    if (_animationsDisabled || controller == null) {
+      return RawM3ELoadingIndicator(
+        morph: _morphs[_morphIndex % _morphs.length],
+        progress: 1.0,
+        angle: _morphRotationTarget,
+        color: color,
+        size: widget.size,
+      );
+    }
     return AnimatedBuilder(
-      animation: _controller,
+      animation: controller,
       builder: (context, child) {
-        final progress = _controller.value;
+        final progress = controller.value;
         return RawM3ELoadingIndicator(
           // key: widget.childKey,
           morph: _morphs[_morphIndex % _morphs.length],

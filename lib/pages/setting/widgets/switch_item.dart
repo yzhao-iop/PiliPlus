@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/pressable_scale.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
@@ -112,20 +113,23 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
       semanticLabel: widget.title,
     );
 
-    Widget child(Widget? trailing, {bool popover = false}) => ListTile(
-      contentPadding: widget.contentPadding,
-      enabled: widget.onTap == null ? true : val,
-      onTap: widget.onTap == null
-          ? switchChange
-          : popover
-          ? _popoverController.open
-          : () => widget.onTap!(context),
-      title: Text(widget.title, style: titleStyle),
-      subtitle: widget.subtitle != null
-          ? Text(widget.subtitle!, style: subTitleStyle)
-          : null,
-      leading: widget.leading,
-      trailing: trailing,
+    Widget child(Widget? trailing, {bool popover = false}) => PressableScale(
+      pressedScale: 0.985,
+      child: ListTile(
+        contentPadding: widget.contentPadding,
+        enabled: widget.onTap == null ? true : val,
+        onTap: widget.onTap == null
+            ? switchChange
+            : popover
+            ? _popoverController.open
+            : () => widget.onTap!(context),
+        title: Text(widget.title, style: titleStyle),
+        subtitle: widget.subtitle != null
+            ? Text(widget.subtitle!, style: subTitleStyle)
+            : null,
+        leading: widget.leading,
+        trailing: trailing,
+      ),
     );
 
     // A row whose tap edits a value expands the field out of itself, so a

@@ -18,6 +18,7 @@
 import 'dart:io' show Platform;
 
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/motion/motion_hero.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
@@ -242,7 +243,11 @@ class ImageGridView extends StatelessWidget {
               ],
             );
             if (!item.isLongPic) {
-              child = Hero(tag: '${item.url}$hashCode', child: child);
+              child = MotionHero(
+                tag: '${item.url}$hashCode',
+                borderRadius: borderRadius,
+                child: child,
+              );
             }
             child = Semantics(
               label: '图片，第 ${index + 1} 张，共 ${picArr.length} 张',

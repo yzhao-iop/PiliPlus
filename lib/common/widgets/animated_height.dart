@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/motion/motion_clock.dart';
+import 'package:PiliPlus/common/motion/reduced_motion.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:flutter/rendering.dart'
     show ClipRectLayer, LayerHandle, RenderAnimatedSize, RenderProxyBox;
@@ -25,13 +27,19 @@ class AnimatedHeightWidgetExt extends AnimatedHeightWidget {
 class _AnimatedHeightWidgetExtState extends _AnimatedHeightWidgetState {
   @override
   Widget build(BuildContext context) {
+    final disabled = isMotionDisabled(context);
     return AnimatedHeightExt(
       curve: widget.curve,
-      duration: widget.duration,
-      reverseDuration: widget.reverseDuration,
+      duration: disabled ? Duration.zero : MotionClock.scale(widget.duration),
+      reverseDuration: widget.reverseDuration == null
+          ? null
+          : disabled
+          ? Duration.zero
+          : MotionClock.scale(widget.reverseDuration!),
       vsync: this,
       clipBehavior: widget.clipBehavior,
       expand: widget.expand,
+      motionDisabled: disabled,
       child: widget.child,
     );
   }
@@ -47,6 +55,7 @@ class AnimatedHeightExt extends AnimatedHeight {
     required super.vsync,
     super.clipBehavior,
     required super.expand,
+    super.motionDisabled,
   });
 
   @override
@@ -58,6 +67,7 @@ class AnimatedHeightExt extends AnimatedHeight {
       vsync: vsync,
       clipBehavior: clipBehavior,
       expand: expand,
+      motionDisabled: motionDisabled,
     );
   }
 }
@@ -70,6 +80,7 @@ class RenderAnimatedHeightExt extends RenderAnimatedHeight {
     super.curve,
     super.clipBehavior,
     required super.expand,
+    super.motionDisabled,
   });
 
   bool get _isInvisible => !isAnimating && !expand;
@@ -126,13 +137,19 @@ class _AnimatedHeightWidgetState extends State<AnimatedHeightWidget>
     with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
+    final disabled = isMotionDisabled(context);
     return AnimatedHeight(
       curve: widget.curve,
-      duration: widget.duration,
-      reverseDuration: widget.reverseDuration,
+      duration: disabled ? Duration.zero : MotionClock.scale(widget.duration),
+      reverseDuration: widget.reverseDuration == null
+          ? null
+          : disabled
+          ? Duration.zero
+          : MotionClock.scale(widget.reverseDuration!),
       vsync: this,
       clipBehavior: widget.clipBehavior,
       expand: widget.expand,
+      motionDisabled: disabled,
       child: widget.child,
     );
   }
@@ -148,6 +165,7 @@ class AnimatedHeight extends SingleChildRenderObjectWidget {
     required this.vsync,
     this.clipBehavior = .hardEdge,
     required this.expand,
+    this.motionDisabled = false,
   });
 
   final Curve curve;
@@ -156,6 +174,7 @@ class AnimatedHeight extends SingleChildRenderObjectWidget {
   final TickerProvider vsync;
   final Clip clipBehavior;
   final bool expand;
+  final bool motionDisabled;
 
   @override
   RenderAnimatedHeight createRenderObject(BuildContext context) {
@@ -166,6 +185,7 @@ class AnimatedHeight extends SingleChildRenderObjectWidget {
       vsync: vsync,
       clipBehavior: clipBehavior,
       expand: expand,
+      motionDisabled: motionDisabled,
     );
   }
 
@@ -174,13 +194,18 @@ class AnimatedHeight extends SingleChildRenderObjectWidget {
     BuildContext context,
     RenderAnimatedHeight renderObject,
   ) {
+    final wasDisabled = renderObject.motionDisabled;
     renderObject
       ..duration = duration
       ..reverseDuration = reverseDuration
       ..curve = curve
       ..vsync = vsync
       ..clipBehavior = clipBehavior
+      ..motionDisabled = motionDisabled
       ..expand = expand;
+    if (motionDisabled && !wasDisabled) {
+      renderObject.snapToEnd();
+    }
   }
 }
 
@@ -193,6 +218,7 @@ class RenderAnimatedHeight extends RenderProxyBox {
     this._curve = Curves.linear,
     this._clipBehavior = .hardEdge,
     required this._expand,
+    this.motionDisabled = false,
   }) {
     _controller =
         AnimationController(
@@ -207,13 +233,27 @@ class RenderAnimatedHeight extends RenderProxyBox {
         });
   }
 
+  bool motionDisabled;
+
+  void snapToEnd() {
+    _controller
+      ..stop()
+      ..value = 1.0;
+    _lastValue = null;
+    markNeedsLayout();
+  }
+
   bool _expand;
   bool get expand => _expand;
   set expand(bool value) {
     if (_expand == value) return;
     _expand = value;
-    _lastValue = 0.0;
-    _controller.forward(from: 0);
+    _lastValue = null;
+    if (motionDisabled) {
+      snapToEnd();
+    } else {
+      _controller.forward(from: 0);
+    }
   }
 
   late final AnimationController _controller;

@@ -4,6 +4,8 @@ import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/glass_tab_bar.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassBackdropGroup;
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
@@ -70,11 +72,23 @@ class _HomePageState extends CommonPageState<HomePage>
     } else {
       tabBar = const SizedBox(height: 6);
     }
-    return Column(
+    // Search capsule and tab bar are both glass over the ambient backdrop and
+    // never overlap; one backdrop group lets the engine share their backdrop
+    // read instead of capturing the screen once per surface.
+    final topChrome = Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         if (!_mainController.useSideBar && MediaQuery.isPortraitOf(context))
           customAppBar(),
         tabBar,
+      ],
+    );
+    return Column(
+      children: [
+        GlassBackdropGroup(
+          enabled: GlassEffect.isActive,
+          child: topChrome,
+        ),
         Expanded(
           child: onBuild(
             tabBarView(

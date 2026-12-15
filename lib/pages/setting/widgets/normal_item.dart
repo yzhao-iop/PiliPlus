@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/pressable_scale.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -62,20 +63,23 @@ class _NormalItemState extends State<NormalItem> {
         ),
       );
     }
-    return ListTile(
-      contentPadding: widget.contentPadding,
-      onTap: popover
-          ? _popoverController.open
-          : widget.onTap == null
-          ? null
-          : () => widget.onTap!(context, refresh),
-      title: Text(
-        widget.title ?? widget.getTitle!(),
-        style: widget.titleStyle ?? theme.textTheme.titleMedium!,
+    return PressableScale(
+      pressedScale: 0.985,
+      child: ListTile(
+        contentPadding: widget.contentPadding,
+        onTap: popover
+            ? _popoverController.open
+            : widget.onTap == null
+            ? null
+            : () => widget.onTap!(context, refresh),
+        title: Text(
+          widget.title ?? widget.getTitle!(),
+          style: widget.titleStyle ?? theme.textTheme.titleMedium!,
+        ),
+        subtitle: subtitle,
+        leading: widget.leading,
+        trailing: widget.getTrailing?.call(theme),
       ),
-      subtitle: subtitle,
-      leading: widget.leading,
-      trailing: widget.getTrailing?.call(theme),
     );
   }
 

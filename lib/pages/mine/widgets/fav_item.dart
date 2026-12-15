@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/motion/motion_hero.dart';
+import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models_new/fav/fav_folder/list.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
@@ -46,8 +48,9 @@ class FavFolderItem extends StatelessWidget {
                 ),
               ],
             ),
-            child: Hero(
+            child: MotionHero(
               tag: heroTag,
+              borderRadius: Style.mdRadius,
               child: NetworkImgLayer(
                 src: item.cover,
                 width: 180,

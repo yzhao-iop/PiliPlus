@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:PiliPlus/common/motion/motion_hero.dart';
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
@@ -652,7 +653,7 @@ class _ArticlePageState extends CommonDynPageState<ArticlePage>
                   imgList: pics.map((e) => SourceModel(url: e.url!)).toList(),
                   initialPage: index,
                 ),
-                child: Hero(
+                child: MotionHero(
                   tag: pic.url!,
                   child: Stack(
                     clipBehavior: .none,

@@ -1,5 +1,7 @@
 import 'dart:async' show StreamSubscription;
 
+import 'package:PiliPlus/common/motion/motion_clock.dart';
+import 'package:PiliPlus/common/motion/reduced_motion.dart';
 import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -30,6 +32,9 @@ class _RefreshIndicatorState extends State<RefreshIndicator_>
     if (isRefreshing) {
       _scaleController.value = 1;
       setState(() {});
+    } else if (isMotionDisabled(context)) {
+      _scaleController.value = 0;
+      _stopProgress();
     } else {
       _scaleController.reverse().whenComplete(_stopProgress);
     }
@@ -45,7 +50,7 @@ class _RefreshIndicatorState extends State<RefreshIndicator_>
     super.initState();
     _scaleController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 200),
+      duration: MotionClock.scale(const Duration(milliseconds: 200)),
     );
     _listener = widget.isRefreshing.listen(_onRefreshChanged);
   }

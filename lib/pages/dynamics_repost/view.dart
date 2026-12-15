@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:PiliPlus/common/motion/motion_clock.dart';
+import 'package:PiliPlus/common/motion/reduced_motion.dart';
 import 'package:PiliPlus/common/widgets/animated_height.dart';
 import 'package:PiliPlus/common/widgets/draggable_sheet/dyn.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/text_field.dart';
@@ -135,7 +137,8 @@ class _RepostPanelState extends CommonRichTextPubPageState<RepostPanel>
       vsync: this,
       expand: _expanded,
       curve: Curves.ease,
-      duration: _durtion,
+      duration: MotionClock.scale(_durtion),
+      motionDisabled: isMotionDisabled(context),
       child: _expanded
           ? DynDraggableScrollableSheet(
               snap: true,

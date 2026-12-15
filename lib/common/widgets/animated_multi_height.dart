@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/motion/motion_clock.dart';
+import 'package:PiliPlus/common/motion/reduced_motion.dart';
 import 'package:PiliPlus/common/widgets/animated_height.dart' show Heights;
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:flutter/rendering.dart'
@@ -32,14 +34,20 @@ class _AnimatedMultiHeightState extends State<AnimatedMultiHeight>
     with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
+    final disabled = isMotionDisabled(context);
     return _AnimatedMultiHeight(
       curve: widget.curve,
-      duration: widget.duration,
-      reverseDuration: widget.reverseDuration,
+      duration: disabled ? Duration.zero : MotionClock.scale(widget.duration),
+      reverseDuration: widget.reverseDuration == null
+          ? null
+          : disabled
+          ? Duration.zero
+          : MotionClock.scale(widget.reverseDuration!),
       vsync: this,
       clipBehavior: widget.clipBehavior,
       onEnd: widget.onEnd,
       expand: widget.expand,
+      motionDisabled: disabled,
       child: widget.child,
     );
   }
@@ -55,6 +63,7 @@ class _AnimatedMultiHeight extends SingleChildRenderObjectWidget {
     this.clipBehavior = .hardEdge,
     this.onEnd,
     required this.expand,
+    this.motionDisabled = false,
   });
 
   final Curve curve;
@@ -64,6 +73,7 @@ class _AnimatedMultiHeight extends SingleChildRenderObjectWidget {
   final Clip clipBehavior;
   final VoidCallback? onEnd;
   final bool expand;
+  final bool motionDisabled;
 
   @override
   RenderAnimatedMultiHeight createRenderObject(BuildContext context) {
@@ -75,6 +85,7 @@ class _AnimatedMultiHeight extends SingleChildRenderObjectWidget {
       clipBehavior: clipBehavior,
       onEnd: onEnd,
       expand: expand,
+      motionDisabled: motionDisabled,
     );
   }
 
@@ -83,6 +94,7 @@ class _AnimatedMultiHeight extends SingleChildRenderObjectWidget {
     BuildContext context,
     RenderAnimatedMultiHeight renderObject,
   ) {
+    final wasDisabled = renderObject.motionDisabled;
     renderObject
       ..duration = duration
       ..reverseDuration = reverseDuration
@@ -90,7 +102,11 @@ class _AnimatedMultiHeight extends SingleChildRenderObjectWidget {
       ..vsync = vsync
       ..clipBehavior = clipBehavior
       ..onEnd = onEnd
+      ..motionDisabled = motionDisabled
       ..expand = expand;
+    if (motionDisabled && !wasDisabled) {
+      renderObject.snapToEnd();
+    }
   }
 }
 
@@ -103,6 +119,7 @@ class RenderAnimatedMultiHeight extends RenderProxyBox {
     this._clipBehavior = .hardEdge,
     this._onEnd,
     required this._expand,
+    this.motionDisabled = false,
   }) : _vsync = vsync {
     _controller =
         AnimationController(
@@ -117,13 +134,33 @@ class RenderAnimatedMultiHeight extends RenderProxyBox {
         });
   }
 
+  bool motionDisabled;
+
+  void snapToEnd({bool notifyEnd = true}) {
+    _controller
+      ..stop()
+      ..value = 1.0;
+    _lastValue = null;
+    markNeedsLayout();
+    final onEnd = _onEnd;
+    if (notifyEnd && onEnd != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (attached) onEnd();
+      });
+    }
+  }
+
   bool _expand;
   bool get expand => _expand;
   set expand(bool value) {
     if (_expand == value) return;
     _expand = value;
-    _lastValue = 0.0;
-    _controller.forward(from: 0.0);
+    _lastValue = null;
+    if (motionDisabled) {
+      snapToEnd();
+    } else {
+      _controller.forward(from: 0.0);
+    }
   }
 
   late final AnimationController _controller;

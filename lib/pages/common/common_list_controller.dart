@@ -1,5 +1,6 @@
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/common/common_controller.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:get/get.dart';
 
 abstract class CommonListController<R, T> extends CommonController<R, T> {
@@ -7,6 +8,17 @@ abstract class CommonListController<R, T> extends CommonController<R, T> {
   bool isEnd = false;
   bool get endIfNullOrEmpty => true;
   bool get hasFooter => false;
+
+  /// Bumps whenever a refresh (not pagination) replaces the list, so an
+  /// [AppearScope] can replay its staggered entrance for the new cards while
+  /// keeping ordinary scroll rebuilds still.
+  final ValueNotifier<int> listSession = ValueNotifier<int>(0);
+
+  @override
+  void onClose() {
+    listSession.dispose();
+    super.onClose();
+  }
 
   @override
   Rx<LoadingState<List<T>?>> loadingState =
@@ -32,6 +44,7 @@ abstract class CommonListController<R, T> extends CommonController<R, T> {
           if (endIfNullOrEmpty) isEnd = true;
           if (isRefresh) {
             loadingState.value = Success(dataList);
+            listSession.value++;
           } else if (hasFooter) {
             loadingState.refresh();
           }
@@ -42,6 +55,7 @@ abstract class CommonListController<R, T> extends CommonController<R, T> {
         if (isRefresh) {
           checkIsEnd(dataList.length);
           loadingState.value = Success(dataList);
+          listSession.value++;
         } else if (loadingState.value case Success(:final response)) {
           response!.addAll(dataList);
           checkIsEnd(response.length);

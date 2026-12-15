@@ -1,4 +1,6 @@
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
+import 'package:PiliPlus/common/motion/motion_hero.dart';
+import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
@@ -384,8 +386,9 @@ class _FavDetailPageState extends State<FavDetailPage>
                   Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      Hero(
+                      MotionHero(
                         tag: controller.heroTag,
+                        borderRadius: Style.mdRadius,
                         child: NetworkImgLayer(
                           width: 176,
                           height: 110,

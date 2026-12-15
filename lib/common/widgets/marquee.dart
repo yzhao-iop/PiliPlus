@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/motion/motion_clock.dart';
+import 'package:PiliPlus/common/motion/reduced_motion.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -60,11 +62,15 @@ abstract class Marquee extends SingleChildRenderObjectWidget {
     BuildContext context,
     covariant MarqueeRender renderObject,
   ) {
+    final disabled = isMotionDisabled(context);
+    final changed = renderObject.motionDisabled != disabled;
     renderObject
       ..direction = direction
       ..clipBehavior = clipBehavior
       ..velocity = velocity
-      ..spacing = spacing;
+      ..spacing = spacing
+      ..motionDisabled = disabled;
+    if (changed) renderObject.markNeedsLayout();
 
     if (provider != null) {
       renderObject.provider = provider!;
@@ -90,6 +96,7 @@ class NormalMarquee extends Marquee {
     clipBehavior: clipBehavior,
     spacing: spacing,
     provider: provider ?? ContextSingleTicker(context),
+    motionDisabled: isMotionDisabled(context),
   );
 }
 
@@ -111,6 +118,7 @@ class BounceMarquee extends Marquee {
     clipBehavior: clipBehavior,
     spacing: spacing,
     provider: provider ?? ContextSingleTicker(context),
+    motionDisabled: isMotionDisabled(context),
   );
 }
 
@@ -122,11 +130,17 @@ abstract class MarqueeRender extends RenderBox
     required double spacing,
     required this.clipBehavior,
     required ContextSingleTicker provider,
+    this.motionDisabled = false,
   }) : _ticker = provider,
        _spacing = spacing,
        assert(spacing.isFinite && !spacing.isNaN);
 
   Clip clipBehavior;
+
+  bool motionDisabled;
+
+  bool get _animationsDisabled =>
+      motionDisabled || MotionClock.isInstant || platformReduceMotion;
 
   Axis _direction;
   Axis get direction => _direction;
@@ -225,7 +239,7 @@ abstract class MarqueeRender extends RenderBox
     }
 
     final hasTicker = this.hasTicker;
-    if (_distance > 0) {
+    if (_distance > 0 && !_animationsDisabled) {
       updateSize();
       _ticker.initIfNeeded(_onTick);
       if (!hasTicker) {
@@ -233,6 +247,7 @@ abstract class MarqueeRender extends RenderBox
       }
     } else {
       _ticker.cancel();
+      _delta = 0;
       if (hasTicker) {
         markNeedsCompositingBitsUpdate();
       }
@@ -253,6 +268,12 @@ abstract class MarqueeRender extends RenderBox
   }
 
   void _onTick(Duration elapsed) {
+    if (_animationsDisabled) {
+      _ticker.cancel();
+      delta = 0;
+      markNeedsCompositingBitsUpdate();
+      return;
+    }
     delta = _simulation!.x(
       elapsed.inMicroseconds.toDouble() / Duration.microsecondsPerSecond,
     );
@@ -268,6 +289,7 @@ class _BounceMarqueeRender extends MarqueeRender {
     required super.clipBehavior,
     required super.spacing,
     required super.provider,
+    super.motionDisabled,
   });
 
   @override
@@ -282,7 +304,7 @@ class _BounceMarqueeRender extends MarqueeRender {
     if (child == null) return;
 
     if (_distance > 0) {
-      final delta = _spacing / 2.0 - _delta;
+      final delta = _animationsDisabled ? 0.0 : _spacing / 2.0 - _delta;
       void paintChild() {
         if (_direction == Axis.horizontal) {
           context.paintChild(child!, Offset(offset.dx + delta, offset.dy));
@@ -310,6 +332,7 @@ class _NormalMarqueeRender extends MarqueeRender {
     required super.clipBehavior,
     required super.spacing,
     required super.provider,
+    super.motionDisabled,
   });
 
   @override

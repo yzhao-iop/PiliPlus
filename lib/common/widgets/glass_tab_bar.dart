@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/motion/motion_clock.dart';
+import 'package:PiliPlus/common/motion/reduced_motion.dart';
+import 'package:PiliPlus/common/motion/springs.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Springs;
 
 /// The liquid-glass replacement for a Material [TabBar].
 ///
@@ -76,21 +79,37 @@ class _GlassTabBarState extends State<GlassTabBar> {
   void _onIndexChanged() {
     final index = widget.controller.index;
     if (index < 0 || index >= _keys.length) return;
+    final reduce = isMotionDisabled(context);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final context = _keys[index].currentContext;
       if (context == null) return;
+      final finite = index < _keys.length;
+      if (!finite) return;
       Scrollable.ensureVisible(
         context,
         alignment: 0.5,
-        duration: const Duration(milliseconds: 260),
+        duration: reduce
+            ? Duration.zero
+            : MotionClock.scale(Springs.snappy.duration),
         curve: Curves.easeOutCubic,
       );
     });
   }
 
   void _onTap(int index) {
-    widget.controller.animateTo(index);
+    if (isMotionDisabled(context)) {
+      widget.controller.index = index;
+    } else {
+      // Critically damped spring: the thumb stretches through the middle of
+      // the travel (sin(pi * t)) and settles without overshooting the label
+      // row, matching the page slide behind it.
+      widget.controller.animateTo(
+        index,
+        duration: MotionClock.scale(Springs.smooth.duration),
+        curve: MotionCurves.smooth,
+      );
+    }
     widget.onTap?.call(index);
   }
 

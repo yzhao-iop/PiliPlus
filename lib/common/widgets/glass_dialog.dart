@@ -1,9 +1,11 @@
+import 'package:PiliPlus/common/motion/motion_clock.dart';
+import 'package:PiliPlus/common/motion/reduced_motion.dart';
+import 'package:PiliPlus/common/motion/springs.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/glass_typography.dart';
 import 'package:flutter/gestures.dart' show GestureBinding, PointerDownEvent;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
-import 'package:liquid_glass_widgets/utils/glass_motion.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Springs;
 
 const double _glassDialogRadius = GlassRadii.platter;
 
@@ -50,21 +52,32 @@ Future<T?> showGlassDialog<T>({
     // clock applies while the effect is on and Material's own timing stays
     // when it is off.
     animationStyle:
-        animationStyle ?? (GlassEffect.isActive ? _glassDialogStyle() : null),
+        animationStyle ?? (GlassEffect.isActive ? _glassDialogStyle(context) : null),
   );
 }
 
-/// The dialog's place on the clock: the confirmation dialog's 360 ms base on
-/// the shared curve.
+/// The dialog's place on the unified motion clock: a spring platter rise.
 ///
 /// Built per call because the speed setting can change while the app runs.
 /// `DialogRoute` keeps one duration for both directions, so the exit is as
 /// long as the entrance; the fade is pure opacity, no extra layer.
-AnimationStyle _glassDialogStyle() => AnimationStyle(
-  duration: GlassMotion.scaleDuration(GlassMotion.dialogRiseDuration),
-  curve: Curves.easeOutQuart,
-  reverseCurve: Curves.easeOutQuart.flipped,
-);
+AnimationStyle _glassDialogStyle(BuildContext context) {
+  if (isMotionDisabled(context)) {
+    return const AnimationStyle(
+      duration: Duration.zero,
+      reverseDuration: Duration.zero,
+      curve: Curves.linear,
+      reverseCurve: Curves.linear,
+    );
+  }
+  final duration = MotionClock.scale(Springs.sheet.duration);
+  return AnimationStyle(
+    duration: duration,
+    reverseDuration: duration,
+    curve: MotionCurves.sheet,
+    reverseCurve: MotionCurves.sheet.flipped,
+  );
+}
 
 /// Drop-in replacements for [AlertDialog] and [SimpleDialog] that render the
 /// iOS 26/27 glass platter while [GlassEffect] is on.
@@ -519,6 +532,37 @@ Widget _glassDialogPlatter({
       ),
     ),
   );
+  Widget buildDialog(
+    BuildContext context,
+    Animation<double> animation,
+    ValueChanged<Size> onPlatterSize,
+  ) {
+    final reduce = isMotionDisabled(context);
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      insetPadding: insetPadding,
+      clipBehavior: clipBehavior,
+      shape: shape ?? const LiquidRoundedSuperellipse(borderRadius: _glassDialogRadius),
+      alignment: alignment,
+      constraints: constraints,
+      // The glass shader materializes on top of the scale, so the platter
+      // condenses into place instead of appearing at full strength on the
+      // first frame. The entrance owns the scale, hence `scaleFrom: 1.0`.
+      child: reduce
+          ? platter
+          : GlassMaterializeTransition(
+              animation: animation,
+              scaleFrom: 1.0,
+              contentSigma: 6.0,
+              child: _PlatterExtent(onExtent: onPlatterSize, child: platter),
+            ),
+    );
+  }
+
+  final reduce = isMotionDisabled(context);
   return Semantics(
     scopesRoute: true,
     explicitChildNodes: true,
@@ -528,29 +572,15 @@ Widget _glassDialogPlatter({
     // it grows out of the point that was last touched and condenses into
     // place, which is the same idea as the menu morph, only radial. A dialog
     // opened without a touch (a shortcut, a controller) simply fades up where
-    // it lands.
-    child: _GlassDialogEntrance(
-      builder: (context, animation, onPlatterSize) => Dialog(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        shadowColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        insetPadding: insetPadding,
-        clipBehavior: clipBehavior,
-        shape: shape ?? const LiquidRoundedSuperellipse(borderRadius: _glassDialogRadius),
-        alignment: alignment,
-        constraints: constraints,
-        // The glass shader materializes on top of the scale, so the platter
-        // condenses into place instead of appearing at full strength on the
-        // first frame. The entrance owns the scale, hence `scaleFrom: 1.0`.
-        child: GlassMaterializeTransition(
-          animation: animation,
-          scaleFrom: 1.0,
-          contentSigma: 6.0,
-          child: _PlatterExtent(onExtent: onPlatterSize, child: platter),
-        ),
-      ),
-    ),
+    // it lands. Under reduced motion the platter is laid out directly: no
+    // entrance builder, no transform, no materialize listener.
+    child: reduce
+        ? buildDialog(
+            context,
+            const AlwaysStoppedAnimation<double>(1.0),
+            (_) {},
+          )
+        : _GlassDialogEntrance(builder: buildDialog),
   );
 }
 
@@ -627,6 +657,13 @@ class _GlassDialogEntranceState extends State<_GlassDialogEntrance> {
 
   @override
   Widget build(BuildContext context) {
+    if (isMotionDisabled(context)) {
+      return widget.builder(
+        context,
+        const AlwaysStoppedAnimation<double>(1.0),
+        _measurePlatter,
+      );
+    }
     final animation =
         ModalRoute.of(context)?.animation ??
         const AlwaysStoppedAnimation<double>(1.0);

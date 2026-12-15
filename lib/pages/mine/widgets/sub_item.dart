@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/motion/motion_hero.dart';
+import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models_new/sub/sub/list.dart';
@@ -28,8 +30,9 @@ class MineSubItem extends StatelessWidget {
           Stack(
             clipBehavior: .none,
             children: [
-              Hero(
+              MotionHero(
                 tag: heroTag,
+                borderRadius: Style.mdRadius,
                 child: NetworkImgLayer(
                   src: item.cover,
                   width: 180,

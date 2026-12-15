@@ -2,9 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'package:PiliPlus/common/motion/motion_clock.dart';
+import 'package:PiliPlus/common/motion/reduced_motion.dart';
+import 'package:PiliPlus/common/motion/springs.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Springs;
 
 const double _kMaxLabelTextScaleFactor = 1.3;
 
@@ -19,11 +22,11 @@ const _kNavigationShape = RoundedSuperellipseBorder(
 );
 
 /// ref [NavigationBar]
-class FloatingNavigationBar extends StatelessWidget {
+class FloatingNavigationBar extends StatefulWidget {
   // ignore: prefer_const_constructors_in_immutables
   FloatingNavigationBar({
     super.key,
-    this.animationDuration = const Duration(milliseconds: 500),
+    this.animationDuration = const Duration(milliseconds: 420),
     this.selectedIndex = 0,
     required this.destinations,
     this.onDestinationSelected,
@@ -57,10 +60,100 @@ class FloatingNavigationBar extends StatelessWidget {
   final EdgeInsetsGeometry? labelPadding;
   final double bottomPadding;
 
+  @override
+  State<FloatingNavigationBar> createState() => _FloatingNavigationBarState();
+}
+
+class _FloatingNavigationBarState extends State<FloatingNavigationBar>
+    with SingleTickerProviderStateMixin {
+  late final SpringFollower _position = SpringFollower(
+    vsync: this,
+    value: widget.selectedIndex.toDouble(),
+    spring: Springs.dock,
+  );
+  bool _motionDisabled = false;
+
+  /// Extra width the capsule gains at full travel speed, in logical pixels.
+  static const double _maxStretch = 22.0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disabled = isMotionDisabled(context);
+    if (disabled && !_motionDisabled) {
+      _position.jumpTo(widget.selectedIndex.toDouble());
+    }
+    _motionDisabled = disabled;
+  }
+
+  @override
+  void didUpdateWidget(FloatingNavigationBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedIndex != widget.selectedIndex) {
+      final target = widget.selectedIndex.toDouble();
+      if (_motionDisabled || MotionClock.isInstant) {
+        _position.jumpTo(target);
+      } else {
+        // Retargeting the follower keeps its velocity, so tapping another tab
+        // mid-flight bends the path instead of restarting from rest.
+        _position.animateTo(target, spring: Springs.dock);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _position.dispose();
+    super.dispose();
+  }
+
   VoidCallback _handleTap(int index) {
-    return onDestinationSelected != null
-        ? () => onDestinationSelected!(index)
+    return widget.onDestinationSelected != null
+        ? () => widget.onDestinationSelected!(index)
         : () {};
+  }
+
+  Widget _buildIndicator(
+    BuildContext context, {
+    required Color color,
+    required double slotWidth,
+    required double trackHeight,
+  }) {
+    return AnimatedBuilder(
+      animation: _position,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: _kNavigationShape,
+          color: color,
+        ),
+      ),
+      builder: (context, child) {
+        final position = _position.value;
+        // Velocity is in slots per second; stretching the pill symmetrically
+        // while it travels makes the move read as liquid and lets the dock
+        // spring rebound it back to rest.
+        final double stretch = (_position.velocity.abs() * 1.1)
+            .clamp(0.0, _maxStretch)
+            .toDouble();
+        final width = _kIndicatorWidth + stretch;
+        final height = (trackHeight - stretch * 0.08)
+            .clamp(12.0, trackHeight)
+            .toDouble();
+        final centerX = (position + 0.5) * slotWidth;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: centerX - width / 2,
+              top: (trackHeight - height) / 2,
+              width: width,
+              height: height,
+              child: child!,
+            ),
+          ],
+        );
+      },
+    );
   }
 
   @override
@@ -69,41 +162,68 @@ class FloatingNavigationBar extends StatelessWidget {
 
     final navigationBarTheme = NavigationBarTheme.of(context);
     final effectiveLabelBehavior =
-        labelBehavior ??
+        widget.labelBehavior ??
         navigationBarTheme.labelBehavior ??
         defaults.labelBehavior!;
 
     final padding = MediaQuery.viewPaddingOf(context);
+    final count = widget.destinations.length;
+    final indicatorColor =
+        widget.indicatorColor ??
+        navigationBarTheme.indicatorColor ??
+        defaults.indicatorColor!;
 
     final content = Padding(
       padding: _kIndicatorPadding,
-      child: Row(
-        crossAxisAlignment: .stretch,
-        children: <Widget>[
-          for (int i = 0; i < destinations.length; i++)
-            Expanded(
-              child: _SelectableAnimatedBuilder(
-                duration: animationDuration,
-                isSelected: i == selectedIndex,
-                builder: (context, animation) {
-                  return _NavigationDestinationInfo(
-                    index: i,
-                    selectedIndex: selectedIndex,
-                    totalNumberOfDestinations: destinations.length,
-                    selectedAnimation: animation,
-                    labelBehavior: effectiveLabelBehavior,
-                    indicatorColor: indicatorColor,
-                    indicatorShape: indicatorShape,
-                    overlayColor: overlayColor,
-                    onTap: _handleTap(i),
-                    labelTextStyle: labelTextStyle,
-                    labelPadding: labelPadding,
-                    child: destinations[i],
-                  );
-                },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final slotWidth = constraints.maxWidth / count;
+          return Stack(
+            fit: StackFit.expand,
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: _buildIndicator(
+                    context,
+                    color: indicatorColor,
+                    slotWidth: slotWidth,
+                    trackHeight: constraints.maxHeight,
+                  ),
+                ),
               ),
-            ),
-        ],
+              Row(
+                crossAxisAlignment: .stretch,
+                children: <Widget>[
+                  for (int i = 0; i < count; i++)
+                    Expanded(
+                      child: _SelectableAnimatedBuilder(
+                        duration: widget.animationDuration,
+                        isSelected: i == widget.selectedIndex,
+                        builder: (context, animation) {
+                          return _NavigationDestinationInfo(
+                            index: i,
+                            selectedIndex: widget.selectedIndex,
+                            totalNumberOfDestinations: count,
+                            selectedAnimation: animation,
+                            labelBehavior: effectiveLabelBehavior,
+                            indicatorColor: widget.indicatorColor,
+                            indicatorShape: widget.indicatorShape,
+                            overlayColor: widget.overlayColor,
+                            onTap: _handleTap(i),
+                            labelTextStyle: widget.labelTextStyle,
+                            labelPadding: widget.labelPadding,
+                            showIndicator: false,
+                            child: widget.destinations[i],
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
       ),
     );
 
@@ -112,24 +232,24 @@ class FloatingNavigationBar extends StatelessWidget {
         padding.left,
         0,
         padding.right,
-        bottomPadding + padding.bottom,
+        widget.bottomPadding + padding.bottom,
       ),
       child: SizedBox(
         height: _kNavigationHeight,
-        width: destinations.length * _kIndicatorWidth,
+        width: count * _kIndicatorWidth,
         child: GlassSurface(
           borderRadius: _kNavigationHeight / 2,
           borderSide: defaults.borderSide,
           fallback: DecoratedBox(
             decoration: ShapeDecoration(
               color: ElevationOverlay.applySurfaceTint(
-                backgroundColor ??
+                widget.backgroundColor ??
                     navigationBarTheme.backgroundColor ??
                     defaults.backgroundColor!,
-                surfaceTintColor ??
+                widget.surfaceTintColor ??
                     navigationBarTheme.surfaceTintColor ??
                     defaults.surfaceTintColor,
-                elevation ??
+                widget.elevation ??
                     navigationBarTheme.elevation ??
                     defaults.elevation!,
               ),
@@ -184,13 +304,14 @@ class FloatingNavigationDestination extends StatelessWidget {
       alignment: .center,
       clipBehavior: .none,
       children: [
-        NavigationIndicator(
-          animation: animation,
-          color:
-              info.indicatorColor ??
-              navigationBarTheme.indicatorColor ??
-              defaults.indicatorColor!,
-        ),
+        if (info.showIndicator)
+          NavigationIndicator(
+            animation: animation,
+            color:
+                info.indicatorColor ??
+                navigationBarTheme.indicatorColor ??
+                defaults.indicatorColor!,
+          ),
         _NavigationDestinationBuilder(
           label: label,
           tooltip: tooltip,
@@ -325,6 +446,7 @@ class _NavigationDestinationInfo extends InheritedWidget {
     required this.onTap,
     this.labelTextStyle,
     this.labelPadding,
+    this.showIndicator = true,
     required super.child,
   });
 
@@ -350,6 +472,11 @@ class _NavigationDestinationInfo extends InheritedWidget {
 
   final EdgeInsetsGeometry? labelPadding;
 
+  /// Whether this destination paints its own [NavigationIndicator]. The
+  /// [FloatingNavigationBar] draws one shared travelling capsule behind all
+  /// destinations and turns this off.
+  final bool showIndicator;
+
   static _NavigationDestinationInfo of(BuildContext context) {
     final _NavigationDestinationInfo? result = context
         .dependOnInheritedWidgetOfExactType<_NavigationDestinationInfo>();
@@ -367,6 +494,7 @@ class _NavigationDestinationInfo extends InheritedWidget {
         totalNumberOfDestinations != oldWidget.totalNumberOfDestinations ||
         selectedAnimation != oldWidget.selectedAnimation ||
         labelBehavior != oldWidget.labelBehavior ||
+        showIndicator != oldWidget.showIndicator ||
         onTap != oldWidget.onTap;
   }
 }
@@ -612,23 +740,36 @@ class _SelectableAnimatedBuilder extends StatefulWidget {
 class _SelectableAnimatedBuilderState extends State<_SelectableAnimatedBuilder>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
+  bool _motionDisabled = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this);
-    _controller.duration = widget.duration;
-    _controller.value = widget.isSelected ? 1.0 : 0.0;
+    _controller = AnimationController(
+      vsync: this,
+      duration: MotionClock.scale(widget.duration),
+      value: widget.isSelected ? 1.0 : 0.0,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _motionDisabled = isMotionDisabled(context);
   }
 
   @override
   void didUpdateWidget(_SelectableAnimatedBuilder oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.duration != widget.duration) {
-      _controller.duration = widget.duration;
+      _controller.duration = MotionClock.scale(widget.duration);
     }
     if (oldWidget.isSelected != widget.isSelected) {
-      if (widget.isSelected) {
+      if (_motionDisabled || MotionClock.isInstant) {
+        _controller
+          ..stop()
+          ..value = widget.isSelected ? 1.0 : 0.0;
+      } else if (widget.isSelected) {
         _controller.forward(from: widget.alwaysDoFullAnimation ? 0 : null);
       } else {
         _controller.reverse(from: widget.alwaysDoFullAnimation ? 1 : null);

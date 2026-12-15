@@ -1,4 +1,6 @@
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/motion/motion_hero.dart';
+import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
@@ -135,8 +137,9 @@ class _SubDetailPageState extends State<SubDetailPage>
       src: info.cover,
     );
     if (controller.heroTag != null) {
-      cover = Hero(
+      cover = MotionHero(
         tag: controller.heroTag!,
+        borderRadius: Style.mdRadius,
         child: cover,
       );
     }

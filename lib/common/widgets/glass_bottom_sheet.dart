@@ -1,26 +1,33 @@
+import 'package:PiliPlus/common/motion/motion_clock.dart';
+import 'package:PiliPlus/common/motion/reduced_motion.dart';
+import 'package:PiliPlus/common/motion/springs.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Springs;
 
 const double _glassSheetTopRadius = GlassRadii.platter;
 
-/// The sheet's slide on the app's motion clock.
-///
-/// Material's route would enter on a fixed 250 ms and leave on 200 ms, on a
-/// decelerate that never reads [GlassMotion.durationScale] — a second,
-/// unchangeable clock beside the popovers. [GlassMotion.bottomRiseDuration]
-/// puts the rise on the same scale, and the quartic is the curve the package's
-/// own modal sheet slides with. The exit stays shorter than the entrance, as
-/// Material's does: a dismissal should not make the user wait.
+/// The sheet's slide on the unified motion clock: a spring rise with a
+/// shorter exit, sharing [GlassMotion.durationScale] through [MotionClock].
 const Duration _glassSheetExitDuration = Duration(milliseconds: 300);
 
-AnimationStyle _glassSheetStyle() => AnimationStyle(
-  duration: GlassMotion.scaleDuration(GlassMotion.bottomRiseDuration),
-  reverseDuration: GlassMotion.scaleDuration(_glassSheetExitDuration),
-  curve: Curves.easeOutQuart,
-  reverseCurve: Curves.easeOutQuart.flipped,
-);
+AnimationStyle _glassSheetStyle(BuildContext context) {
+  if (isMotionDisabled(context)) {
+    return const AnimationStyle(
+      duration: Duration.zero,
+      reverseDuration: Duration.zero,
+      curve: Curves.linear,
+      reverseCurve: Curves.linear,
+    );
+  }
+  return AnimationStyle(
+    duration: MotionClock.scale(Springs.sheet.duration),
+    reverseDuration: MotionClock.scale(_glassSheetExitDuration),
+    curve: MotionCurves.sheet,
+    reverseCurve: MotionCurves.sheet.flipped,
+  );
+}
 
 /// Drop-in replacement for [showModalBottomSheet] that draws the sheet on a
 /// liquid glass platter while [GlassEffect] is on.
@@ -103,7 +110,7 @@ Future<T?> showGlassModalBottomSheet<T>({
     useSafeArea: useSafeArea,
     routeSettings: routeSettings,
     transitionAnimationController: transitionAnimationController,
-    sheetAnimationStyle: sheetAnimationStyle ?? _glassSheetStyle(),
+    sheetAnimationStyle: sheetAnimationStyle ?? _glassSheetStyle(context),
     anchorPoint: anchorPoint,
     requestFocus: requestFocus,
     builder: (context) {
@@ -143,18 +150,17 @@ Future<T?> showGlassModalBottomSheet<T>({
       // and the curve matches the slide so the glass settles with the sheet
       // rather than trailing a few hundred milliseconds behind it.
       final routeAnimation = ModalRoute.of(context)?.animation;
-      return routeAnimation == null
-          ? platter
-          : GlassMaterializeTransition(
-              animation: CurvedAnimation(
-                parent: routeAnimation,
-                curve: Curves.easeOutQuart,
-                reverseCurve: Curves.easeOutQuart.flipped,
-              ),
-              scaleFrom: 1.0,
-              contentSigma: 6.0,
-              child: platter,
-            );
+      if (routeAnimation == null || isMotionDisabled(context)) {
+        return platter;
+      }
+      return GlassMaterializeTransition(
+          animation: routeAnimation.drive(
+            CurveTween(curve: MotionCurves.sheet),
+          ),
+          scaleFrom: 1.0,
+          contentSigma: 6.0,
+          child: platter,
+        );
     },
   );
 }

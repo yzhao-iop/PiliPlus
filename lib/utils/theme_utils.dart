@@ -1,11 +1,11 @@
+import 'package:PiliPlus/common/motion/page_transition.dart'
+    show GlassSpringPageTransitionsBuilder;
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoThemeData;
 import 'package:flutter/foundation.dart' show PlatformDispatcher;
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
-    show GlassPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 
 abstract final class ThemeUtils {
@@ -177,11 +177,11 @@ abstract final class ThemeUtils {
       ),
       pageTransitionsTheme: PageTransitionsTheme(
         builders: {
-          // The glass preset's iOS 26 slide: the outgoing page recedes and the
-          // incoming one slides in with a continuous superellipse corner clip,
-          // which is what makes the chrome above it read as one floating layer.
+          // The glass preset's spring page transition: the outgoing page
+          // recedes while the incoming one slides in on the shared page
+          // spring. MotionPageRoute uses the same widget for GetX routes.
           TargetPlatform.android: glassActive
-              ? const GlassPageTransitionsBuilder()
+              ? const GlassSpringPageTransitionsBuilder()
               : const ZoomPageTransitionsBuilder(),
         },
       ),

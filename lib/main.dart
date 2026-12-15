@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/common/motion/page_transition.dart';
+import 'package:PiliPlus/common/motion/reduced_motion.dart';
 import 'package:PiliPlus/common/widgets/back_detector.dart';
 import 'package:PiliPlus/common/widgets/custom_toast.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
@@ -41,7 +43,6 @@ import 'package:catcher_2/catcher_2.dart';
 import 'package:collection/collection.dart';
 import 'package:dynamic_color/dynamic_color.dart' show DynamicColorPlugin;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart' show PaintingBinding;
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:flutter/services.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
@@ -378,6 +379,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (light, dark) = getAllTheme();
+    MotionRouter.install(Routes.getPages);
     return GetMaterialApp(
       title: Constants.appName,
       theme: light,
@@ -388,7 +390,12 @@ class MyApp extends StatelessWidget {
       fallbackLocale: const Locale("zh", "CN"),
       supportedLocales: const [Locale("zh", "CN"), Locale("en", "US")],
       initialRoute: '/',
-      getPages: Routes.getPages,
+      // Routes are installed above and resolved through MotionRouter so named
+      // pushes get MotionPageRoute (glass spring transition on Android) while
+      // keeping GetX's middleware, parameters and route reporting.
+      getPages: null,
+      onGenerateRoute: MotionRouter.generateRoute,
+      onGenerateInitialRoutes: MotionRouter.initialRoutes,
       defaultTransition: Pref.pageTransition,
       builder: FlutterSmartDialog.init(
         toastBuilder: CustomToast.new,
@@ -436,7 +443,7 @@ class MyApp extends StatelessWidget {
     }
     child = Material(
       type: MaterialType.transparency,
-      child: child!,
+      child: child,
     );
     // Ambient backdrop for the glass layer. Page scaffolds and app bars are
     // transparent while the effect is on (see `ThemeUtils`), so the gradient
@@ -448,6 +455,7 @@ class MyApp extends StatelessWidget {
         child,
       ],
     );
+    child = MotionAccessibilityHost(child: child);
     if (PlatformUtils.isDesktop) {
       return BackDetector(
         onBack: _onBack,

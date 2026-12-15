@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/motion/motion_hero.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/grpc/bilibili/app/listener/v1.pbenum.dart'
@@ -250,8 +251,9 @@ Widget module(
             Stack(
               clipBehavior: Clip.none,
               children: [
-                Hero(
+                MotionHero(
                   tag: major!.medialist!.cover!,
+                  borderRadius: Style.mdRadius,
                   child: NetworkImgLayer(
                     width: 180,
                     height: 110,

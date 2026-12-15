@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/reduced_motion.dart';
 import 'package:PiliPlus/common/widgets/animated_multi_height.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +18,9 @@ class ExpandablePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isMotionDisabled(context)) {
+      return expand ? expanded : collapsed;
+    }
     return _AnimatedCross(
       alignment: .topLeft,
       firstChild: collapsed,
