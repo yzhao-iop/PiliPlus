@@ -4,21 +4,21 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import 'package:PiliPlus/src/rust/frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 /// Transport error that crosses the bridge as a Dart exception.
 ///
-/// `kind` deliberately uses the vocabulary the Dart adapter will expose in
-/// Phase 1 (`timeout`, `connectionError`, ...), so mapping it onto
-/// `DioExceptionType` never requires parsing `message`.
+/// `kind` deliberately uses the vocabulary the Dart adapter exposes, so
+/// mapping it onto `DioExceptionType` never requires parsing `message`:
+/// `timeout`, `connectionTimeout`, `connectionError`, `receiveTimeout`,
+/// `sendTimeout`, `cancel`, `redirect`, `decode`, `request`,
+/// `invalidRequest`, `dns`, `client` and `unknown`.
 class NetError implements FrbException {
   final String kind;
   final String message;
 
-  const NetError({
-    required this.kind,
-    required this.message,
-  });
+  const NetError({required this.kind, required this.message});
 
   @override
   int get hashCode => kind.hashCode ^ message.hashCode;

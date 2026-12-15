@@ -2,9 +2,11 @@ use std::fmt;
 
 /// Transport error that crosses the bridge as a Dart exception.
 ///
-/// `kind` deliberately uses the vocabulary the Dart adapter will expose in
-/// Phase 1 (`timeout`, `connectionError`, ...), so mapping it onto
-/// `DioExceptionType` never requires parsing `message`.
+/// `kind` deliberately uses the vocabulary the Dart adapter exposes, so
+/// mapping it onto `DioExceptionType` never requires parsing `message`:
+/// `timeout`, `connectionTimeout`, `connectionError`, `receiveTimeout`,
+/// `sendTimeout`, `cancel`, `redirect`, `decode`, `request`,
+/// `invalidRequest`, `dns`, `client` and `unknown`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NetError {
     pub kind: String,
@@ -33,7 +35,11 @@ impl NetError {
     /// through `Display`, so this is the only place the details are captured.
     pub fn from_reqwest(error: &reqwest::Error) -> Self {
         let kind = if error.is_timeout() {
-            "timeout"
+            if error.is_connect() {
+                "connectionTimeout"
+            } else {
+                "timeout"
+            }
         } else if error.is_connect() {
             "connectionError"
         } else if error.is_redirect() {

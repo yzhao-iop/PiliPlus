@@ -19,6 +19,10 @@ fn request(url: &str) -> HttpRequest {
         body: None,
         timeout_ms: Some(10_000),
         follow_redirects: true,
+        request_id: None,
+        connect_timeout_ms: None,
+        receive_timeout_ms: None,
+        send_timeout_ms: None,
     }
 }
 

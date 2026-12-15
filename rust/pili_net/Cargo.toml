@@ -3,7 +3,7 @@ name = "pili_net"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Rust transport core for PiliPlus (Phase 0 skeleton)"
+description = "Rust transport core for PiliPlus"
 
 [lib]
 # rlib is required by tests/transport.rs; cargokit only consumes the cdylib.
@@ -28,7 +28,13 @@ rustls = { version = "0.23", default-features = false, features = [
     "std",
     "tls12",
 ] }
-tokio = { version = "1", features = ["net", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1", features = [
+    "macros",
+    "net",
+    "rt-multi-thread",
+    "sync",
+    "time",
+] }
 
 [dev-dependencies]
 flate2 = "1"

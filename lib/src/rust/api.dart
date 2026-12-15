@@ -5,9 +5,10 @@
 
 import 'package:PiliPlus/src/rust/error.dart';
 import 'package:PiliPlus/src/rust/frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// Performs one request and buffers the whole body.
 Future<HttpResponse> httpRequest({required HttpRequest request}) =>
@@ -20,11 +21,54 @@ Future<HttpResponse> httpRequest({required HttpRequest request}) =>
 Stream<StreamEvent> httpStream({required HttpRequest request}) =>
     RustLib.instance.api.crateApiHttpStream(request: request);
 
+/// Performs one request whose body is fed through [`upload_chunk`] and
+/// [`upload_end`].
+///
+/// `request.request_id` must be opened with [`upload_begin`] and
+/// `request.body` must be `None`. Response events use the same contract as
+/// [`http_stream`].
+Stream<StreamEvent> httpUpload({required HttpRequest request}) =>
+    RustLib.instance.api.crateApiHttpUpload(request: request);
+
+/// Allocates a fresh request id for `HttpRequest.request_id`.
+int nextRequestId() => RustLib.instance.api.crateApiNextRequestId();
+
+/// Cancels an in-flight request started with `request_id`.
+///
+/// Unknown or already finished ids are ignored. A cancel that arrives before
+/// the request registers is remembered, so calling this from a `cancelFuture`
+/// callback is safe.
+void cancelRequest({required int requestId}) =>
+    RustLib.instance.api.crateApiCancelRequest(requestId: requestId);
+
+/// Replaces the transport configuration and drops pooled connections.
+Future<void> setConfig({required NetConfig config}) =>
+    RustLib.instance.api.crateApiSetConfig(config: config);
+
+/// Opens the upload channel for `request_id` before [`http_upload`] runs.
+Future<void> uploadBegin({required int requestId}) =>
+    RustLib.instance.api.crateApiUploadBegin(requestId: requestId);
+
+/// Queues one request body chunk; waits while the queue is full.
+Future<void> uploadChunk({required int requestId, required List<int> data}) =>
+    RustLib.instance.api.crateApiUploadChunk(requestId: requestId, data: data);
+
+/// Marks the request body complete; queued chunks are still delivered.
+Future<void> uploadEnd({required int requestId}) =>
+    RustLib.instance.api.crateApiUploadEnd(requestId: requestId);
+
+/// Aborts the request body with a Dart-side error message.
+Future<void> uploadFail({required int requestId, required String message}) =>
+    RustLib.instance.api.crateApiUploadFail(
+      requestId: requestId,
+      message: message,
+    );
+
 /// Resolves `host` through hickory, falling back to the platform resolver.
 Future<List<String>> resolveHost({required String host}) =>
     RustLib.instance.api.crateApiResolveHost(host: host);
 
-/// Identifies the native library; used by the Phase 0 self-test.
+/// Identifies the native library.
 String version() => RustLib.instance.api.crateApiVersion();
 
 /// One HTTP header. Repeated names are preserved.
@@ -32,10 +76,7 @@ class HttpHeader {
   final String name;
   final String value;
 
-  const HttpHeader({
-    required this.name,
-    required this.value,
-  });
+  const HttpHeader({required this.name, required this.value});
 
   @override
   int get hashCode => name.hashCode ^ value.hashCode;
@@ -57,11 +98,28 @@ class HttpRequest {
   final List<HttpHeader> headers;
   final Uint8List? body;
 
-  /// Total request timeout in milliseconds; `None` uses the 30s default.
+  /// Total request timeout in milliseconds; `None` uses the configured
+  /// default (30s).
   final int? timeoutMs;
 
   /// Follow up to 10 redirects; `false` returns the 3xx response as-is.
   final bool followRedirects;
+
+  /// Id from [`next_request_id`], required by [`cancel_request`] and
+  /// [`http_upload`].
+  final int? requestId;
+
+  /// Time limit for establishing the connection; `None` uses the configured
+  /// default (10s).
+  final int? connectTimeoutMs;
+
+  /// Idle time allowed between response body chunks; `None` uses the
+  /// configured default.
+  final int? receiveTimeoutMs;
+
+  /// Idle time allowed between streaming upload chunks; `None` uses the
+  /// configured default.
+  final int? sendTimeoutMs;
 
   const HttpRequest({
     required this.method,
@@ -70,6 +128,10 @@ class HttpRequest {
     this.body,
     this.timeoutMs,
     required this.followRedirects,
+    this.requestId,
+    this.connectTimeoutMs,
+    this.receiveTimeoutMs,
+    this.sendTimeoutMs,
   });
 
   @override
@@ -79,7 +141,11 @@ class HttpRequest {
       headers.hashCode ^
       body.hashCode ^
       timeoutMs.hashCode ^
-      followRedirects.hashCode;
+      followRedirects.hashCode ^
+      requestId.hashCode ^
+      connectTimeoutMs.hashCode ^
+      receiveTimeoutMs.hashCode ^
+      sendTimeoutMs.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -91,7 +157,11 @@ class HttpRequest {
           headers == other.headers &&
           body == other.body &&
           timeoutMs == other.timeoutMs &&
-          followRedirects == other.followRedirects;
+          followRedirects == other.followRedirects &&
+          requestId == other.requestId &&
+          connectTimeoutMs == other.connectTimeoutMs &&
+          receiveTimeoutMs == other.receiveTimeoutMs &&
+          sendTimeoutMs == other.sendTimeoutMs;
 }
 
 /// One buffered response. `url` is the final URL after redirects.
@@ -121,6 +191,73 @@ class HttpResponse {
           headers == other.headers &&
           body == other.body &&
           url == other.url;
+}
+
+/// Transport configuration applied by [`set_config`]. `None` keeps the default.
+class NetConfig {
+  /// Manual proxy URL, e.g. `http://127.0.0.1:7890`; `None` uses reqwest's
+  /// environment/system proxy lookup.
+  final String? proxy;
+
+  /// Default total request timeout in milliseconds (default 30,000).
+  final int? timeoutMs;
+
+  /// Default connect timeout in milliseconds (default 10,000).
+  final int? connectTimeoutMs;
+
+  /// Default idle timeout between response chunks (default: disabled).
+  final int? receiveTimeoutMs;
+
+  /// Default idle timeout between streaming upload chunks (default: disabled).
+  final int? sendTimeoutMs;
+
+  /// Idle pooled connection timeout in milliseconds (default 90,000).
+  final int? poolIdleTimeoutMs;
+
+  /// Maximum idle connections kept per host; `None` uses reqwest's default.
+  final int? poolMaxIdlePerHost;
+
+  /// TCP keepalive interval in milliseconds (default 60,000).
+  final int? tcpKeepaliveMs;
+
+  const NetConfig({
+    this.proxy,
+    this.timeoutMs,
+    this.connectTimeoutMs,
+    this.receiveTimeoutMs,
+    this.sendTimeoutMs,
+    this.poolIdleTimeoutMs,
+    this.poolMaxIdlePerHost,
+    this.tcpKeepaliveMs,
+  });
+
+  static Future<NetConfig> default_() =>
+      RustLib.instance.api.crateApiNetConfigDefault();
+
+  @override
+  int get hashCode =>
+      proxy.hashCode ^
+      timeoutMs.hashCode ^
+      connectTimeoutMs.hashCode ^
+      receiveTimeoutMs.hashCode ^
+      sendTimeoutMs.hashCode ^
+      poolIdleTimeoutMs.hashCode ^
+      poolMaxIdlePerHost.hashCode ^
+      tcpKeepaliveMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NetConfig &&
+          runtimeType == other.runtimeType &&
+          proxy == other.proxy &&
+          timeoutMs == other.timeoutMs &&
+          connectTimeoutMs == other.connectTimeoutMs &&
+          receiveTimeoutMs == other.receiveTimeoutMs &&
+          sendTimeoutMs == other.sendTimeoutMs &&
+          poolIdleTimeoutMs == other.poolIdleTimeoutMs &&
+          poolMaxIdlePerHost == other.poolMaxIdlePerHost &&
+          tcpKeepaliveMs == other.tcpKeepaliveMs;
 }
 
 /// One streaming event. Fields that do not apply to `kind` are empty.

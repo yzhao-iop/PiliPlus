@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 128840889;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1471685231;
 
 // Section: executor
 
@@ -47,6 +47,38 @@ flutter_rust_bridge::frb_generated_default_handler!();
 
 // Section: wire_funcs
 
+fn wire__crate__api__cancel_request_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "cancel_request",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_request_id = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>({
+                    crate::api::cancel_request(api_request_id);
+                })?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__http_request_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -125,6 +157,48 @@ fn wire__crate__api__http_stream_impl(
         },
     )
 }
+fn wire__crate__api__http_upload_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "http_upload",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_request = <crate::api::HttpRequest>::sse_decode(&mut deserializer);
+            let api_sink = <StreamSink<
+                crate::api::StreamEvent,
+                flutter_rust_bridge::for_generated::SseCodec,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, ()>(
+                    (move || async move {
+                        let output_ok = Ok::<_, ()>({
+                            crate::api::http_upload(api_request, api_sink).await;
+                        })?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__init_app_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -159,6 +233,67 @@ fn wire__crate__api__init_app_impl(
         },
     )
 }
+fn wire__crate__api__net_config_default_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "net_config_default",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::NetConfig::default())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__next_request_id_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "next_request_id",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::next_request_id())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__resolve_host_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -187,6 +322,186 @@ fn wire__crate__api__resolve_host_impl(
                 transform_result_sse::<_, crate::error::NetError>(
                     (move || async move {
                         let output_ok = crate::api::resolve_host(api_host).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__set_config_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "set_config",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_config = <crate::api::NetConfig>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::error::NetError>((move || {
+                    let output_ok = crate::api::set_config(api_config)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__upload_begin_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "upload_begin",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_request_id = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::NetError>(
+                    (move || async move {
+                        let output_ok = crate::api::upload_begin(api_request_id).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__upload_chunk_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "upload_chunk",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_request_id = <u32>::sse_decode(&mut deserializer);
+            let api_data = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::NetError>(
+                    (move || async move {
+                        let output_ok = crate::api::upload_chunk(api_request_id, api_data).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__upload_end_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "upload_end",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_request_id = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::NetError>(
+                    (move || async move {
+                        let output_ok = crate::api::upload_end(api_request_id).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__upload_fail_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "upload_fail",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_request_id = <u32>::sse_decode(&mut deserializer);
+            let api_message = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::NetError>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::upload_fail(api_request_id, api_message).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -281,6 +596,10 @@ impl SseDecode for crate::api::HttpRequest {
         let mut var_body = <Option<Vec<u8>>>::sse_decode(deserializer);
         let mut var_timeoutMs = <Option<u32>>::sse_decode(deserializer);
         let mut var_followRedirects = <bool>::sse_decode(deserializer);
+        let mut var_requestId = <Option<u32>>::sse_decode(deserializer);
+        let mut var_connectTimeoutMs = <Option<u32>>::sse_decode(deserializer);
+        let mut var_receiveTimeoutMs = <Option<u32>>::sse_decode(deserializer);
+        let mut var_sendTimeoutMs = <Option<u32>>::sse_decode(deserializer);
         return crate::api::HttpRequest {
             method: var_method,
             url: var_url,
@@ -288,6 +607,10 @@ impl SseDecode for crate::api::HttpRequest {
             body: var_body,
             timeout_ms: var_timeoutMs,
             follow_redirects: var_followRedirects,
+            request_id: var_requestId,
+            connect_timeout_ms: var_connectTimeoutMs,
+            receive_timeout_ms: var_receiveTimeoutMs,
+            send_timeout_ms: var_sendTimeoutMs,
         };
     }
 }
@@ -351,6 +674,30 @@ impl SseDecode for Vec<u8> {
     }
 }
 
+impl SseDecode for crate::api::NetConfig {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_proxy = <Option<String>>::sse_decode(deserializer);
+        let mut var_timeoutMs = <Option<u32>>::sse_decode(deserializer);
+        let mut var_connectTimeoutMs = <Option<u32>>::sse_decode(deserializer);
+        let mut var_receiveTimeoutMs = <Option<u32>>::sse_decode(deserializer);
+        let mut var_sendTimeoutMs = <Option<u32>>::sse_decode(deserializer);
+        let mut var_poolIdleTimeoutMs = <Option<u32>>::sse_decode(deserializer);
+        let mut var_poolMaxIdlePerHost = <Option<u32>>::sse_decode(deserializer);
+        let mut var_tcpKeepaliveMs = <Option<u32>>::sse_decode(deserializer);
+        return crate::api::NetConfig {
+            proxy: var_proxy,
+            timeout_ms: var_timeoutMs,
+            connect_timeout_ms: var_connectTimeoutMs,
+            receive_timeout_ms: var_receiveTimeoutMs,
+            send_timeout_ms: var_sendTimeoutMs,
+            pool_idle_timeout_ms: var_poolIdleTimeoutMs,
+            pool_max_idle_per_host: var_poolMaxIdlePerHost,
+            tcp_keepalive_ms: var_tcpKeepaliveMs,
+        };
+    }
+}
+
 impl SseDecode for crate::error::NetError {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -360,6 +707,17 @@ impl SseDecode for crate::error::NetError {
             kind: var_kind,
             message: var_message,
         };
+    }
+}
+
+impl SseDecode for Option<String> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<String>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
     }
 }
 
@@ -451,10 +809,17 @@ fn pde_ffi_dispatcher_primary_impl(
 ) {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        1 => wire__crate__api__http_request_impl(port, ptr, rust_vec_len, data_len),
-        2 => wire__crate__api__http_stream_impl(port, ptr, rust_vec_len, data_len),
-        3 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
-        4 => wire__crate__api__resolve_host_impl(port, ptr, rust_vec_len, data_len),
+        2 => wire__crate__api__http_request_impl(port, ptr, rust_vec_len, data_len),
+        3 => wire__crate__api__http_stream_impl(port, ptr, rust_vec_len, data_len),
+        4 => wire__crate__api__http_upload_impl(port, ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__net_config_default_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__resolve_host_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__set_config_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__upload_begin_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__upload_chunk_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__upload_end_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__upload_fail_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -467,7 +832,9 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        5 => wire__crate__api__version_impl(ptr, rust_vec_len, data_len),
+        1 => wire__crate__api__cancel_request_impl(ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__next_request_id_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__version_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -500,6 +867,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::HttpRequest {
             self.body.into_into_dart().into_dart(),
             self.timeout_ms.into_into_dart().into_dart(),
             self.follow_redirects.into_into_dart().into_dart(),
+            self.request_id.into_into_dart().into_dart(),
+            self.connect_timeout_ms.into_into_dart().into_dart(),
+            self.receive_timeout_ms.into_into_dart().into_dart(),
+            self.send_timeout_ms.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -525,6 +896,28 @@ impl flutter_rust_bridge::IntoDart for crate::api::HttpResponse {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::HttpResponse {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::HttpResponse> for crate::api::HttpResponse {
     fn into_into_dart(self) -> crate::api::HttpResponse {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::NetConfig {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.proxy.into_into_dart().into_dart(),
+            self.timeout_ms.into_into_dart().into_dart(),
+            self.connect_timeout_ms.into_into_dart().into_dart(),
+            self.receive_timeout_ms.into_into_dart().into_dart(),
+            self.send_timeout_ms.into_into_dart().into_dart(),
+            self.pool_idle_timeout_ms.into_into_dart().into_dart(),
+            self.pool_max_idle_per_host.into_into_dart().into_dart(),
+            self.tcp_keepalive_ms.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::NetConfig {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::NetConfig> for crate::api::NetConfig {
+    fn into_into_dart(self) -> crate::api::NetConfig {
         self
     }
 }
@@ -630,6 +1023,10 @@ impl SseEncode for crate::api::HttpRequest {
         <Option<Vec<u8>>>::sse_encode(self.body, serializer);
         <Option<u32>>::sse_encode(self.timeout_ms, serializer);
         <bool>::sse_encode(self.follow_redirects, serializer);
+        <Option<u32>>::sse_encode(self.request_id, serializer);
+        <Option<u32>>::sse_encode(self.connect_timeout_ms, serializer);
+        <Option<u32>>::sse_encode(self.receive_timeout_ms, serializer);
+        <Option<u32>>::sse_encode(self.send_timeout_ms, serializer);
     }
 }
 
@@ -680,11 +1077,35 @@ impl SseEncode for Vec<u8> {
     }
 }
 
+impl SseEncode for crate::api::NetConfig {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<String>>::sse_encode(self.proxy, serializer);
+        <Option<u32>>::sse_encode(self.timeout_ms, serializer);
+        <Option<u32>>::sse_encode(self.connect_timeout_ms, serializer);
+        <Option<u32>>::sse_encode(self.receive_timeout_ms, serializer);
+        <Option<u32>>::sse_encode(self.send_timeout_ms, serializer);
+        <Option<u32>>::sse_encode(self.pool_idle_timeout_ms, serializer);
+        <Option<u32>>::sse_encode(self.pool_max_idle_per_host, serializer);
+        <Option<u32>>::sse_encode(self.tcp_keepalive_ms, serializer);
+    }
+}
+
 impl SseEncode for crate::error::NetError {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.kind, serializer);
         <String>::sse_encode(self.message, serializer);
+    }
+}
+
+impl SseEncode for Option<String> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <String>::sse_encode(value, serializer);
+        }
     }
 }
 
