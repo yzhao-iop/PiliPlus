@@ -47,6 +47,7 @@ import 'package:PiliPlus/services/shutdown_timer_service.dart'
     show shutdownTimerService, ShutdownPanel;
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
+import 'package:PiliPlus/utils/cdn_selector.dart';
 import 'package:PiliPlus/utils/connectivity_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
@@ -404,7 +405,11 @@ class HeaderControlState extends State<HeaderControl>
   void _applyCdn(CDNService result) {
     VideoUtils.cdnService = result;
     setting.put(SettingBoxKey.CDNService, result.name);
-    SmartDialog.showToast('已设置为 ${result.desc}，正在重载视频');
+    CdnSelector.onServiceSelected(result);
+    final label = result == CDNService.auto
+        ? CdnSelector.currentLabel
+        : result.desc;
+    SmartDialog.showToast('已设置为 $label，正在重载视频');
     videoDetailCtr.queryVideoUrl(fromReset: true);
   }
 
@@ -2427,7 +2432,7 @@ class _CdnSettingTileState extends State<_CdnSettingTile> {
       title: Text('CDN 设置', style: widget.titleStyle),
       leading: const Icon(MdiIcons.cloudPlusOutline, size: 20),
       subtitle: Text(
-        '当前：${VideoUtils.cdnService.desc}，无法播放请切换',
+        '当前：${VideoUtils.cdnServiceDisplay}，无法播放请切换',
         style: widget.subTitleStyle,
       ),
       onTap: onTap,

@@ -19,6 +19,9 @@ const DEFAULT_TIMEOUT_MS: u32 = 30_000;
 const DEFAULT_CONNECT_TIMEOUT_MS: u32 = 10_000;
 const DEFAULT_POOL_IDLE_TIMEOUT_MS: u32 = 90_000;
 const DEFAULT_TCP_KEEPALIVE_MS: u32 = 60_000;
+const HTTP2_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(30);
+const HTTP2_KEEPALIVE_TIMEOUT: Duration = Duration::from_secs(10);
+const RETRY_DELAY: Duration = Duration::from_millis(150);
 const MAX_REDIRECTS: usize = 10;
 const USER_AGENT: &str = concat!("PiliPlus/", env!("CARGO_PKG_VERSION"), " pili_net");
 
@@ -151,6 +154,9 @@ fn build_client(
         .connect_timeout(connect_timeout)
         .pool_idle_timeout(config.pool_idle_timeout)
         .tcp_keepalive(config.tcp_keepalive)
+        .http2_keep_alive_interval(HTTP2_KEEPALIVE_INTERVAL)
+        .http2_keep_alive_timeout(HTTP2_KEEPALIVE_TIMEOUT)
+        .http2_keep_alive_while_idle(true)
         .redirect(policy)
         .brotli(true)
         .gzip(true)
@@ -269,6 +275,52 @@ fn receive_timeout_error(timeout: Duration) -> NetError {
     )
 }
 
+fn header_timeout_error(timeout: Duration) -> NetError {
+    NetError::new(
+        "receiveTimeout",
+        format!("no response headers for {} ms", timeout.as_millis()),
+    )
+}
+
+/// Sends a request while bounding the wait for response headers.
+///
+/// `receive_timeout` normally guards body chunks after [`StreamEventKind::Start`],
+/// but a stale pooled connection or an unresponsive server can hang before
+/// headers arrive. Applying the same timeout to `send` keeps the whole request
+/// bounded; `map_error` preserves upload-specific send-timeout classification.
+async fn send_request<F>(
+    builder: reqwest::RequestBuilder,
+    request: &HttpRequest,
+    config: &ResolvedConfig,
+    map_error: F,
+) -> Result<reqwest::Response, NetError>
+where
+    F: Fn(&reqwest::Error) -> NetError,
+{
+    let Some(timeout) = receive_timeout(request, config) else {
+        return builder.send().await.map_err(|error| map_error(&error));
+    };
+    match tokio::time::timeout(timeout, builder.send()).await {
+        Ok(result) => result.map_err(|error| map_error(&error)),
+        Err(_) => Err(header_timeout_error(timeout)),
+    }
+}
+
+/// Bodyless GET/HEAD requests may be retried once if the first attempt fails
+/// before any response event is emitted.
+fn is_retryable_request(request: &HttpRequest) -> bool {
+    request.body.is_none()
+        && (request.method.eq_ignore_ascii_case("GET")
+            || request.method.eq_ignore_ascii_case("HEAD"))
+}
+
+fn is_retryable_send_error(error: &NetError) -> bool {
+    matches!(
+        error.kind.as_str(),
+        "connectionError" | "receiveTimeout" | "request"
+    )
+}
+
 fn collect_headers(headers: &reqwest::header::HeaderMap) -> Vec<HttpHeader> {
     headers
         .iter()
@@ -288,10 +340,22 @@ pub async fn execute(request: HttpRequest) -> Result<HttpResponse, NetError> {
 async fn execute_inner(request: HttpRequest) -> Result<HttpResponse, NetError> {
     let config = current_config();
     let client = client_for(request.follow_redirects, request.connect_timeout_ms)?;
-    let response = build_request(&client, &request, &config, None)?
-        .send()
+    let mut allow_retry = is_retryable_request(&request);
+    let response = loop {
+        let builder = build_request(&client, &request, &config, None)?;
+        match send_request(builder, &request, &config, |error| {
+            NetError::from_reqwest(error)
+        })
         .await
-        .map_err(|error| NetError::from_reqwest(&error))?;
+        {
+            Ok(response) => break response,
+            Err(error) if allow_retry && is_retryable_send_error(&error) => {
+                allow_retry = false;
+                tokio::time::sleep(RETRY_DELAY).await;
+            }
+            Err(error) => return Err(error),
+        }
+    };
 
     let status = response.status().as_u16();
     let url = response.url().to_string();
@@ -339,8 +403,24 @@ pub async fn stream(
     requests::run(cancel, async {
         let config = current_config();
         let client = client_for(request.follow_redirects, request.connect_timeout_ms)?;
-        let builder = build_request(&client, &request, &config, None)?;
-        consume_stream(builder, &request, &config, None, &mut on_event).await
+        let mut allow_retry = is_retryable_request(&request);
+        loop {
+            let builder = build_request(&client, &request, &config, None)?;
+            match send_request(builder, &request, &config, |error| {
+                NetError::from_reqwest(error)
+            })
+            .await
+            {
+                Ok(response) => {
+                    return consume_stream(response, &request, &config, None, &mut on_event).await;
+                }
+                Err(error) if allow_retry && is_retryable_send_error(&error) => {
+                    allow_retry = false;
+                    tokio::time::sleep(RETRY_DELAY).await;
+                }
+                Err(error) => return Err(error),
+            }
+        }
     })
     .await
 }
@@ -377,7 +457,21 @@ pub async fn stream_upload(
         let timed_out = Arc::new(AtomicBool::new(false));
         let body = Body::wrap_stream(upload_body(receiver, timeout, timed_out.clone()));
         let builder = build_request(&client, &request, &config, Some(body))?;
-        consume_stream(builder, &request, &config, Some(timed_out), &mut on_event).await
+        let send_failed = |error: &reqwest::Error| {
+            if timed_out.load(Ordering::SeqCst) {
+                let message = match send_timeout(&request, &config) {
+                    Some(timeout) => {
+                        format!("request body idle for {} ms: {error}", timeout.as_millis())
+                    }
+                    None => format!("sending request body timed out: {error}"),
+                };
+                NetError::new("sendTimeout", message)
+            } else {
+                NetError::from_reqwest(error)
+            }
+        };
+        let response = send_request(builder, &request, &config, send_failed).await?;
+        consume_stream(response, &request, &config, Some(timed_out), &mut on_event).await
     })
     .await;
     requests::cleanup_upload(request_id);
@@ -385,7 +479,7 @@ pub async fn stream_upload(
 }
 
 async fn consume_stream(
-    builder: reqwest::RequestBuilder,
+    response: reqwest::Response,
     request: &HttpRequest,
     config: &ResolvedConfig,
     send_timed_out: Option<Arc<AtomicBool>>,
@@ -407,8 +501,6 @@ async fn consume_stream(
             NetError::from_reqwest(error)
         }
     };
-
-    let response = builder.send().await.map_err(|error| send_failed(&error))?;
 
     let status = response.status().as_u16();
     let url = response.url().to_string();

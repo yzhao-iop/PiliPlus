@@ -6,7 +6,7 @@
 
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -61,6 +61,8 @@ struct MockResponse {
     chunk_delay: Option<Duration>,
     /// Accept the request and never answer (timeout tests).
     hang: bool,
+    /// Close the connection without sending any response bytes.
+    abort: bool,
 }
 
 impl MockResponse {
@@ -71,6 +73,7 @@ impl MockResponse {
             body: body.into(),
             chunk_delay: None,
             hang: false,
+            abort: false,
         }
     }
 
@@ -147,6 +150,9 @@ impl Drop for MockServer {
 fn handle_connection(mut stream: TcpStream, handler: &Handler) -> io::Result<()> {
     let request = read_request(&mut stream)?;
     let response = handler(&request);
+    if response.abort {
+        return Ok(());
+    }
     if response.hang {
         std::thread::sleep(Duration::from_secs(10));
         return Ok(());
@@ -566,6 +572,7 @@ fn truncated_body_is_an_error() {
         body: b"abc".to_vec(),
         chunk_delay: None,
         hang: false,
+        abort: false,
     });
 
     let result = runtime().block_on(pili_net::client::stream(
@@ -779,6 +786,169 @@ fn receive_timeout_applies_to_stream() {
         .expect_err("stream receive timeout should fire");
     assert_eq!(error.kind, "receiveTimeout", "{error}");
     assert_eq!(kinds.first(), Some(&StreamEventKind::Start));
+}
+
+#[test]
+fn header_timeout_bounds_execute_and_stream() {
+    let _test = test_guard();
+    let server = MockServer::start(|_| MockResponse {
+        hang: true,
+        ..MockResponse::ok(Vec::new())
+    });
+
+    let mut buffered = request("GET", server.url("/header-timeout"), None);
+    buffered.timeout_ms = Some(5_000);
+    buffered.receive_timeout_ms = Some(150);
+    let started = Instant::now();
+    let error = runtime()
+        .block_on(api::http_request(buffered))
+        .expect_err("buffered request should time out waiting for headers");
+    assert_eq!(error.kind, "receiveTimeout", "{error}");
+    assert!(started.elapsed() < Duration::from_secs(3));
+
+    let mut streamed = request("GET", server.url("/stream-header-timeout"), None);
+    streamed.request_id = Some(api::next_request_id());
+    streamed.timeout_ms = Some(5_000);
+    streamed.receive_timeout_ms = Some(150);
+    let mut kinds = Vec::new();
+    let started = Instant::now();
+    let error = runtime()
+        .block_on(pili_net::client::stream(streamed, |event| {
+            kinds.push(event.kind);
+            true
+        }))
+        .expect_err("stream should time out waiting for headers");
+    assert_eq!(error.kind, "receiveTimeout", "{error}");
+    assert!(kinds.is_empty(), "no stream event should precede headers");
+    assert!(started.elapsed() < Duration::from_secs(3));
+}
+
+#[test]
+fn get_retries_once_after_header_timeout() {
+    let _test = test_guard();
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let server = {
+        let attempts = attempts.clone();
+        MockServer::start(move |_| {
+            if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
+                MockResponse {
+                    hang: true,
+                    ..MockResponse::ok(Vec::new())
+                }
+            } else {
+                MockResponse::ok("recovered after header timeout")
+            }
+        })
+    };
+    let mut http_request = request("GET", server.url("/retry-timeout"), None);
+    http_request.timeout_ms = Some(5_000);
+    http_request.receive_timeout_ms = Some(150);
+
+    let response = runtime()
+        .block_on(api::http_request(http_request))
+        .expect("GET should retry once and recover");
+    assert_eq!(response.status, 200);
+    assert_eq!(response.body, b"recovered after header timeout");
+    assert_eq!(attempts.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn get_retries_once_after_connection_close() {
+    let _test = test_guard();
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let server = {
+        let attempts = attempts.clone();
+        MockServer::start(move |_| {
+            if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
+                MockResponse {
+                    abort: true,
+                    ..MockResponse::ok(Vec::new())
+                }
+            } else {
+                MockResponse::ok("recovered after close")
+            }
+        })
+    };
+
+    let response = runtime()
+        .block_on(api::http_request(request(
+            "GET",
+            server.url("/retry-close"),
+            None,
+        )))
+        .expect("GET should retry once and recover");
+    assert_eq!(response.status, 200);
+    assert_eq!(response.body, b"recovered after close");
+    assert_eq!(attempts.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn stream_retries_once_without_duplicate_start_events() {
+    let _test = test_guard();
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let server = {
+        let attempts = attempts.clone();
+        MockServer::start(move |_| {
+            if attempts.fetch_add(1, Ordering::SeqCst) == 0 {
+                MockResponse {
+                    hang: true,
+                    ..MockResponse::ok(Vec::new())
+                }
+            } else {
+                MockResponse::ok("stream recovered")
+            }
+        })
+    };
+    let mut http_request = request("GET", server.url("/stream-retry"), None);
+    http_request.request_id = Some(api::next_request_id());
+    http_request.timeout_ms = Some(5_000);
+    http_request.receive_timeout_ms = Some(150);
+
+    let mut kinds = Vec::new();
+    runtime()
+        .block_on(pili_net::client::stream(http_request, |event| {
+            kinds.push(event.kind);
+            true
+        }))
+        .expect("stream GET should retry once and recover");
+    assert_eq!(
+        kinds,
+        vec![
+            StreamEventKind::Start,
+            StreamEventKind::Chunk,
+            StreamEventKind::Done
+        ]
+    );
+    assert_eq!(attempts.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn post_is_not_retried_after_connection_close() {
+    let _test = test_guard();
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let server = {
+        let attempts = attempts.clone();
+        MockServer::start(move |_| {
+            attempts.fetch_add(1, Ordering::SeqCst);
+            MockResponse {
+                abort: true,
+                ..MockResponse::ok(Vec::new())
+            }
+        })
+    };
+
+    let error = runtime()
+        .block_on(api::http_request(request(
+            "POST",
+            server.url("/no-retry-post"),
+            Some(b"payload".to_vec()),
+        )))
+        .expect_err("POST should fail when the server closes");
+    assert!(
+        error.kind == "connectionError" || error.kind == "request",
+        "unexpected kind: {error}"
+    );
+    assert_eq!(attempts.load(Ordering::SeqCst), 1);
 }
 
 #[test]

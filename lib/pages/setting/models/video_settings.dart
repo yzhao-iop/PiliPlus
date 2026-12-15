@@ -12,6 +12,7 @@ import 'package:PiliPlus/pages/setting/widgets/ordered_multi_select_dialog.dart'
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/plugin/pl_player/models/audio_output_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/hwdec_type.dart';
+import 'package:PiliPlus/utils/cdn_selector.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
@@ -62,7 +63,7 @@ List<SettingsModel> get videoSettings => [
     title: 'CDN 设置',
     leading: const Icon(MdiIcons.cloudPlusOutline),
     getSubtitle: () =>
-        '当前使用：${VideoUtils.cdnService.desc}，部分 CDN 可能失效，如无法播放请尝试切换',
+        '当前使用：${VideoUtils.cdnServiceDisplay}，部分 CDN 可能失效，如无法播放请尝试切换',
     onTap: _showCDNDialog,
     popoverBuilder: (context, close, setState) => CdnSelectPopover(
       close: close,
@@ -87,7 +88,7 @@ List<SettingsModel> get videoSettings => [
   const SwitchModel(
     title: 'CDN 测速',
     leading: Icon(Icons.speed),
-    subtitle: '测速通过模拟加载视频实现，注意流量消耗，结果仅供参考',
+    subtitle: '测速通过模拟加载视频实现（自动选择也会测速），注意流量消耗，结果仅供参考',
     setKey: SettingBoxKey.cdnSpeedTest,
     defaultVal: true,
   ),
@@ -367,6 +368,7 @@ List<SettingsModel> get videoSettings => [
 Future<void> _applyCdn(CDNService res, VoidCallback setState) async {
   VideoUtils.cdnService = res;
   await GStorage.setting.put(SettingBoxKey.CDNService, res.name);
+  CdnSelector.onServiceSelected(res);
   setState();
 }
 

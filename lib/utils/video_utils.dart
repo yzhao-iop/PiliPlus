@@ -4,6 +4,7 @@ import 'package:PiliPlus/models/common/video/video_decode_type.dart';
 import 'package:PiliPlus/models/video/play/url.dart'
     show AudioItem, VideoItem, FormatItem;
 import 'package:PiliPlus/models_new/live/live_room_play_info/codec.dart';
+import 'package:PiliPlus/utils/cdn_selector.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
@@ -12,6 +13,10 @@ abstract final class VideoUtils {
   static CDNService cdnService = Pref.defaultCDNService;
   static String? liveCdnUrl = Pref.liveCdnUrl;
   static bool disableAudioCDN = Pref.disableAudioCDN;
+
+  static String get cdnServiceDisplay => cdnService == CDNService.auto
+      ? CdnSelector.currentLabel
+      : cdnService.desc;
 
   static const _proxyTf = 'proxy-tf-all-ws.bilivideo.com';
 
@@ -29,6 +34,9 @@ abstract final class VideoUtils {
     bool isAudio = false,
   }) {
     defaultCDNService ??= cdnService;
+    if (defaultCDNService == CDNService.auto) {
+      defaultCDNService = CdnSelector.resolveAuto();
+    }
 
     if (defaultCDNService == CDNService.baseUrl) {
       return urls.first;

@@ -11,6 +11,7 @@ import 'package:PiliPlus/models/common/video/cdn_type.dart';
 import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/models/video/play/url.dart';
 import 'package:PiliPlus/pages/setting/widgets/glass_setting_popover.dart';
+import 'package:PiliPlus/utils/cdn_selector.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:dio/dio.dart';
@@ -132,6 +133,7 @@ class CdnSpeedTest {
     final length = CDNService.values.length;
     results = List.generate(length, (_) => ValueNotifier<String?>(null));
     _tokens = List.generate(length, (_) => CancelToken());
+    results[CDNService.auto.index].value = CdnSelector.currentLabel;
     _start();
   }
 
@@ -171,6 +173,7 @@ class CdnSpeedTest {
   Future<void> _testAllCdnServices(BaseItem videoItem) async {
     for (final item in CDNService.values) {
       if (_disposed) break;
+      if (item == CDNService.auto) continue;
       await _testSingleCdn(item, videoItem);
     }
   }
