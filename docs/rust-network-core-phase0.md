@@ -13,9 +13,15 @@
 | `flutter_rust_bridge.yaml` | frb 配置, `rust_input: crate::api` |
 | `lib/src/rust/` | 生成的 Dart 桥接 (由 CI 重新生成并格式化) |
 | `rust_builder/` | FFI 插件, 内置 cargokit, Gradle 构建时自动交叉编译 |
-| `lib/utils/rust_net_selftest.dart` | 受 `RUST_NET_SELFTEST` 控制的自测入口 |
+| `lib/utils/rust_net_selftest.dart` | 受 `RUST_NET_SELFTEST` 控制的自测入口 (验收后已删除) |
 | `.github/workflows/rust.yml` | 独立 Rust CI, 不需要 Flutter |
-| `.github/workflows/rust_net_phase0.yml` | APK 构建, 体积与 16 KB 对齐测量 |
+| `.github/workflows/rust_net_phase0.yml` | APK 构建, 体积与 16 KB 对齐测量 (验收后已删除) |
+| `.github/rust_net/frb_generated.bootstrap.rs` | frb codegen 首次运行的临时引导 (验收后已删除) |
+
+`lib/utils/rust_net_selftest.dart`, `.github/workflows/rust_net_phase0.yml` 与
+`.github/rust_net/frb_generated.bootstrap.rs` 是 Phase 0 专用脚手架; 正常包名真机复测通过后
+已全部删除, `lib/main.dart` 不再挂自测钩子, 正常构建只走 `build.yml`, Rust crate 的检查
+仍由 `rust.yml` 负责. 下文对它们的描述保留作为已完成的记录.
 
 ### 1.1 桥接面
 

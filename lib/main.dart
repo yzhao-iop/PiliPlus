@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:PiliPlus/build_config.dart';
@@ -32,7 +31,6 @@ import 'package:PiliPlus/utils/max_screen_size.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
-import 'package:PiliPlus/utils/rust_net_selftest.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -270,12 +268,6 @@ void main() async {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _preWarmGlassShadersWhenIdle();
     });
-  }
-
-  // Phase 0 only: runs the Rust transport smoke test when the APK is built
-  // with --dart-define=RUST_NET_SELFTEST=true.
-  if (rustNetSelfTestEnabled) {
-    unawaited(runRustNetSelfTest());
   }
 
   if (PlatformUtils.isDesktop) {
