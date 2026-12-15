@@ -2,7 +2,7 @@
 
 本文是 PiliPlus 网络层向 Rust 内核迁移的设计与实施计划. 目标是在不改动业务代码的前提下, 用 Rust 替换 Dio 的传输层, 降低 Dart 侧 CPU 开销, 统一连接复用与 DNS/TLS 策略, 并为 HTTP/3 预留能力.
 
-状态: 计划草案, 尚未开工.
+状态: Phase 0 已完成并合入 `fork/main` (验证记录见 [rust-network-core-phase0.md](rust-network-core-phase0.md)); Phase 1-3 尚未开工, 下文其余部分仍是后续阶段的设计与实施计划.
 
 ## 1. 背景
 

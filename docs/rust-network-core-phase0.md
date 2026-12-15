@@ -86,7 +86,7 @@ CI 实际跑的是 0 个测试; 已在 commit `97105ce90` 把该目录重新包�
 `%TEMP%\piliplus_rustnet_selftest.txt` 并自行退出, 任务读取日志, 出现 `=fail` 即失败.
 产物 `phase0-windows-x64` 也可以下载到本机双击运行, 用于没有手机时的验证.
 
-真机路径: 安装 `phase0-arm64-v8a` 的 APK (正常包名 `com.example.piliplus`, 用 `adb install -r`
+真机路径: 安装 `PiliPlus_phase0_arm64-v8a.apk` (正常包名 `com.example.piliplus`, 用 `adb install -r`
 原地覆盖安装; 分支版本号低于已装包时加 `-d`), 启动后自测结果会追加到应用临时目录下的
 `piliplus_rustnet_selftest.txt`. release 包里 `debugPrint` 的 stdout 不会进 logcat, 所以
 `adb logcat -d | grep RUSTNET_SELFTEST` 读不到; 在 Android 上该文件位于
@@ -105,6 +105,11 @@ CI 实际跑的是 0 个测试; 已在 commit `97105ce90` 把该目录重新包�
   `Android dev APK` 任务成功.
 - 以上 run 建于工作流带 `--android-project-arg dev=1` 的时期, 产物包名是 `com.example.piliplus.dev`;
   当前工作流已移除该参数, 改产出正常包名 `com.example.piliplus` 的 APK, 与 `build.yml` 的 release 包一致.
+- 移除 `dev` 参数后 (commit `ce0818c55`), 手动触发的 run `49474489452` (`ref main`,
+  输入 `selftest=true`, `android=true`, `windows=false`) 成功: Android 任务构建三个 ABI 的
+  正常包名 release APK 并通过体积与 16 KB 对齐门禁, 上传 `PiliPlus_phase0_arm64-v8a.apk`
+  等 APK 产物与 `phase0-report`. 该 APK 的包名为 `com.example.piliplus`, `versionName=1.1.3`,
+  `versionCode=1` (来自 `pubspec.yaml` 的 `1.1.3+1`).
 
 ### 4.2 真实请求
 
@@ -162,16 +167,40 @@ backtrace: #01..#12 全在 libpili_net.so
 结果是从 `/data/user/0/com.example.piliplus.dev/code_cache/piliplus_rustnet_selftest.txt`
 用 `su -c cat` 读出来的. 无 root 的设备需要在 debug 包里跑, 或者靠 logcat.
 
+正常包名复测 (run `49474489452`, commit `ce0818c55`): 手机上原有 versionCode 5810 的 1.1.3
+release (`com.example.piliplus`), 用 `adb install -r -d PiliPlus_phase0_arm64-v8a.apk` 原地覆盖
+(本次 APK 的 versionCode 是 1, 低于已装版本, 需要 `-d`), 安装后版本为 `1.1.3` / versionCode 1.
+清掉旧结果文件后从 `com.example.piliplus/.icon.Smoked75` (launcher alias, 指向 `.MainActivity`)
+冷启动, 自测四项全部通过:
+
+```
+[RUSTNET_SELFTEST] start
+[RUSTNET_SELFTEST] bridge=pili_net 0.1.0
+[RUSTNET_SELFTEST] get status=200 bytes=259 url=https://api.bilibili.com/x/web-interface/nav body={"code":-101,"message":"账号未登录",...
+[RUSTNET_SELFTEST] post status=200 bytes=43 body={"code":0,"message":"OK","ttl":1,"data":{}}
+[RUSTNET_SELFTEST] stream start status=200 url=https://m.bilibili.com/
+[RUSTNET_SELFTEST] stream done status=200 chunks=38 bytes=148181 firstChunk=447ms total=494ms
+[RUSTNET_SELFTEST] dns addresses=106.118.30.5,117.23.60.14,117.23.60.15,117.23.60.13
+[RUSTNET_SELFTEST] RESULT get=ok post=ok stream=ok dns=ok
+```
+
+结果文件在 `/data/user/0/com.example.piliplus/code_cache/piliplus_rustnet_selftest.txt`, 同样用
+`su -c cat` 读取. `dumpsys activity exit-info` 只新增了 `PACKAGE UPDATED` 与 `FORCE STOP` 两条
+正常记录, 没有 `APP CRASH` 或 ANR; 自测后应用保持前台, logcat 的 crash 缓冲区没有
+`com.example.piliplus` 的条目.
+
 ### 4.3 每 ABI 体积
 
 | ABI | `libpili_net.so` | APK 内压缩 | APK | LOAD align | 16 KB | < 4 MiB |
 | --- | --- | --- | --- | --- | --- | --- |
-| arm64-v8a | 2,743,792 | 1,393,160 | 33,413,338 | 0x4000 | 是 | 是 |
-| armeabi-v7a | 1,933,684 | 1,056,979 | 33,151,320 | 0x1000 | 不适用 | 是 |
-| x86_64 | 3,130,072 | 1,410,151 | 34,353,471 | 0x4000 | 是 | 是 |
+| arm64-v8a | 2,743,792 | 1,393,160 | 33,413,330 | 0x4000 | 是 | 是 |
+| armeabi-v7a | 1,933,684 | 1,056,979 | 33,151,316 | 0x1000 | 不适用 | 是 |
+| x86_64 | 3,130,072 | 1,410,151 | 34,353,459 | 0x4000 | 是 | 是 |
 
-数字取自 run `49343828137`, 分支已 rebase 到 `fork/main`, 所以 APK 里还有玻璃实现;
-APK 变大 (33-34 MB) 来自玻璃资源和图标, 不是 Rust 层.
+数字取自 run `49474489452` (正常包名 APK) 的 `phase0-report`; `libpili_net.so` 大小与压缩大小
+和 dev 包 run `49343828137` 相同, APK 大小只差几个字节. 该报告里 armeabi-v7a 的 `16 KB` 一栏
+记 `no` (LOAD 对齐 0x1000), 工作流的 16 KB 门禁只检查 arm64-v8a 与 x86_64.
+APK 里还有玻璃实现, 所以体积在 33-34 MB, 来自玻璃资源和图标, 不是 Rust 层.
 
 预算按 4 MiB = 4,194,304 B 计, 三个 ABI 都远在预算内, 最大的是 x86_64 的 2.99 MiB.
 `force-unwind-tables=no` 加 `force-frame-pointers=yes` 前后的对比 (DNS 修复前的代码):
