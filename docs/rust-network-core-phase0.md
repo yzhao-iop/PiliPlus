@@ -2,7 +2,7 @@
 
 对应 [rust-network-core.md](rust-network-core.md) 的 Phase 0: 立起 `rust/pili_net` 骨架,
 打通 flutter_rust_bridge 代码生成与 cargokit 交叉编译, 新增独立的 Rust CI, 并产出一个
-能跑通一次真实 GET, POST 与流式响应的 dev APK.
+能跑通一次真实 GET, POST 与流式响应的 APK.
 
 ## 1. 交付内容
 
@@ -15,7 +15,7 @@
 | `rust_builder/` | FFI 插件, 内置 cargokit, Gradle 构建时自动交叉编译 |
 | `lib/utils/rust_net_selftest.dart` | 受 `RUST_NET_SELFTEST` 控制的自测入口 |
 | `.github/workflows/rust.yml` | 独立 Rust CI, 不需要 Flutter |
-| `.github/workflows/rust_net_phase0.yml` | dev APK 构建, 体积与 16 KB 对齐测量 |
+| `.github/workflows/rust_net_phase0.yml` | APK 构建, 体积与 16 KB 对齐测量 |
 
 ### 1.1 桥接面
 
@@ -86,10 +86,11 @@ CI 实际跑的是 0 个测试; 已在 commit `97105ce90` 把该目录重新包�
 `%TEMP%\piliplus_rustnet_selftest.txt` 并自行退出, 任务读取日志, 出现 `=fail` 即失败.
 产物 `phase0-windows-x64` 也可以下载到本机双击运行, 用于没有手机时的验证.
 
-真机路径: 安装 `phase0-arm64-v8a` 的 dev APK (`com.example.piliplus.dev`), 启动后自测结果会追加到
-应用临时目录下的 `piliplus_rustnet_selftest.txt`. release 包里 `debugPrint` 的 stdout 不会进
-logcat, 所以 `adb logcat -d | grep RUSTNET_SELFTEST` 读不到; 在 Android 上该文件位于
-`/data/user/0/com.example.piliplus.dev/code_cache/`, release 包不能 `run-as`, 需要 root 读取.
+真机路径: 安装 `phase0-arm64-v8a` 的 APK (正常包名 `com.example.piliplus`, 用 `adb install -r`
+原地覆盖安装; 分支版本号低于已装包时加 `-d`), 启动后自测结果会追加到应用临时目录下的
+`piliplus_rustnet_selftest.txt`. release 包里 `debugPrint` 的 stdout 不会进 logcat, 所以
+`adb logcat -d | grep RUSTNET_SELFTEST` 读不到; 在 Android 上该文件位于
+`/data/user/0/com.example.piliplus/code_cache/`, release 包不能 `run-as`, 需要 root 读取.
 
 ## 4. 结果
 
@@ -102,6 +103,8 @@ logcat, 所以 `adb logcat -d | grep RUSTNET_SELFTEST` 读不到; 在 Android �
   并通过体积与 16 KB 对齐门禁.
 - 真机崩溃修复后 (commit `955f536e4`) 的 run `49244435914` 重新构建了三个 ABI 的 dev APK,
   `Android dev APK` 任务成功.
+- 以上 run 建于工作流带 `--android-project-arg dev=1` 的时期, 产物包名是 `com.example.piliplus.dev`;
+  当前工作流已移除该参数, 改产出正常包名 `com.example.piliplus` 的 APK, 与 `build.yml` 的 release 包一致.
 
 ### 4.2 真实请求
 

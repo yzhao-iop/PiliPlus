@@ -1,6 +1,6 @@
 name: Rust Net Phase 0
 
-# Builds the Phase 0 dev APK: generates the flutter_rust_bridge glue, runs the
+# Builds the Phase 0 APK: generates the flutter_rust_bridge glue, runs the
 # Rust transport tests, cross-compiles rust/pili_net for every Android ABI via
 # cargokit, then measures the native library per ABI and checks 16 KB ELF
 # alignment. Dispatch it on the branch under test.
@@ -14,7 +14,7 @@ on:
                 default: true
                 type: boolean
             android:
-                description: "Build the Android dev APKs"
+                description: "Build the Android APKs"
                 required: false
                 default: true
                 type: boolean
@@ -29,7 +29,7 @@ permissions:
 
 jobs:
     android:
-        name: Android dev APK
+        name: Android APK
         if: ${{ github.event.inputs.android != 'false' }}
         runs-on: ubuntu-latest
         timeout-minutes: 180
@@ -118,12 +118,11 @@ jobs:
             # CARGOKIT_VERBOSE makes the build tool log the exact cargo command
             # line it runs, which is how the rustflags in .cargo/config.toml
             # are confirmed to reach rustc.
-            - name: Build dev APK
+            - name: Build APK
               env:
                   CARGOKIT_VERBOSE: "1"
               run: |
                   flutter build apk --release --split-per-abi \
-                    --android-project-arg dev=1 \
                     --dart-define=RUST_NET_SELFTEST=${{ github.event.inputs.selftest || 'true' }} \
                     --no-pub
 

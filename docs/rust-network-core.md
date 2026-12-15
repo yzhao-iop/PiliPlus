@@ -149,7 +149,7 @@ Rust 不处理 Cookie (Dio 拦截器已注入 `Cookie` 头), 不处理签名, �
 
 - 搭 `rust/pili_net` 骨架与 frb 代码生成, 跑通 Android arm64 上的一次 GET/POST 与流式响应.
 - 验证 cargokit 与现有 `android/app/build.gradle.kts` (AGP 9, Kotlin 2.x) 兼容; 确认 16 KB page size 链接参数.
-- 产出 dev APK, 记录每 ABI 的二进制增量.
+- 产出 APK, 记录每 ABI 的二进制增量.
 - 退出标准: CI 能构建; 真机请求成功; 二进制增量 < 4 MB/ABI.
 
 ### Phase 1 - Android 适配器 (2-3 周)
