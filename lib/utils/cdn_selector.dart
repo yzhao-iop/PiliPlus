@@ -14,7 +14,7 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+import 'package:flutter/foundation.dart' show debugPrint;
 
 /// Picks the fastest CDN for the current network and remembers the result.
 ///
@@ -47,6 +47,13 @@ abstract final class CdnSelector {
 
   static const String _pendingNetwork = 'pending';
   static const String _noNetwork = 'none';
+
+  /// Concise diagnostics are printed to logcat in release builds too when the
+  /// app log preference is enabled, so probe timing and selected CDN can be
+  /// inspected without a debug build.
+  static void _log(String message) {
+    if (Pref.enableLog) debugPrint('[CdnSelector] $message');
+  }
 
   static bool _initialized = false;
   static bool _networkReady = false;
@@ -151,17 +158,22 @@ abstract final class CdnSelector {
         await Connectivity().checkConnectivity(),
       );
     } catch (error) {
-      if (kDebugMode) debugPrint('CDN auto connectivity check failed: $error');
+      _log('connectivity check failed: $error');
       _networkSignature = 'unknown';
     }
     _networkReady = true;
+    _log(
+      'network=$_networkSignature cache=${_best?.name ?? "none"}/${_bestNetwork ?? "-"} '
+      'speed=${_bestSpeed?.toStringAsFixed(3) ?? "-"} selected='
+      '${VideoUtils.cdnService.name}',
+    );
 
     try {
       _connectivitySub ??= Connectivity().onConnectivityChanged.listen(
         _onConnectivityChanged,
       );
     } catch (error) {
-      if (kDebugMode) debugPrint('CDN auto connectivity watch failed: $error');
+      _log('connectivity watch failed: $error');
     }
 
     if (VideoUtils.cdnService == CDNService.auto) {
@@ -172,6 +184,7 @@ abstract final class CdnSelector {
   static void _onConnectivityChanged(List<ConnectivityResult> results) {
     final signature = _signatureOf(results);
     if (signature == _networkSignature) return;
+    _log('connectivity $_networkSignature -> $signature');
     _networkSignature = signature;
     _lastAttempt = null;
     _cancelActiveProbe();
@@ -212,11 +225,16 @@ abstract final class CdnSelector {
   static Future<void> _runProbe(String signature) async {
     _lastAttempt = DateTime.now();
     final generation = ++_generation;
+    _log(
+      'probe start network=$signature auto=${VideoUtils.cdnService == CDNService.auto} '
+      'speedTest=${Pref.cdnSpeedTest} candidates=${candidates.length}',
+    );
     try {
       final videoItem = await _fetchSample();
       if (videoItem == null ||
           generation != _generation ||
           _networkSignature != signature) {
+        _log('probe aborted network=$signature sample=${videoItem != null}');
         return;
       }
 
@@ -228,8 +246,14 @@ abstract final class CdnSelector {
         final speed = await _measure(candidate, videoItem, generation);
         if (speed != null) measured.add((candidate, speed));
       }
-      if (generation != _generation || _networkSignature != signature) return;
-      if (measured.isEmpty) return;
+      if (generation != _generation || _networkSignature != signature) {
+        _log('probe discarded network=$signature');
+        return;
+      }
+      if (measured.isEmpty) {
+        _log('probe done network=$signature: no candidate succeeded');
+        return;
+      }
 
       measured.sort((a, b) => b.$2.compareTo(a.$2));
       final (best, speed) = measured.first;
@@ -239,14 +263,12 @@ abstract final class CdnSelector {
       _bestNetwork = signature;
       _measuredAt = measuredAt;
       await _saveCache(best, speed, measuredAt, signature);
-      if (kDebugMode) {
-        debugPrint(
-          'CDN auto selected ${best.name} (${speed.toStringAsFixed(2)}MB/s) '
-          'on $signature',
-        );
-      }
+      _log(
+        'probe done network=$signature best=${best.name} '
+        'speed=${speed.toStringAsFixed(3)}MB/s measured=${measured.length}/${candidates.length}',
+      );
     } catch (error) {
-      if (kDebugMode) debugPrint('CDN auto probe failed: $error');
+      _log('probe failed network=$signature: $error');
     }
   }
 
@@ -261,7 +283,7 @@ abstract final class CdnSelector {
       );
       return result.dataOrNull?.dash?.video?.first;
     } catch (error) {
-      if (kDebugMode) debugPrint('CDN auto sample failed: $error');
+      _log('sample fetch failed: $error');
       return null;
     }
   }
@@ -278,6 +300,7 @@ abstract final class CdnSelector {
     final token = CancelToken();
     _activeTokens.add(token);
     final stopwatch = Stopwatch()..start();
+    var timedOut = false;
     StreamSubscription<List<int>>? subscription;
     try {
       final Response<ResponseBody> response;
@@ -301,11 +324,21 @@ abstract final class CdnSelector {
             .timeout(probeTimeout);
       } on TimeoutException {
         token.cancel();
+        _log(
+          'probe ${service.name} timeout waiting headers '
+          '(${probeTimeout.inMilliseconds}ms)',
+        );
         return null;
       }
-      if (generation != _generation) return null;
+      if (generation != _generation) {
+        _log('probe ${service.name} canceled');
+        return null;
+      }
       final body = response.data;
-      if (body == null) return null;
+      if (body == null) {
+        _log('probe ${service.name} empty response body');
+        return null;
+      }
 
       final completer = Completer<void>();
       var received = 0;
@@ -335,35 +368,54 @@ abstract final class CdnSelector {
         try {
           await completer.future.timeout(remaining);
         } on TimeoutException {
+          timedOut = true;
           token.cancel();
-        } catch (_) {
+        } catch (error) {
           token.cancel();
+          _log('probe ${service.name} stream error=$error');
           return null;
         }
       } else {
+        timedOut = true;
         token.cancel();
       }
       stopwatch.stop();
-      if (generation != _generation) return null;
-      if (received < minProbeBytes) return null;
+      if (generation != _generation) {
+        _log('probe ${service.name} canceled');
+        return null;
+      }
+      if (received < minProbeBytes) {
+        _log(
+          'probe ${service.name} short bytes=$received '
+          'elapsed=${stopwatch.elapsedMilliseconds}ms',
+        );
+        return null;
+      }
       final seconds =
           stopwatch.elapsedMicroseconds / Duration.microsecondsPerSecond;
       if (seconds <= 0) return null;
-      return (received / (1024 * 1024)) / seconds;
+      final speed = (received / (1024 * 1024)) / seconds;
+      _log(
+        'probe ${service.name} ok speed=${speed.toStringAsFixed(3)}MB/s '
+        'bytes=$received elapsed=${stopwatch.elapsedMilliseconds}ms'
+        '${timedOut ? " partial" : ""}',
+      );
+      return speed;
     } on DioException catch (error) {
       token.cancel();
-      if (error.type != DioExceptionType.cancel && kDebugMode) {
-        debugPrint(
-          'CDN auto probe ${service.name} failed: ${error.type} '
-          '${error.message}',
+      if (error.type == DioExceptionType.cancel) {
+        _log('probe ${service.name} canceled');
+      } else {
+        final status = error.response?.statusCode;
+        _log(
+          'probe ${service.name} failed type=${error.type}'
+          '${status != null ? " status=$status" : ""} msg=${error.message}',
         );
       }
       return null;
     } catch (error) {
       token.cancel();
-      if (kDebugMode) {
-        debugPrint('CDN auto probe ${service.name} failed: $error');
-      }
+      _log('probe ${service.name} failed error=$error');
       return null;
     } finally {
       if (subscription != null) {
@@ -378,11 +430,15 @@ abstract final class CdnSelector {
   static void _loadCache() {
     try {
       final name = GStorage.setting.get(SettingBoxKey.cdnAutoService);
-      if (name is! String) return;
+      if (name is! String) {
+        _log('cache miss');
+        return;
+      }
       final service = CDNService.values.asNameMap()[name];
       if (service == null ||
           service == CDNService.auto ||
           service.host == null) {
+        _log('cache ignored name=$name');
         return;
       }
       _best = service;
@@ -392,8 +448,16 @@ abstract final class CdnSelector {
       _measuredAt = measuredAt is int ? measuredAt : 0;
       final network = GStorage.setting.get(SettingBoxKey.cdnAutoNetwork);
       _bestNetwork = network is String ? network : null;
+      final ageSeconds = _measuredAt > 0
+          ? (DateTime.now().millisecondsSinceEpoch - _measuredAt) ~/ 1000
+          : -1;
+      _log(
+        'cache loaded best=${service.name} '
+        'speed=${_bestSpeed?.toStringAsFixed(3) ?? "-"} '
+        'network=${_bestNetwork ?? "-"} age=${ageSeconds}s',
+      );
     } catch (error) {
-      if (kDebugMode) debugPrint('CDN auto cache load failed: $error');
+      _log('cache load failed: $error');
     }
   }
 
@@ -410,7 +474,7 @@ abstract final class CdnSelector {
       await setting.put(SettingBoxKey.cdnAutoMeasuredAt, measuredAt);
       await setting.put(SettingBoxKey.cdnAutoNetwork, network);
     } catch (error) {
-      if (kDebugMode) debugPrint('CDN auto cache save failed: $error');
+      _log('cache save failed: $error');
     }
   }
 }
