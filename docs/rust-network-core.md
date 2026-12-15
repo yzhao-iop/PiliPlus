@@ -2,7 +2,7 @@
 
 本文是 PiliPlus 网络层向 Rust 内核迁移的设计与实施计划. 目标是在不改动业务代码的前提下, 用 Rust 替换 Dio 的传输层, 降低 Dart 侧 CPU 开销, 统一连接复用与 DNS/TLS 策略, 并为 HTTP/3 预留能力.
 
-状态: Phase 0 已完成并合入 `fork/main`, 专用自测钩子与构建工作流已在验收后删除 (验证记录见 [rust-network-core-phase0.md](rust-network-core-phase0.md)); Phase 1 M1 (Rust 侧请求 ID 与取消, 分阶段超时, `set_config` 配置与手动代理, 流式上传及 mock server 测试) 已在 `feat/rust-net-phase1` 完成, Dart 侧 `RustHttpAdapter` 与设置开关 (M2) 尚未开始, 下文其余部分仍是后续阶段的设计与实施计划.
+状态: Phase 0 已完成并合入 `fork/main`, 专用自测钩子与构建工作流已在验收后删除 (验证记录见 [rust-network-core-phase0.md](rust-network-core-phase0.md)); Phase 1 M1 (Rust 侧请求 ID 与取消, 分阶段超时, `set_config` 配置与手动代理, 流式上传及 mock server 测试) 与 M2 (Dart 侧 `RustHttpAdapter`, Android 实验开关, 手动代理与网络切换时的适配器重建, Rust 错误/取消映射) 已在 `feat/rust-net-phase1` 完成并通过 CI 构建, 已在 CPH2653 上完成 Wi-Fi 真机冒烟测试 (开关切换与冷启动, 首页刷新, 视频页/评论加载与播放), 开关默认关闭且仅在 Android 生效; 下文其余部分仍是后续阶段的设计与实施计划.
 
 ## 1. 背景
 
