@@ -16,6 +16,7 @@ import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart'
     show ImageGridView, ImageModel;
 import 'package:PiliPlus/common/widgets/stateful_builder.dart';
 import 'package:PiliPlus/http/fav.dart';
+import 'package:PiliPlus/http/init.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/models_new/fav/fav_folder/list.dart' show FavFolderInfo;
@@ -357,6 +358,15 @@ List<SettingsModel> get extraSettings => [
     setKey: SettingBoxKey.disableLikeMsg,
     defaultVal: false,
   ),
+  if (Platform.isAndroid)
+    SwitchModel(
+      title: 'Rust 网络内核 (实验)',
+      subtitle: '使用 Rust 传输层，自动协商 HTTP/2 并在后台解压；切换立即生效，禁用 SSL 验证时回退旧栈',
+      leading: const Icon(Icons.memory),
+      setKey: SettingBoxKey.enableRustNet,
+      defaultVal: false,
+      onChanged: (_) => Request.reloadAdapter(),
+    ),
   const SwitchModel(
     title: '启用HTTP/2',
     leading: Icon(Icons.swap_horizontal_circle_outlined),

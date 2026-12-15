@@ -6,6 +6,7 @@ import 'package:PiliPlus/http/api.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/retry_interceptor.dart';
+import 'package:PiliPlus/http/rust_http_adapter.dart';
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/accounts/account.dart';
@@ -31,7 +32,9 @@ class Request {
   static late final Dio dio;
   static Dio? _http11Dio;
   static Dio get http11Dio =>
-      _http11Dio ??= _enableHttp2 ? _cloneHttp11Dio() : dio;
+      _http11Dio ??= _enableHttp2 && !_useRustNet ? _cloneHttp11Dio() : dio;
+  static bool get _useRustNet =>
+      Platform.isAndroid && Pref.enableRustNet && !Pref.badCertificateCallback;
   factory Request() => _instance;
 
   /// 设置cookie
@@ -116,6 +119,7 @@ class Request {
   }
 
   static Timer? _networkChangeDebounce;
+  static bool _connectivityWatched = false;
 
   static void _onConnectivityChanged(List<ConnectivityResult> result) {
     if (listEquals(result, const [ConnectivityResult.none])) {
@@ -129,6 +133,10 @@ class Request {
   }
 
   static void _watchConnectivity() {
+    if (_connectivityWatched) {
+      return;
+    }
+    _connectivityWatched = true;
     Connectivity().onConnectivityChanged.skip(1).listen(_onConnectivityChanged);
   }
 
@@ -175,23 +183,39 @@ class Request {
     return (http11Adapter, connectionManager);
   }
 
+  static HttpClientAdapter _buildAdapter() {
+    if (_useRustNet) {
+      return RustHttpAdapter(
+        proxyHost: Pref.enableSystemProxy ? Pref.systemProxyHost : null,
+        proxyPort: Pref.enableSystemProxy ? Pref.systemProxyPort : null,
+      );
+    }
+    final (h11, connectionManager) = _createPool();
+    return _enableHttp2
+        ? Http2Adapter(connectionManager, fallbackAdapter: h11)
+        : h11;
+  }
+
   @pragma('vm:notify-debugger-on-exception')
   static void _resetAdaptersForNetworkChange() {
     try {
-      final (h11, connectionManager) = _createPool();
-      if (connectionManager != null) {
-        (dio.httpClientAdapter as Http2Adapter)
-          ..connectionManager.close(force: true)
-          ..connectionManager = connectionManager
-          ..fallbackAdapter.close(force: true)
-          ..fallbackAdapter = h11;
-        _http11Dio?.httpClientAdapter = h11;
-      } else {
-        dio
-          ..httpClientAdapter.close(force: true)
-          ..httpClientAdapter = h11;
+      final adapter = _buildAdapter();
+      final old = dio.httpClientAdapter;
+      if (old is Http2Adapter) {
+        old.fallbackAdapter.close(force: true);
       }
+      old.close(force: true);
+      dio.httpClientAdapter = adapter;
+      _http11Dio = null;
     } catch (_) {}
+  }
+
+  /// Rebuilds the transport adapter after a network-related setting changes.
+  static void reloadAdapter() {
+    _resetAdaptersForNetworkChange();
+    if (Platform.isAndroid && _useRustNet) {
+      _watchConnectivity();
+    }
   }
 
   /*
@@ -216,12 +240,7 @@ class Request {
       persistentConnection: true,
     );
 
-    final (h11, connectionManager) = _createPool();
-
-    dio = Dio(options)
-      ..httpClientAdapter = _enableHttp2
-          ? Http2Adapter(connectionManager, fallbackAdapter: h11)
-          : h11;
+    dio = Dio(options)..httpClientAdapter = _buildAdapter();
 
     // 先于其他Interceptor
     if (Pref.retryCount != 0) {
@@ -247,7 +266,9 @@ class Request {
         return status != null && status >= 200 && status < 300;
       };
 
-    if (Platform.isIOS) _watchConnectivity();
+    if (Platform.isIOS || (Platform.isAndroid && _useRustNet)) {
+      _watchConnectivity();
+    }
   }
 
   /*

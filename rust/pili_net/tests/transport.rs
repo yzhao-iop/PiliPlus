@@ -517,9 +517,30 @@ fn gzip_bodies_are_decoded() {
         MockResponse::ok(compressed.clone()).with_header("content-encoding", "gzip")
     });
 
-    let response = run_get(&server, "/gzip");
+    let mut http_request = request("GET", server.url("/gzip"), None);
+    http_request.headers = vec![HttpHeader {
+        name: "accept-encoding".to_owned(),
+        value: "br,gzip".to_owned(),
+    }];
+    let response = runtime()
+        .block_on(api::http_request(http_request))
+        .expect("gzip GET should succeed");
     assert_eq!(response.status, 200);
     assert_eq!(response.body, b"compressed payload");
+    assert!(
+        !response
+            .headers
+            .iter()
+            .any(|h| h.name.eq_ignore_ascii_case("content-encoding")),
+        "content-encoding should be stripped after decompression"
+    );
+    assert!(
+        !response
+            .headers
+            .iter()
+            .any(|h| h.name.eq_ignore_ascii_case("content-length")),
+        "content-length should be stripped after decompression"
+    );
 }
 
 #[test]
@@ -799,6 +820,69 @@ fn streaming_upload_sends_chunks_and_finishes() {
             .header("transfer-encoding")
             .is_some_and(|value| value.eq_ignore_ascii_case("chunked")),
         "expected a chunked request body"
+    );
+}
+
+#[test]
+fn streaming_upload_honors_explicit_content_length() {
+    let _test = test_guard();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let server = {
+        let seen = seen.clone();
+        MockServer::start(move |request| {
+            seen.lock().unwrap().push(request.clone());
+            MockResponse::ok("uploaded")
+        })
+    };
+    let id = api::next_request_id();
+    let expected = vec![b'z'; 4096];
+
+    runtime().block_on(async {
+        api::upload_begin(id).await.expect("upload_begin");
+        let mut http_request = request("POST", server.url("/upload-length"), None);
+        http_request.request_id = Some(id);
+        http_request.timeout_ms = Some(5_000);
+        http_request.headers = vec![
+            HttpHeader {
+                name: "content-type".to_owned(),
+                value: "application/json".to_owned(),
+            },
+            HttpHeader {
+                name: "content-length".to_owned(),
+                value: expected.len().to_string(),
+            },
+        ];
+
+        let pump = runtime().spawn({
+            let expected = expected.clone();
+            async move {
+                for chunk in expected.chunks(1024) {
+                    api::upload_chunk(id, chunk.to_vec())
+                        .await
+                        .expect("upload_chunk");
+                }
+                api::upload_end(id).await.expect("upload_end");
+            }
+        });
+
+        let result = pili_net::client::stream_upload(http_request, |_| true).await;
+        pump.await.expect("pump should not panic");
+        result.expect("upload should succeed");
+    });
+
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].body, expected);
+    let content_length = expected.len().to_string();
+    assert_eq!(
+        seen[0].header("content-length"),
+        Some(content_length.as_str())
+    );
+    assert!(
+        !seen[0]
+            .header("transfer-encoding")
+            .is_some_and(|value| value.eq_ignore_ascii_case("chunked")),
+        "explicit content-length should avoid chunked transfer encoding"
     );
 }
 
