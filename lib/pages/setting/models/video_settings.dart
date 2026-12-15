@@ -64,6 +64,7 @@ List<SettingsModel> get videoSettings => [
     leading: const Icon(MdiIcons.cloudPlusOutline),
     getSubtitle: () =>
         '当前使用：${VideoUtils.cdnServiceDisplay}，部分 CDN 可能失效，如无法播放请尝试切换',
+    listenable: CdnSelector.revision,
     onTap: _showCDNDialog,
     popoverBuilder: (context, close, setState) => CdnSelectPopover(
       close: close,

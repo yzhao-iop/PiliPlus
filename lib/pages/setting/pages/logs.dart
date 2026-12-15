@@ -51,25 +51,35 @@ class _LogsPageState extends State<LogsPage> {
   }
 
   Future<void> getLog() async {
-    final logsPath = await LoggerUtils.getLogsPath();
-    logsContent = (await logsPath.readAsLines()).reversed.map((i) {
-      try {
-        final log = Report.fromJson(jsonDecode(i));
-        return _ExpandedItem(log);
-      } catch (e, s) {
-        return _ExpandedItem(
-          Report(
-            'Parse log failed: $e\n\n\n$i',
-            s,
-            DateTime.now(),
-            const {},
-            const {},
-            const {},
-            null,
-          ),
-        );
+    final entries = <Report>[];
+    for (final file in [
+      await LoggerUtils.getLogsPath(),
+      await LoggerUtils.getNetworkLogsPath(),
+    ]) {
+      if (!file.existsSync()) continue;
+      for (final line in await file.readAsLines()) {
+        if (line.trim().isEmpty) continue;
+        try {
+          entries.add(Report.fromJson(jsonDecode(line)));
+        } catch (e, s) {
+          entries.add(
+            Report(
+              'Parse log failed: $e\n\n\n$line',
+              s,
+              DateTime.now(),
+              const {},
+              const {},
+              const {},
+              null,
+            ),
+          );
+        }
       }
-    }).toList();
+    }
+    entries.sort((a, b) => b.dateTime.compareTo(a.dateTime));
+    logsContent = [
+      for (final entry in entries) _ExpandedItem(entry),
+    ];
     if (mounted) {
       setState(() {});
     }
@@ -299,6 +309,7 @@ class _ReportCard extends StatelessWidget {
       -1,
     );
     final dateTime = DateFormatUtils.longFormatDs.format(report.item.dateTime);
+    final source = report.item.customParameters['source']?.toString();
     return _card([
       Row(
         crossAxisAlignment: .start,
@@ -315,7 +326,7 @@ class _ReportCard extends StatelessWidget {
                   overflow: .ellipsis,
                 ),
                 Text(
-                  dateTime,
+                  source == null ? dateTime : '$dateTime · $source',
                   style: TextStyle(
                     height: 1.2,
                     color: colorScheme.outline,

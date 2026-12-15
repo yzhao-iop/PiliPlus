@@ -134,7 +134,13 @@ class CdnSpeedTest {
     results = List.generate(length, (_) => ValueNotifier<String?>(null));
     _tokens = List.generate(length, (_) => CancelToken());
     results[CDNService.auto.index].value = CdnSelector.currentLabel;
+    CdnSelector.revision.addListener(_syncAutoResult);
     _start();
+  }
+
+  void _syncAutoResult() {
+    if (_disposed) return;
+    results[CDNService.auto.index].value = CdnSelector.currentLabel;
   }
 
   /// The stream every CDN is measured against; fetched when null.
@@ -268,6 +274,7 @@ class CdnSpeedTest {
   void dispose() {
     if (!enabled) return;
     _disposed = true;
+    CdnSelector.revision.removeListener(_syncAutoResult);
     for (final e in _tokens) {
       e?.cancel();
     }

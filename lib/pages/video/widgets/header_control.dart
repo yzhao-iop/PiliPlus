@@ -2427,15 +2427,18 @@ class _CdnSettingTileState extends State<_CdnSettingTile> {
   }
 
   Widget _buildRow({VoidCallback? onTap}) {
-    return ListTile(
-      dense: true,
-      title: Text('CDN 设置', style: widget.titleStyle),
-      leading: const Icon(MdiIcons.cloudPlusOutline, size: 20),
-      subtitle: Text(
-        '当前：${VideoUtils.cdnServiceDisplay}，无法播放请切换',
-        style: widget.subTitleStyle,
+    return ValueListenableBuilder<int>(
+      valueListenable: CdnSelector.revision,
+      builder: (context, _, _) => ListTile(
+        dense: true,
+        title: Text('CDN 设置', style: widget.titleStyle),
+        leading: const Icon(MdiIcons.cloudPlusOutline, size: 20),
+        subtitle: Text(
+          '当前：${VideoUtils.cdnServiceDisplay}，无法播放请切换',
+          style: widget.subTitleStyle,
+        ),
+        onTap: onTap,
       ),
-      onTap: onTap,
     );
   }
 

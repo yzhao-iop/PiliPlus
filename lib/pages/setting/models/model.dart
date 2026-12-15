@@ -5,6 +5,7 @@ import 'package:PiliPlus/pages/setting/widgets/normal_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/popup_item.dart';
 import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart' hide PopupMenuItemSelected;
@@ -184,6 +185,10 @@ class NormalModel extends SettingsModel {
   final ValueGetter<String>? getTitle;
   final ValueGetter<String>? getSubtitle;
   final Widget Function(ThemeData theme)? getTrailing;
+
+  /// Optional state that refreshes the subtitle in place, e.g. when an async
+  /// probe updates the CDN currently selected for the row.
+  final ValueListenable<int>? listenable;
   final void Function(BuildContext context, VoidCallback setState)? onTap;
 
   /// With the glass effect on, the row expands this into a glass popover
@@ -209,6 +214,7 @@ class NormalModel extends SettingsModel {
     this.getTitle,
     this.getSubtitle,
     this.getTrailing,
+    this.listenable,
     this.onTap,
     this.popoverBuilder,
     this.popoverOnClose,
@@ -226,6 +232,7 @@ class NormalModel extends SettingsModel {
   }) : onTap = null,
        popoverBuilder = null,
        popoverOnClose = null,
+       listenable = null,
        assert(title != null || getTitle != null);
 
   @override
@@ -234,19 +241,28 @@ class NormalModel extends SettingsModel {
   String? get effectiveSubtitle => subtitle ?? getSubtitle?.call();
 
   @override
-  Widget get widget => NormalItem(
-    title: title,
-    getTitle: getTitle,
-    subtitle: subtitle,
-    getSubtitle: getSubtitle,
-    leading: leading,
-    getTrailing: getTrailing,
-    onTap: onTap,
-    popoverBuilder: popoverBuilder,
-    popoverOnClose: popoverOnClose,
-    contentPadding: contentPadding,
-    titleStyle: titleStyle,
-  );
+  Widget get widget {
+    Widget buildItem() => NormalItem(
+      title: title,
+      getTitle: getTitle,
+      subtitle: subtitle,
+      getSubtitle: getSubtitle,
+      leading: leading,
+      getTrailing: getTrailing,
+      onTap: onTap,
+      popoverBuilder: popoverBuilder,
+      popoverOnClose: popoverOnClose,
+      contentPadding: contentPadding,
+      titleStyle: titleStyle,
+    );
+
+    final listenable = this.listenable;
+    if (listenable == null) return buildItem();
+    return ValueListenableBuilder<int>(
+      valueListenable: listenable,
+      builder: (context, _, _) => buildItem(),
+    );
+  }
 }
 
 class SwitchModel extends SettingsModel {

@@ -8,13 +8,14 @@ import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
 import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/models/video/play/url.dart' show BaseItem;
+import 'package:PiliPlus/services/logger.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint;
 
 /// Picks the fastest CDN for the current network and remembers the result.
 ///
@@ -53,6 +54,26 @@ abstract final class CdnSelector {
   /// inspected without a debug build.
   static void _log(String message) {
     if (Pref.enableLog) debugPrint('[CdnSelector] $message');
+  }
+
+  /// Persists one compact probe summary for the in-app log page. Granular
+  /// lines stay on logcat; the file keeps network changes reviewable later.
+  static void _persist(String message) {
+    if (!Pref.enableLog) return;
+    unawaited(
+      LoggerUtils.appendNetworkLog(
+        '[CdnSelector] $message',
+        source: 'CdnSelector',
+      ),
+    );
+  }
+
+  /// Increments whenever the selected host or speed changes, so visible
+  /// subtitles can refresh without re-entering the page.
+  static final ValueNotifier<int> revision = ValueNotifier(0);
+
+  static void _notify() {
+    revision.value++;
   }
 
   static bool _initialized = false;
@@ -235,15 +256,24 @@ abstract final class CdnSelector {
           generation != _generation ||
           _networkSignature != signature) {
         _log('probe aborted network=$signature sample=${videoItem != null}');
+        _persist(
+          'probe aborted network=$signature sample=${videoItem != null}',
+        );
         return;
       }
 
       final measured = <(CDNService, double)>[];
+      final candidateLines = <String>[];
       for (final candidate in candidates) {
         if (generation != _generation || _networkSignature != signature) {
           return;
         }
-        final speed = await _measure(candidate, videoItem, generation);
+        final (speed, detail) = await _measure(
+          candidate,
+          videoItem,
+          generation,
+        );
+        candidateLines.add('${candidate.name} $detail');
         if (speed != null) measured.add((candidate, speed));
       }
       if (generation != _generation || _networkSignature != signature) {
@@ -252,6 +282,10 @@ abstract final class CdnSelector {
       }
       if (measured.isEmpty) {
         _log('probe done network=$signature: no candidate succeeded');
+        _persist(
+          'probe done network=$signature: no candidate succeeded\n'
+          '${candidateLines.map((line) => "  $line").join("\n")}',
+        );
         return;
       }
 
@@ -262,13 +296,20 @@ abstract final class CdnSelector {
       _bestSpeed = speed;
       _bestNetwork = signature;
       _measuredAt = measuredAt;
+      _notify();
       await _saveCache(best, speed, measuredAt, signature);
       _log(
         'probe done network=$signature best=${best.name} '
         'speed=${speed.toStringAsFixed(3)}MB/s measured=${measured.length}/${candidates.length}',
       );
+      _persist(
+        'probe done network=$signature best=${best.name} '
+        'speed=${speed.toStringAsFixed(3)}MB/s measured=${measured.length}/${candidates.length}\n'
+        '${candidateLines.map((line) => "  $line").join("\n")}',
+      );
     } catch (error) {
       _log('probe failed network=$signature: $error');
+      _persist('probe failed network=$signature: $error');
     }
   }
 
@@ -288,7 +329,7 @@ abstract final class CdnSelector {
     }
   }
 
-  static Future<double?> _measure(
+  static Future<(double?, String)> _measure(
     CDNService service,
     BaseItem videoItem,
     int generation,
@@ -302,6 +343,11 @@ abstract final class CdnSelector {
     final stopwatch = Stopwatch()..start();
     var timedOut = false;
     StreamSubscription<List<int>>? subscription;
+    (double?, String) result(double? speed, String detail) {
+      _log('probe ${service.name} $detail');
+      return (speed, detail);
+    }
+
     try {
       final Response<ResponseBody> response;
       try {
@@ -324,20 +370,18 @@ abstract final class CdnSelector {
             .timeout(probeTimeout);
       } on TimeoutException {
         token.cancel();
-        _log(
-          'probe ${service.name} timeout waiting headers '
+        return result(
+          null,
+          'timeout waiting headers '
           '(${probeTimeout.inMilliseconds}ms)',
         );
-        return null;
       }
       if (generation != _generation) {
-        _log('probe ${service.name} canceled');
-        return null;
+        return result(null, 'canceled');
       }
       final body = response.data;
       if (body == null) {
-        _log('probe ${service.name} empty response body');
-        return null;
+        return result(null, 'empty response body');
       }
 
       final completer = Completer<void>();
@@ -372,8 +416,7 @@ abstract final class CdnSelector {
           token.cancel();
         } catch (error) {
           token.cancel();
-          _log('probe ${service.name} stream error=$error');
-          return null;
+          return result(null, 'stream error=$error');
         }
       } else {
         timedOut = true;
@@ -381,42 +424,39 @@ abstract final class CdnSelector {
       }
       stopwatch.stop();
       if (generation != _generation) {
-        _log('probe ${service.name} canceled');
-        return null;
+        return result(null, 'canceled');
       }
       if (received < minProbeBytes) {
-        _log(
-          'probe ${service.name} short bytes=$received '
+        return result(
+          null,
+          'short bytes=$received '
           'elapsed=${stopwatch.elapsedMilliseconds}ms',
         );
-        return null;
       }
       final seconds =
           stopwatch.elapsedMicroseconds / Duration.microsecondsPerSecond;
-      if (seconds <= 0) return null;
+      if (seconds <= 0) return result(null, 'zero elapsed');
       final speed = (received / (1024 * 1024)) / seconds;
-      _log(
-        'probe ${service.name} ok speed=${speed.toStringAsFixed(3)}MB/s '
+      return result(
+        speed,
+        'ok speed=${speed.toStringAsFixed(3)}MB/s '
         'bytes=$received elapsed=${stopwatch.elapsedMilliseconds}ms'
         '${timedOut ? " partial" : ""}',
       );
-      return speed;
     } on DioException catch (error) {
       token.cancel();
       if (error.type == DioExceptionType.cancel) {
-        _log('probe ${service.name} canceled');
-      } else {
-        final status = error.response?.statusCode;
-        _log(
-          'probe ${service.name} failed type=${error.type}'
-          '${status != null ? " status=$status" : ""} msg=${error.message}',
-        );
+        return result(null, 'canceled');
       }
-      return null;
+      final status = error.response?.statusCode;
+      return result(
+        null,
+        'failed type=${error.type}'
+        '${status != null ? " status=$status" : ""} msg=${error.message}',
+      );
     } catch (error) {
       token.cancel();
-      _log('probe ${service.name} failed error=$error');
-      return null;
+      return result(null, 'failed error=$error');
     } finally {
       if (subscription != null) {
         try {
@@ -456,6 +496,7 @@ abstract final class CdnSelector {
         'speed=${_bestSpeed?.toStringAsFixed(3) ?? "-"} '
         'network=${_bestNetwork ?? "-"} age=${ageSeconds}s',
       );
+      _notify();
     } catch (error) {
       _log('cache load failed: $error');
     }
