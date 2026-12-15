@@ -129,12 +129,19 @@ fn current_config() -> ResolvedConfig {
 /// changing the current configuration.
 pub fn set_config(config: NetConfig) -> Result<(), NetError> {
     let resolved = ResolvedConfig::from_api(config)?;
+    let resolver = Arc::new(DnsResolver::with_proxy(resolved.proxy.clone()));
     let mut state = lock_state();
     state.config = resolved;
     state.generation = state.generation.wrapping_add(1);
-    state.resolver = Arc::new(DnsResolver::new());
+    state.resolver = resolver;
     state.clients.clear();
     Ok(())
+}
+
+/// Shared resolver for the current client generation, used by the `resolve_host`
+/// binding so it honours the proxy and provider configuration.
+pub(crate) fn resolver() -> Arc<DnsResolver> {
+    lock_state().resolver.clone()
 }
 
 fn build_client(
@@ -157,6 +164,7 @@ fn build_client(
         .http2_keep_alive_interval(HTTP2_KEEPALIVE_INTERVAL)
         .http2_keep_alive_timeout(HTTP2_KEEPALIVE_TIMEOUT)
         .http2_keep_alive_while_idle(true)
+        .http2_adaptive_window(true)
         .redirect(policy)
         .brotli(true)
         .gzip(true)

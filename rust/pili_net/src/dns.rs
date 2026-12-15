@@ -15,8 +15,9 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
+use futures_util::future::{select, Either};
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
-use reqwest::{Client, ClientBuilder};
+use reqwest::{Client, ClientBuilder, Proxy};
 use tokio::sync::watch;
 
 use crate::error::NetError;
@@ -33,9 +34,30 @@ const STALE_WINDOW: Duration = Duration::from_secs(3_600);
 /// Delay before retrying DNS after a failed refresh that was answered stale.
 const FAILURE_BACKOFF: Duration = Duration::from_secs(15);
 
-const DOH_ENDPOINT: &str = "https://doh.pub/dns-query";
-const DOH_HOST: &str = "doh.pub";
-const DOH_ADDRESSES: &[[u8; 4]] = &[[1, 12, 12, 12], [120, 53, 53, 53]];
+struct DohEndpoint {
+    name: &'static str,
+    endpoint: &'static str,
+    host: &'static str,
+    addresses: &'static [[u8; 4]],
+}
+
+/// Primary DNSPod JSON DoH and a second AliDNS fallback. Both answers are
+/// used as soon as one provider succeeds; the loser is cancelled by dropping
+/// its future when the race helper returns.
+const DOH_ENDPOINTS: &[DohEndpoint] = &[
+    DohEndpoint {
+        name: "dnspod",
+        endpoint: "https://doh.pub/dns-query",
+        host: "doh.pub",
+        addresses: &[[1, 12, 12, 12], [120, 53, 53, 53]],
+    },
+    DohEndpoint {
+        name: "alidns",
+        endpoint: "https://dns.alidns.com/resolve",
+        host: "dns.alidns.com",
+        addresses: &[[223, 5, 5, 5], [223, 6, 6, 6]],
+    },
+];
 
 #[derive(Debug, Clone)]
 struct LookupResult {
@@ -106,9 +128,20 @@ impl Default for DnsResolver {
 
 impl DnsResolver {
     pub fn new() -> Self {
+        Self::with_proxy(None)
+    }
+
+    /// Builds a resolver whose DoH fallback uses the configured proxy, if any.
+    pub fn with_proxy(proxy: Option<String>) -> Self {
+        let doh_proxy = proxy
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty());
         Self::with_providers(
             Arc::new(|host| Box::pin(system_lookup(host))),
-            Arc::new(|host| Box::pin(doh_lookup(host))),
+            Arc::new(move |host| {
+                let proxy = doh_proxy.clone();
+                Box::pin(doh_lookup(host, proxy))
+            }),
             Options::default(),
         )
     }
@@ -388,11 +421,45 @@ async fn system_lookup(host: String) -> Result<LookupResult, String> {
     Ok(LookupResult { addrs, ttl: None })
 }
 
-async fn doh_lookup(host: String) -> Result<LookupResult, String> {
-    let client = doh_client()?;
+async fn doh_lookup(host: String, proxy: Option<String>) -> Result<LookupResult, String> {
+    let primary = doh_provider_lookup(&DOH_ENDPOINTS[0], &host, &proxy);
+    let secondary = doh_provider_lookup(&DOH_ENDPOINTS[1], &host, &proxy);
+    race_doh(primary, secondary).await
+}
+
+async fn race_doh<F1, F2>(primary: F1, secondary: F2) -> Result<LookupResult, String>
+where
+    F1: Future<Output = Result<LookupResult, String>>,
+    F2: Future<Output = Result<LookupResult, String>>,
+{
+    let primary = Box::pin(primary);
+    let secondary = Box::pin(secondary);
+    match select(primary, secondary).await {
+        Either::Left((Ok(result), _)) | Either::Right((Ok(result), _)) => Ok(result),
+        Either::Left((Err(primary_error), other)) => match other.await {
+            Ok(result) => Ok(result),
+            Err(secondary_error) => Err(format!(
+                "DoH lookup failed: {primary_error}; {secondary_error}"
+            )),
+        },
+        Either::Right((Err(secondary_error), other)) => match other.await {
+            Ok(result) => Ok(result),
+            Err(primary_error) => Err(format!(
+                "DoH lookup failed: {primary_error}; {secondary_error}"
+            )),
+        },
+    }
+}
+
+async fn doh_provider_lookup(
+    endpoint: &DohEndpoint,
+    host: &str,
+    proxy: &Option<String>,
+) -> Result<LookupResult, String> {
+    let client = doh_client(proxy)?;
     let (v6, v4) = tokio::join!(
-        doh_query(client, &host, "AAAA"),
-        doh_query(client, &host, "A")
+        doh_query(&client, endpoint, host, "AAAA"),
+        doh_query(&client, endpoint, host, "A")
     );
     let mut addrs = Vec::new();
     let mut ttl: Option<Duration> = None;
@@ -409,35 +476,43 @@ async fn doh_lookup(host: String) -> Result<LookupResult, String> {
         }
     }
     if addrs.is_empty() {
-        return Err(format!("DoH lookup failed: {}", errors.join("; ")));
+        return Err(format!(
+            "{} DoH lookup failed: {}",
+            endpoint.name,
+            errors.join("; ")
+        ));
     }
     Ok(LookupResult { addrs, ttl })
 }
 
 async fn doh_query(
     client: &Client,
+    endpoint: &DohEndpoint,
     host: &str,
     record: &str,
 ) -> Result<(Vec<IpAddr>, Option<Duration>), String> {
     let response = tokio::time::timeout(
         DOH_TIMEOUT,
         client
-            .get(DOH_ENDPOINT)
+            .get(endpoint.endpoint)
             .query(&[("name", host), ("type", record)])
             .header("accept", "application/dns-json")
             .send(),
     )
     .await
-    .map_err(|_| format!("DoH timed out ({record})"))?
-    .map_err(|error| format!("DoH request failed ({record}): {error}"))?;
+    .map_err(|_| format!("{} DoH timed out ({record})", endpoint.name))?
+    .map_err(|error| format!("{} DoH request failed ({record}): {error}", endpoint.name))?;
     let status = response.status();
     if !status.is_success() {
-        return Err(format!("DoH HTTP status {status} ({record})"));
+        return Err(format!(
+            "{} DoH HTTP status {status} ({record})",
+            endpoint.name
+        ));
     }
     let body = response
         .bytes()
         .await
-        .map_err(|error| format!("DoH body failed ({record}): {error}"))?;
+        .map_err(|error| format!("{} DoH body failed ({record}): {error}", endpoint.name))?;
     parse_doh(&body)
 }
 
@@ -480,31 +555,52 @@ fn parse_doh(body: &[u8]) -> Result<(Vec<IpAddr>, Option<Duration>), String> {
     Ok((ips, ttl.map(Duration::from_secs)))
 }
 
-fn doh_client() -> Result<&'static Client, String> {
-    static CLIENT: OnceLock<Result<Client, String>> = OnceLock::new();
-    CLIENT
-        .get_or_init(|| {
-            let addrs = DOH_ADDRESSES
+fn doh_client(proxy: &Option<String>) -> Result<Client, String> {
+    static CLIENTS: OnceLock<Mutex<HashMap<Option<String>, Client>>> = OnceLock::new();
+    let cache = CLIENTS.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(client) = cache
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(proxy)
+        .cloned()
+    {
+        return Ok(client);
+    }
+
+    let mut builder = ClientBuilder::new()
+        .connect_timeout(Duration::from_millis(1_200))
+        .timeout(DOH_TIMEOUT)
+        .user_agent("PiliPlus pili_net dns");
+    if let Some(proxy) = proxy {
+        let proxy = Proxy::all(proxy.as_str())
+            .map_err(|error| format!("invalid DoH proxy {proxy:?}: {error}"))?;
+        // A manual proxy should carry DoH too instead of leaking a direct
+        // query to the bootstrap address.
+        builder = builder.proxy(proxy);
+    } else {
+        for endpoint in DOH_ENDPOINTS {
+            let addrs = endpoint
+                .addresses
                 .iter()
                 .map(|ip| SocketAddr::from((*ip, 443)))
                 .collect::<Vec<_>>();
-            ClientBuilder::new()
-                .connect_timeout(Duration::from_millis(1_200))
-                .timeout(DOH_TIMEOUT)
-                .no_proxy()
-                .user_agent("PiliPlus pili_net dns")
-                .resolve_to_addrs(DOH_HOST, &addrs)
-                .build()
-                .map_err(|error| format!("failed to build DoH client: {error}"))
-        })
-        .as_ref()
-        .map_err(Clone::clone)
+            builder = builder.resolve_to_addrs(endpoint.host, &addrs);
+        }
+        builder = builder.no_proxy();
+    }
+    let client = builder
+        .build()
+        .map_err(|error| format!("failed to build DoH client: {error}"))?;
+    cache
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(proxy.clone(), client.clone());
+    Ok(client)
 }
 
 /// Resolves `host` to IP strings through the shared cached resolver.
 pub async fn resolve(host: &str) -> Result<Vec<String>, NetError> {
-    static RESOLVER: OnceLock<DnsResolver> = OnceLock::new();
-    let resolver = RESOLVER.get_or_init(DnsResolver::new);
+    let resolver = crate::client::resolver();
     let addrs = resolver.lookup(host).await.map_err(NetError::dns)?;
     let mut ips = Vec::new();
     let mut seen = HashSet::new();
@@ -696,10 +792,110 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "requires network access to doh.pub"]
+    #[ignore = "requires network access to DoH providers"]
     async fn doh_lookup_resolves_real_host() {
-        let result = doh_lookup("api.bilibili.com".to_owned()).await.unwrap();
+        let result = doh_lookup("api.bilibili.com".to_owned(), None)
+            .await
+            .unwrap();
         assert!(!result.addrs.is_empty());
+    }
+
+    #[tokio::test]
+    async fn race_doh_falls_back_to_second_provider() {
+        let primary = async { Err("primary failed".to_owned()) };
+        let secondary = async {
+            Ok(LookupResult {
+                addrs: vec![addr("5.5.5.5")],
+                ttl: None,
+            })
+        };
+        let result = race_doh(primary, secondary).await.unwrap();
+        assert_eq!(result.addrs, vec![addr("5.5.5.5")]);
+    }
+
+    #[tokio::test]
+    async fn race_doh_returns_first_success_and_keeps_errors() {
+        let primary = async { Err("primary failed".to_owned()) };
+        let secondary = async { Err("secondary failed".to_owned()) };
+        let error = race_doh(primary, secondary).await.unwrap_err();
+        assert!(error.contains("primary failed"));
+        assert!(error.contains("secondary failed"));
+    }
+
+    #[tokio::test]
+    async fn race_doh_returns_success_without_waiting_for_slow_provider() {
+        let slow = async {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            Err("slow failed".to_owned())
+        };
+        let fast = async {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+            Ok(LookupResult {
+                addrs: vec![addr("6.6.6.6")],
+                ttl: None,
+            })
+        };
+        let started = Instant::now();
+        let result = race_doh(slow, fast).await.unwrap();
+        assert_eq!(result.addrs, vec![addr("6.6.6.6")]);
+        assert!(started.elapsed() < Duration::from_millis(150));
+    }
+
+    #[tokio::test]
+    async fn doh_uses_configured_http_proxy() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let proxy_url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            let mut requests = Vec::new();
+            for _ in 0..2 {
+                let accept =
+                    tokio::time::timeout(Duration::from_millis(900), listener.accept()).await;
+                let Ok(Ok((mut stream, _))) = accept else {
+                    break;
+                };
+                let mut buf = [0u8; 512];
+                let read =
+                    tokio::time::timeout(Duration::from_millis(300), stream.read(&mut buf)).await;
+                let n = read.ok().and_then(|result| result.ok()).unwrap_or(0);
+                requests.push(String::from_utf8_lossy(&buf[..n]).into_owned());
+                let _ = stream.shutdown().await;
+            }
+            requests
+        });
+        let result = tokio::time::timeout(
+            Duration::from_secs(4),
+            doh_lookup("example.test".to_owned(), Some(proxy_url)),
+        )
+        .await
+        .unwrap();
+        assert!(result.is_err());
+        let requests = server.await.unwrap();
+        assert!(!requests.is_empty());
+        assert!(
+            requests.iter().all(|line| line.starts_with("CONNECT ")),
+            "{requests:?}"
+        );
+        assert!(
+            requests.iter().any(|line| {
+                line.contains("doh.pub:443") || line.contains("dns.alidns.com:443")
+            }),
+            "{requests:?}"
+        );
+    }
+
+    #[test]
+    fn alidns_json_response_is_parsed() {
+        let body = br#"{
+            "Status": 0,
+            "Answer": [
+                {"name": "api.bilibili.com.", "type": 1, "TTL": 120, "data": "1.2.3.4"}
+            ]
+        }"#;
+        let (ips, ttl) = parse_doh(body).unwrap();
+        assert_eq!(ips[0].to_string(), "1.2.3.4");
+        assert_eq!(ttl, Some(Duration::from_secs(120)));
     }
 
     #[tokio::test]
