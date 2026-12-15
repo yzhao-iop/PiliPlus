@@ -9,7 +9,17 @@ on:
     workflow_dispatch:
         inputs:
             selftest:
-                description: "Enable the RUST_NET_SELFTEST hook in the APK"
+                description: "Enable the RUST_NET_SELFTEST hook in the build"
+                required: false
+                default: true
+                type: boolean
+            android:
+                description: "Build the Android dev APKs"
+                required: false
+                default: true
+                type: boolean
+            windows:
+                description: "Build the Windows desktop package"
                 required: false
                 default: true
                 type: boolean
@@ -20,6 +30,7 @@ permissions:
 jobs:
     android:
         name: Android dev APK
+        if: ${{ github.event.inputs.android != 'false' }}
         runs-on: ubuntu-latest
         timeout-minutes: 180
 
@@ -56,8 +67,10 @@ jobs:
               with:
                   targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
 
+            # flutter_rust_bridge_codegen shells out to cargo-expand, and the
+            # taiki-e shorthand has no tag for it, so build it from source.
             - name: Install cargo-expand
-              uses: taiki-e/install-action@cargo-expand
+              run: cargo install cargo-expand --locked
 
             - name: Install flutter_rust_bridge_codegen
               run: |
@@ -102,7 +115,12 @@ jobs:
                     echo keyPassword='${{ secrets.KEY_PASSWORD }}' >> android/key.properties
                   fi
 
+            # CARGOKIT_VERBOSE makes the build tool log the exact cargo command
+            # line it runs, which is how the rustflags in .cargo/config.toml
+            # are confirmed to reach rustc.
             - name: Build dev APK
+              env:
+                  CARGOKIT_VERBOSE: "1"
               run: |
                   flutter build apk --release --split-per-abi \
                     --android-project-arg dev=1 \
@@ -196,6 +214,7 @@ jobs:
                   path: artifacts/**
 
             - name: Upload arm64-v8a APK
+              if: always()
               uses: actions/upload-artifact@v7
               with:
                   archive: false
@@ -203,6 +222,7 @@ jobs:
                   path: PiliPlus_phase0_arm64-v8a.apk
 
             - name: Upload armeabi-v7a APK
+              if: always()
               uses: actions/upload-artifact@v7
               with:
                   archive: false
@@ -210,8 +230,156 @@ jobs:
                   path: PiliPlus_phase0_armeabi-v7a.apk
 
             - name: Upload x86_64 APK
+              if: always()
               uses: actions/upload-artifact@v7
               with:
                   archive: false
                   name: phase0-x86_64
                   path: PiliPlus_phase0_x86_64.apk
+
+    # Desktop build: same Rust crate through cargokit's CMake module, run on a
+    # real OS with a real network stack, so the transport can be verified
+    # without a phone. The self-test writes its log to %TEMP% and exits.
+    windows:
+        name: Windows desktop build
+        if: ${{ github.event.inputs.windows != 'false' }}
+        runs-on: windows-latest
+        timeout-minutes: 120
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            - name: Install Flutter
+              uses: subosito/flutter-action@v2
+              with:
+                  channel: stable
+                  flutter-version-file: pubspec.yaml
+                  cache: true
+
+            - name: Install Rust
+              uses: dtolnay/rust-toolchain@stable
+
+            - name: Install cargo-expand
+              run: cargo install cargo-expand --locked
+
+            - name: Install flutter_rust_bridge_codegen
+              shell: pwsh
+              run: |
+                  curl.exe -sSL -o frb_codegen.zip `
+                    https://github.com/fzyzcjy/flutter_rust_bridge/releases/download/v2.13.0/flutter_rust_bridge_codegen-x86_64-pc-windows-msvc-v2.13.0.zip
+                  Expand-Archive frb_codegen.zip -DestinationPath frb_codegen -Force
+                  $exe = Get-ChildItem -Path frb_codegen -Filter flutter_rust_bridge_codegen.exe -Recurse |
+                    Select-Object -First 1
+                  $exe.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+                  & $exe.FullName --version
+
+            # patch.ps1 patches packages in the pub cache on Windows, so the
+            # dependencies have to be downloaded first.
+            - name: Get Dart dependencies
+              run: flutter pub get
+
+            - name: Apply patch
+              shell: pwsh
+              run: lib/scripts/patch.ps1 windows
+
+            - name: Bootstrap generated Rust file
+              shell: pwsh
+              run: |
+                  if (-not (Test-Path rust/pili_net/src/frb_generated.rs)) {
+                    Copy-Item .github/rust_net/frb_generated.bootstrap.rs rust/pili_net/src/frb_generated.rs
+                  }
+
+            - name: Generate bridge
+              run: flutter_rust_bridge_codegen generate
+
+            # The same 11 tests as Linux, now on MSVC and a real resolver.
+            - name: Rust tests
+              working-directory: rust/pili_net
+              run: cargo test --all-targets
+
+            # Runs the same cargokit entry point CMake runs, but from the
+            # workflow, so its stdout reaches the job log. MSBuild swallows the
+            # output of custom build steps at normal verbosity, which is why a
+            # failure there shows up only as "exited with code -1".
+            - name: Probe cargokit build tool
+              shell: pwsh
+              env:
+                  CARGOKIT_VERBOSE: "1"
+              run: |
+                  $root = (Get-Location).Path
+                  $env:FLUTTER_ROOT = Split-Path (Split-Path (Get-Command flutter).Source -Parent) -Parent
+                  $env:CARGOKIT_MANIFEST_DIR = Join-Path $root "rust_builder\windows\..\..\rust\pili_net"
+                  $env:CARGOKIT_CONFIGURATION = "Release"
+                  $env:CARGOKIT_TARGET_PLATFORM = "windows-x64"
+                  $env:CARGOKIT_TARGET_TEMP_DIR = Join-Path $root "build\_cargokit_probe\target"
+                  $env:CARGOKIT_OUTPUT_DIR = Join-Path $root "build\_cargokit_probe\out"
+                  $env:CARGOKIT_TOOL_TEMP_DIR = Join-Path $root "build\_cargokit_probe\tool"
+                  $env:CARGOKIT_ROOT_PROJECT_DIR = $root
+                  New-Item -ItemType Directory -Force -Path $env:CARGOKIT_OUTPUT_DIR | Out-Null
+                  Write-Host "FLUTTER_ROOT=$env:FLUTTER_ROOT"
+                  Write-Host "CARGOKIT_MANIFEST_DIR=$env:CARGOKIT_MANIFEST_DIR"
+                  & "$root\rust_builder\cargokit\run_build_tool.cmd" build-cmake
+                  Write-Host "probe exit code: $LASTEXITCODE"
+
+            # -v is deliberate: it puts MSBuild into diagnostic verbosity, the
+            # only way the stdout of the cargokit custom build step reaches the
+            # log. Drop it once the Windows build is green.
+            - name: Build Windows
+              run: |
+                  flutter build windows --release -v `
+                    --dart-define=RUST_NET_SELFTEST=${{ github.event.inputs.selftest || 'true' }} `
+                    --no-pub
+
+            - name: Dump cargokit build rules
+              if: failure()
+              shell: pwsh
+              run: |
+                  Get-ChildItem -Path build/windows -Recurse -Filter "*.rule" -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Name -like "*pili_net*" } |
+                    ForEach-Object { Write-Host "=== $($_.FullName)"; Get-Content $_.FullName }
+                  Get-ChildItem -Path build/windows -Recurse -Filter "pili_net*.vcxproj" -ErrorAction SilentlyContinue |
+                    ForEach-Object { Write-Host "=== $($_.FullName)"; Get-Content $_.FullName }
+                  Get-ChildItem -Path build/windows -Recurse -Filter "*.log" -ErrorAction SilentlyContinue |
+                    ForEach-Object { Write-Host "=== $($_.FullName)"; Get-Content $_.FullName }
+
+            - name: Package
+              shell: pwsh
+              run: |
+                  Compress-Archive -Path "build/windows/x64/runner/Release/*" `
+                    -DestinationPath "PiliPlus_phase0_windows_x64.zip" -Force
+                  Get-Item "PiliPlus_phase0_windows_x64.zip" | Format-List Length
+
+            # Runs the packaged app once. The self-test writes
+            # %TEMP%\piliplus_rustnet_selftest.txt and exits by itself, so this
+            # checks the real request path on a real network stack, not just
+            # that the crate compiles.
+            - name: Run self-test
+              shell: pwsh
+              run: |
+                  $log = Join-Path $env:TEMP "piliplus_rustnet_selftest.txt"
+                  Remove-Item $log -ErrorAction SilentlyContinue
+                  $exe = "build/windows/x64/runner/Release/piliplus.exe"
+                  $process = Start-Process -FilePath $exe `
+                    -WorkingDirectory (Split-Path $exe) -PassThru
+                  if (-not $process.WaitForExit(180000)) {
+                      $process.Kill()
+                      throw "self-test did not exit within 180 s"
+                  }
+                  if (-not (Test-Path $log)) {
+                      throw "self-test log missing: $log"
+                  }
+                  $text = Get-Content $log -Raw
+                  Write-Host $text
+                  if ($text -notmatch "RESULT ") { throw "no RESULT line in $log" }
+                  if ($text -match "=fail") { throw "self-test reported a failure" }
+
+            - name: Upload package
+              if: always()
+              uses: actions/upload-artifact@v7
+              with:
+                  archive: false
+                  name: phase0-windows-x64
+                  path: PiliPlus_phase0_windows_x64.zip

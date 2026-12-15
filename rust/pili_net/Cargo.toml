@@ -1,0 +1,48 @@
+[package]
+name = "pili_net"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Rust transport core for PiliPlus (Phase 0 skeleton)"
+
+[lib]
+# rlib is required by tests/transport.rs; cargokit only consumes the cdylib.
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+flutter_rust_bridge = "=2.13.0"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+hickory-resolver = { version = "0.26", default-features = false, features = [
+    "system-config",
+    "tokio",
+] }
+reqwest = { version = "0.12.28", default-features = false, features = [
+    "brotli",
+    "gzip",
+    "http2",
+    "rustls-tls-webpki-roots",
+    "stream",
+] }
+rustls = { version = "0.23", default-features = false, features = [
+    "ring",
+    "std",
+    "tls12",
+] }
+tokio = { version = "1", features = ["net", "rt-multi-thread", "sync", "time"] }
+
+[dev-dependencies]
+flate2 = "1"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+# docs/rust-network-core.md sizes the budget with abort builds. Note that this
+# also disables flutter_rust_bridge's catch_unwind: a Rust panic aborts the
+# process instead of surfacing as a Dart exception. Acceptable while the Rust
+# path is experimental and opt-in; revisit before making it the default.
+panic = "abort"
+strip = "symbols"
