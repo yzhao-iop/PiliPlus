@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/motion/motion_clock.dart';
+import 'package:PiliPlus/common/motion/page_transition.dart';
 import 'package:PiliPlus/common/motion/reduced_motion.dart';
 import 'package:PiliPlus/common/motion/springs.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
@@ -43,6 +44,14 @@ AnimationStyle _glassSheetStyle(BuildContext context) {
 /// gap), so a sheet written with plain [ListTile]s reads as the same control
 /// as the [SettingOverlayRow]s used by glass dialogs. Text styles are left to
 /// the rows, and the whole theme only exists on the glass branch.
+Widget _withPredictiveBack(BuildContext context, Widget child) {
+  final route = ModalRoute.of(context);
+  if (route != null) {
+    return GlassPredictiveBackScope(route: route, child: child);
+  }
+  return child;
+}
+
 Future<T?> showGlassModalBottomSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -69,7 +78,7 @@ Future<T?> showGlassModalBottomSheet<T>({
   if (!GlassEffect.isActive) {
     return showModalBottomSheet<T>(
       context: context,
-      builder: builder,
+      builder: (context) => _withPredictiveBack(context, builder(context)),
       backgroundColor: backgroundColor,
       barrierLabel: barrierLabel,
       elevation: elevation,
@@ -128,18 +137,8 @@ Future<T?> showGlassModalBottomSheet<T>({
         clipBehavior: Clip.antiAlias,
         child: Material(
           type: MaterialType.transparency,
-          child: ListTileTheme.merge(
-            // `merge` takes the fields, not a `ListTileThemeData`: the sheet
-            // keeps the app-wide tile theme and only takes the glass geometry.
-            minTileHeight: GlassOverlayMetrics.rowHeight,
-            minLeadingWidth: 0,
-            contentPadding: GlassOverlayMetrics.rowPadding,
-            horizontalTitleGap: GlassOverlayMetrics.iconGap,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(
-                Radius.circular(GlassOverlayMetrics.rowRadius),
-              ),
-            ),
+          child: ListTileTheme(
+            data: glassListTileTheme(context),
             child: builder(context),
           ),
         ),
@@ -150,17 +149,20 @@ Future<T?> showGlassModalBottomSheet<T>({
       // and the curve matches the slide so the glass settles with the sheet
       // rather than trailing a few hundred milliseconds behind it.
       final routeAnimation = ModalRoute.of(context)?.animation;
+      final Widget content;
       if (routeAnimation == null || isMotionDisabled(context)) {
-        return platter;
+        content = platter;
+      } else {
+        content = GlassMaterializeTransition(
+          animation: routeAnimation.drive(
+            CurveTween(curve: MotionCurves.sheet),
+          ),
+          scaleFrom: 1.0,
+          contentSigma: 6.0,
+          child: platter,
+        );
       }
-      return GlassMaterializeTransition(
-        animation: routeAnimation.drive(
-          CurveTween(curve: MotionCurves.sheet),
-        ),
-        scaleFrom: 1.0,
-        contentSigma: 6.0,
-        child: platter,
-      );
+      return _withPredictiveBack(context, content);
     },
   );
 }

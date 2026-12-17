@@ -33,6 +33,7 @@ import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/scroll_offset_helper.dart';
+import 'package:PiliPlus/common/widgets/glass_sheet_card.dart';
 import 'package:collection/collection.dart';
 import 'package:easy_debounce/easy_debounce.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
@@ -381,7 +382,7 @@ class _EpisodePanelState extends State<EpisodePanel>
       ],
     );
     if (!_isSidePanel) {
-      return ColoredBox(color: colorScheme.surface, child: child);
+      return GlassSheetSurface(child: child);
     }
     return child;
   }

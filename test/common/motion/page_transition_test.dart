@@ -1,10 +1,12 @@
 import 'package:PiliPlus/common/motion/page_transition.dart';
 import 'package:PiliPlus/common/motion/springs.dart';
+import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart' show GlassEffect;
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 
 class _PredictiveRoute extends PageRoute<void> {
   _PredictiveRoute({required this.builder})
@@ -579,5 +581,175 @@ void main() {
           );
       expect(reduced, same(child));
     });
+  });
+
+  group('GlassPredictiveBackScope', () {
+    const codec = StandardMethodCodec();
+    Future<void> sendBack(
+      WidgetTester tester,
+      String method, [
+      Map<String, Object?>? args,
+    ]) async {
+      final data = codec.encodeMethodCall(MethodCall(method, args));
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/backgesture',
+        data,
+        (_) {},
+      );
+      await tester.pump();
+    }
+
+    testWidgets(
+      'dialog follows predictive back, cancels, and commits without snapping',
+      (tester) async {
+        final navigatorKey = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          MaterialApp(
+            navigatorKey: navigatorKey,
+            home: Builder(
+              builder: (context) => Center(
+                child: TextButton(
+                  onPressed: () => showGlassDialog<void>(
+                    context: context,
+                    builder: (_) =>
+                        const AlertDialog(content: Text('glass dialog')),
+                  ),
+                  child: const Text('open dialog'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open dialog'));
+        await tester.pumpAndSettle();
+        expect(find.text('glass dialog'), findsOneWidget);
+        final route = ModalRoute.of(
+          tester.element(find.text('glass dialog')),
+        )!;
+        double progress() => route.animation!.value;
+        expect(progress(), closeTo(1.0, 1e-6));
+
+        await sendBack(tester, 'startBackGesture', <String, Object?>{
+          'touchOffset': <double>[5.0, 300.0],
+          'progress': 0.0,
+          'swipeEdge': 0,
+        });
+        await sendBack(tester, 'updateBackGestureProgress', <String, Object?>{
+          'x': 100.0,
+          'y': 300.0,
+          'progress': 0.4,
+          'swipeEdge': 0,
+        });
+        // The scrim and platter follow the finger linearly.
+        expect(progress(), closeTo(0.6, 1e-6));
+        expect(find.text('glass dialog'), findsOneWidget);
+
+        await sendBack(tester, 'cancelBackGesture');
+        await tester.pumpAndSettle();
+        expect(progress(), closeTo(1.0, 1e-6));
+        expect(find.text('glass dialog'), findsOneWidget);
+        expect(navigatorKey.currentState!.userGestureInProgress, isFalse);
+
+        await sendBack(tester, 'startBackGesture', <String, Object?>{
+          'touchOffset': <double>[5.0, 300.0],
+          'progress': 0.0,
+          'swipeEdge': 0,
+        });
+        await sendBack(tester, 'updateBackGestureProgress', <String, Object?>{
+          'x': 600.0,
+          'y': 300.0,
+          'progress': 0.7,
+          'swipeEdge': 0,
+        });
+        expect(progress(), closeTo(0.3, 1e-6));
+        await sendBack(tester, 'commitBackGesture');
+        await tester.pump(const Duration(milliseconds: 16));
+        // Commit continues shrinking from the finger position instead of
+        // snapping back to the fully-open dialog first.
+        final mid = progress();
+        expect(mid, lessThan(0.3));
+        expect(mid, greaterThan(0.0));
+        expect(find.text('glass dialog'), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(find.text('glass dialog'), findsNothing);
+        expect(navigatorKey.currentState!.userGestureInProgress, isFalse);
+      },
+    );
+
+    testWidgets(
+      'modal bottom sheet follows predictive back, cancels, and commits',
+      (tester) async {
+        final navigatorKey = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          MaterialApp(
+            navigatorKey: navigatorKey,
+            home: Builder(
+              builder: (context) => Center(
+                child: TextButton(
+                  onPressed: () => showGlassModalBottomSheet<void>(
+                    context: context,
+                    builder: (_) => const SizedBox(
+                      height: 200,
+                      child: Center(child: Text('glass sheet')),
+                    ),
+                  ),
+                  child: const Text('open sheet'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open sheet'));
+        await tester.pumpAndSettle();
+        expect(find.text('glass sheet'), findsOneWidget);
+        final route = ModalRoute.of(
+          tester.element(find.text('glass sheet')),
+        )!;
+        double progress() => route.animation!.value;
+        expect(progress(), closeTo(1.0, 1e-6));
+
+        await sendBack(tester, 'startBackGesture', <String, Object?>{
+          'touchOffset': <double>[5.0, 300.0],
+          'progress': 0.0,
+          'swipeEdge': 0,
+        });
+        await sendBack(tester, 'updateBackGestureProgress', <String, Object?>{
+          'x': 100.0,
+          'y': 300.0,
+          'progress': 0.4,
+          'swipeEdge': 0,
+        });
+        expect(progress(), closeTo(0.6, 1e-6));
+        expect(find.text('glass sheet'), findsOneWidget);
+
+        await sendBack(tester, 'cancelBackGesture');
+        await tester.pumpAndSettle();
+        expect(progress(), closeTo(1.0, 1e-6));
+        expect(find.text('glass sheet'), findsOneWidget);
+        expect(navigatorKey.currentState!.userGestureInProgress, isFalse);
+
+        await sendBack(tester, 'startBackGesture', <String, Object?>{
+          'touchOffset': <double>[5.0, 300.0],
+          'progress': 0.0,
+          'swipeEdge': 0,
+        });
+        await sendBack(tester, 'updateBackGestureProgress', <String, Object?>{
+          'x': 600.0,
+          'y': 300.0,
+          'progress': 0.7,
+          'swipeEdge': 0,
+        });
+        expect(progress(), closeTo(0.3, 1e-6));
+        await sendBack(tester, 'commitBackGesture');
+        await tester.pump(const Duration(milliseconds: 16));
+        final mid = progress();
+        expect(mid, lessThan(0.3));
+        expect(mid, greaterThan(0.0));
+        expect(find.text('glass sheet'), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(find.text('glass sheet'), findsNothing);
+        expect(navigatorKey.currentState!.userGestureInProgress, isFalse);
+      },
+    );
   });
 }

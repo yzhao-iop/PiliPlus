@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:PiliPlus/common/widgets/glass_typography.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -311,6 +312,40 @@ abstract final class GlassOverlayMetrics {
 
   /// The scale a row squashes to while pressed.
   static const double pressScale = 0.98;
+}
+
+/// Row geometry for Material list rows embedded in a glass overlay.
+///
+/// Settings dialogs, sheets and menus build their rows from
+/// `SettingOverlayRow` or `GlassMenuRow`, but a few surfaces still hand a
+/// plain `ListTile`, `RadioListTile` or `CheckboxListTile` to a platter. This
+/// theme gives those rows the same 44dp height, 16/8 padding, 12dp icon gap,
+/// 24dp radius and glass typography as every other overlay row, so an embedded
+/// list cannot fall back to Material's 56dp row inside glass.
+ListTileThemeData glassListTileTheme(BuildContext context) {
+  final theme = Theme.of(context);
+  final scheme = theme.colorScheme;
+  return ListTileTheme.of(context).copyWith(
+    minTileHeight: GlassOverlayMetrics.rowHeight,
+    minLeadingWidth: 0,
+    contentPadding: GlassOverlayMetrics.rowPadding,
+    horizontalTitleGap: GlassOverlayMetrics.iconGap,
+    iconColor: GlassTypography.iconColor(context),
+    textColor: GlassTypography.primary(context).color,
+    titleTextStyle: GlassTypography.primary(
+      context,
+      const TextStyle(fontSize: GlassOverlayMetrics.titleSize),
+    ),
+    subtitleTextStyle: GlassTypography.secondary(
+      context,
+      theme.textTheme.labelMedium ?? TextStyle(color: scheme.outline),
+    ),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(
+        Radius.circular(GlassOverlayMetrics.rowRadius),
+      ),
+    ),
+  );
 }
 
 /// A liquid glass surface that falls back to [fallback] (or [child]) when

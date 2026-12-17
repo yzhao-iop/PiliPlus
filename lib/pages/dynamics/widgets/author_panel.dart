@@ -171,7 +171,8 @@ class AuthorPanel extends StatelessWidget {
               // The menu every other three-dot in the app opens, morphed out
               // of the button. Unlike the platter it scrolls, so this card's
               // longer menu still fits on screen.
-              return GlassMenu(
+              return _AuthorGlassMenu(
+                items: _glassItems(context),
                 trigger: SizedBox(
                   width: 32,
                   height: 32,
@@ -186,13 +187,6 @@ class AuthorPanel extends StatelessWidget {
                     ),
                   ),
                 ),
-                semanticLabel: '更多',
-                autoAdjustToScreen: true,
-                menuPadding: const EdgeInsets.all(12),
-                settings: glassOverlaySettings(context),
-                quality: GlassQuality.standard,
-                morphSpeed: MorphSpeed.fast,
-                items: _glassItems(context),
               );
             },
           );
@@ -527,7 +521,8 @@ class AuthorPanel extends StatelessWidget {
                       AppContextMenuItem(
                         '${enableReply ? '关闭' : '恢复'}评论',
                         enabled: reply.canModify,
-                        onPressed: () => onSetReplySubject!(enableReply ? 3 : 4),
+                        onPressed: () =>
+                            onSetReplySubject!(enableReply ? 3 : 4),
                       ),
                     ],
                     fallback: () => showGlassDialog(
@@ -761,5 +756,74 @@ class AuthorPanel extends StatelessWidget {
           onTap: item.onPressed ?? () {},
         ),
     ];
+  }
+}
+
+/// The author card's three-dot menu with a route pop entry, so system back
+/// closes the open menu instead of popping the page underneath.
+class _AuthorGlassMenu extends StatefulWidget {
+  const _AuthorGlassMenu({required this.items, required this.trigger});
+
+  final List<GlassMenuItem> items;
+  final Widget trigger;
+
+  @override
+  State<_AuthorGlassMenu> createState() => _AuthorGlassMenuState();
+}
+
+class _AuthorGlassMenuState extends State<_AuthorGlassMenu>
+    implements PopEntry<Object> {
+  final _menuController = GlassMenuController();
+  ModalRoute<dynamic>? _route;
+
+  @override
+  late final ValueNotifier<bool> canPopNotifier = ValueNotifier<bool>(true);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (!identical(route, _route)) {
+      _route?.unregisterPopEntry(this);
+      _route = route?..registerPopEntry(this);
+    }
+  }
+
+  @override
+  void onPopInvoked(bool didPop) {
+    if (!didPop) _menuController.close();
+  }
+
+  @override
+  void onPopInvokedWithResult(bool didPop, Object? result) {
+    if (!didPop) _menuController.close();
+  }
+
+  @override
+  void dispose() {
+    _route?.unregisterPopEntry(this);
+    canPopNotifier.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassMenu(
+      trigger: widget.trigger,
+      controller: _menuController,
+      onOpen: () {
+        if (mounted) canPopNotifier.value = false;
+      },
+      onClose: () {
+        if (mounted) canPopNotifier.value = true;
+      },
+      semanticLabel: '更多',
+      autoAdjustToScreen: true,
+      menuPadding: const EdgeInsets.all(12),
+      settings: glassOverlaySettings(context),
+      quality: GlassQuality.standard,
+      morphSpeed: MorphSpeed.fast,
+      items: widget.items,
+    );
   }
 }

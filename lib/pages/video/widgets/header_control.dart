@@ -592,8 +592,7 @@ class HeaderControlState extends State<HeaderControl>
           descStyle: subTitleStyle,
         ),
         if (PlatformUtils.isMobile)
-          if (plPlayerController.videoPlayerController
-              case final player?)
+          if (plPlayerController.videoPlayerController case final player?)
             _PlayerPopoverTile(
               icon: Icons.volume_up,
               title: '播放器音量',
@@ -639,14 +638,14 @@ class HeaderControlState extends State<HeaderControl>
               if (PlatformUtils.isDesktop) ...[
                 ActionIconItem(
                   tooltip: '向左旋转',
-                  onTap: () => videoDetailCtr.rotate = videoDetailCtr
-                      .calcRotate(-90),
+                  onTap: () =>
+                      videoDetailCtr.rotate = videoDetailCtr.calcRotate(-90),
                   iconData: Icons.rotate_left,
                 ),
                 ActionIconItem(
                   tooltip: '向右旋转',
-                  onTap: () => videoDetailCtr.rotate = videoDetailCtr
-                      .calcRotate(90),
+                  onTap: () =>
+                      videoDetailCtr.rotate = videoDetailCtr.calcRotate(90),
                   iconData: Icons.rotate_right,
                 ),
               ],
@@ -667,8 +666,7 @@ class HeaderControlState extends State<HeaderControl>
                 ),
               ),
               if ((isFileSource &&
-                      !(plPlayerController.dataSource as FileSource)
-                          .isMp4) ||
+                      !(plPlayerController.dataSource as FileSource).isMp4) ||
                   (!isFileSource &&
                       videoDetailCtr.audioUrl?.isNotEmpty == true))
                 Obx(
@@ -678,8 +676,7 @@ class HeaderControlState extends State<HeaderControl>
                     return ActionRowLineItem(
                       iconData: Icons.headphones,
                       onTap: () {
-                        plPlayerController.onlyPlayAudio.value =
-                            !onlyPlayAudio;
+                        plPlayerController.onlyPlayAudio.value = !onlyPlayAudio;
                         final player =
                             plPlayerController.videoPlayerController!;
                         if (onlyPlayAudio &&
@@ -701,12 +698,10 @@ class HeaderControlState extends State<HeaderControl>
                 Obx(
                   () => ActionRowLineItem(
                     iconData: Icons.play_circle_outline,
-                    onTap:
-                        plPlayerController.setContinuePlayInBackground,
+                    onTap: plPlayerController.setContinuePlayInBackground,
                     text: " 后台播放 ",
-                    selectStatus: plPlayerController
-                        .continuePlayInBackground
-                        .value,
+                    selectStatus:
+                        plPlayerController.continuePlayInBackground.value,
                   ),
                 ),
             ],
@@ -752,7 +747,8 @@ class HeaderControlState extends State<HeaderControl>
                 ),
                 value: videoDetailCtr.currentVideoQa.value?.code ?? -1,
                 values: [
-                  for (final item in videoFormat) (item.quality!, item.newDesc!),
+                  for (final item in videoFormat)
+                    (item.quality!, item.newDesc!),
                 ],
                 enabledBuilder: (quality) => availableQa.contains(quality),
                 trailingBuilder: (context, quality) {
@@ -909,8 +905,7 @@ class HeaderControlState extends State<HeaderControl>
           leading: const Icon(Icons.file_open_outlined, size: 20),
           title: const Text('加载字幕', style: titleStyle),
         ),
-        if (!videoDetailCtr.isFileSource &&
-            videoDetailCtr.subtitles.isNotEmpty)
+        if (!videoDetailCtr.isFileSource && videoDetailCtr.subtitles.isNotEmpty)
           ListTile(
             dense: true,
             onTap: () {
@@ -1322,7 +1317,7 @@ class HeaderControlState extends State<HeaderControl>
         return GlassSimpleDialog(
           clipBehavior: .hardEdge,
           contentPadding: const .only(bottom: 12),
-          titlePadding: const .fromLTRB(20, 20, 20, 12),
+          titlePadding: const .fromLTRB(28, 20, 28, 12),
           title: Row(
             children: [
               const Expanded(child: Text('保存字幕')),
@@ -2302,7 +2297,7 @@ class _PlayerPopoverTile extends StatefulWidget {
   final VoidCallback onShowSheet;
 
   final Widget Function(BuildContext context, VoidCallback close)
-      contentBuilder;
+  contentBuilder;
 
   /// Whether the list can be shown; when it cannot, the row falls back to
   /// [onShowSheet], which explains why in a toast.

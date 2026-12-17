@@ -101,8 +101,6 @@ class GlassDialogBody extends StatelessWidget {
                 Expanded(
                   child: DefaultTextStyle(
                     style: titleMedium,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     child: header,
                   ),
                 ),

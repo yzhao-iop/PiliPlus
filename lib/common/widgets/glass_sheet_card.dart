@@ -40,11 +40,63 @@ class GlassSheetCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: Material(
           type: MaterialType.transparency,
-          child: child,
+          child: ListTileTheme(
+            data: glassListTileTheme(context),
+            child: child,
+          ),
         ),
       ),
     );
     final margin = this.margin;
     return margin == null ? card : Padding(padding: margin, child: card);
+  }
+}
+
+/// A full-height sheet page over the player, glass while the effect is on.
+///
+/// Panels such as 选集, 稍后再看, 笔记 and 分段信息 were written as opaque
+/// `Material(color: surface)` pages. In the glass preset they share the same
+/// top-rounded platter as [GlassSheetCard] and [showGlassModalBottomSheet], and
+/// their list rows inherit the overlay row theme; with the effect off the
+/// original opaque surface stays.
+class GlassSheetSurface extends StatelessWidget {
+  const GlassSheetSurface({
+    super.key,
+    required this.child,
+    this.materialBuilder,
+  });
+
+  final Widget child;
+
+  /// Builds the glass-off surface; defaults to a surface-coloured [Material].
+  final WidgetBuilder? materialBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassAdaptive(
+      material:
+          materialBuilder ??
+          (context) => Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: child,
+          ),
+      glass: (context) => GlassContainer(
+        useOwnLayer: true,
+        quality: GlassQuality.standard,
+        settings: glassOverlaySettings(context),
+        shape: const LiquidVerticalRoundedSuperellipse(
+          topRadius: GlassRadii.platter,
+          bottomRadius: 0,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          type: MaterialType.transparency,
+          child: ListTileTheme(
+            data: glassListTileTheme(context),
+            child: child,
+          ),
+        ),
+      ),
+    );
   }
 }

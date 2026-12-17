@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/motion/motion_clock.dart';
+import 'package:PiliPlus/common/motion/page_transition.dart';
 import 'package:PiliPlus/common/motion/reduced_motion.dart';
 import 'package:PiliPlus/common/motion/springs.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
@@ -20,13 +21,13 @@ class PublishRoute<T> extends PopupRoute<T> {
            // 动画速度 setting acts on all of them; the stock route keeps
            // whatever timing the caller asked for.
            (GlassEffect.isActive
-               ? (_platformAnimationsDisabled()
-                     ? Duration.zero
-                     : MotionClock.scale(Springs.sheet.duration))
-               : transitionDuration ??
-                     (PlatformUtils.isDesktop
-                         ? const Duration(milliseconds: 400)
-                         : const Duration(milliseconds: 500)));
+           ? (_platformAnimationsDisabled()
+                 ? Duration.zero
+                 : MotionClock.scale(Springs.sheet.duration))
+           : transitionDuration ??
+                 (PlatformUtils.isDesktop
+                     ? const Duration(milliseconds: 400)
+                     : const Duration(milliseconds: 500)));
 
   static bool _platformAnimationsDisabled() {
     final features =
@@ -58,10 +59,13 @@ class PublishRoute<T> extends PopupRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    return Semantics(
-      scopesRoute: true,
-      explicitChildNodes: true,
-      child: pageBuilder(context, animation, secondaryAnimation),
+    return GlassPredictiveBackScope(
+      route: this,
+      child: Semantics(
+        scopesRoute: true,
+        explicitChildNodes: true,
+        child: pageBuilder(context, animation, secondaryAnimation),
+      ),
     );
   }
 

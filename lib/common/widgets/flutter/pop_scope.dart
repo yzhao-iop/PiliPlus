@@ -63,6 +63,10 @@ class _PopScopeState<T extends PopScope> extends PopScopeState<T> {
 
   @override
   void onPopInvokedWithResult(bool didPop, Object? result) {
+    // Every pop entry on the route is notified when a pop is blocked. A
+    // PopScope that allows popping is not the blocker (an open menu or popover
+    // is), so its callback must not react to that veto as if it were its own.
+    if (!didPop && canPopNotifier.value) return;
     widget.onPopInvokedWithResult(didPop, result);
   }
 

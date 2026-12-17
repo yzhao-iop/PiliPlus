@@ -1,8 +1,9 @@
 import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
+import 'package:PiliPlus/common/widgets/glass_typography.dart';
 import 'package:get/get.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<bool> showConfirmDialog({
@@ -13,29 +14,33 @@ Future<bool> showConfirmDialog({
   VoidCallback? onConfirm,
 }) async {
   if (GlassEffect.isActive) {
-    // Use the package's own alert route instead of Material's `showDialog`:
-    // it pushes a `CupertinoDialogRoute` whose transition drives the glass
-    // shader's visibility (never an `OpacityLayer` over the backdrop filter)
-    // and renders the iOS 26/27 platter with the full frost cloud and native
-    // label colors, so the message stays readable over live content.
-    final titleText = title is Text ? title.data : null;
-    final result = await GlassDialog.show<bool>(
+    final theme = Theme.of(context);
+    final result = await showGlassDialog<bool>(
       context: context,
-      barrierDismissible: true,
-      settings: glassOverlaySettings(context),
-      title: titleText,
-      content: titleText != null ? content : _glassDialogBody(title, content),
-      actions: [
-        GlassDialogAction(label: '取消', onPressed: Get.back),
-        GlassDialogAction(
-          label: '确认',
-          isPrimary: true,
-          onPressed: () {
+      builder: (context) => GlassAlertDialog(
+        contentPadding: EdgeInsets.zero,
+        content: GlassDialogBody(
+          titleWidget: title,
+          onCancel: Get.back,
+          onConfirm: () {
             Get.back(result: true);
             onConfirm?.call();
           },
+          confirmText: '确认',
+          child: content == null
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: DefaultTextStyle(
+                    style: GlassTypography.body(
+                      context,
+                      theme.textTheme.bodyMedium,
+                    ),
+                    child: content,
+                  ),
+                ),
         ),
-      ],
+      ),
     );
     return result ?? false;
   }
@@ -66,25 +71,6 @@ Future<bool> showConfirmDialog({
         },
       ) ??
       false;
-}
-
-/// Body for the glass alert when [title] is not a plain [Text] and cannot be
-/// passed as the platter's title string.
-Widget _glassDialogBody(Widget title, Widget? content) {
-  final Widget titleWidget = DefaultTextStyle.merge(
-    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-    child: title,
-  );
-  if (content == null) return titleWidget;
-  return Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      titleWidget,
-      const SizedBox(height: 12),
-      content,
-    ],
-  );
 }
 
 Widget _statusItem({

@@ -419,6 +419,117 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
   }
 }
 
+/// Enables the Android predictive back preview for a modal route that does not
+/// render a [GlassSpringPageTransition], such as a dialog, a bottom sheet or a
+/// publish sheet.
+///
+/// The system gesture drives the route controller straight from finger
+/// progress, so the route's own transition (sheet slide, dialog platter
+/// scale/fade) tracks the finger and reveals the page underneath. Cancel
+/// animates the route back open; commit pops from the current value instead of
+/// Flutter's default `reverse(from: upperBound)` snap.
+class GlassPredictiveBackScope extends StatefulWidget {
+  const GlassPredictiveBackScope({
+    super.key,
+    required this.route,
+    required this.child,
+  });
+
+  final TransitionRoute<dynamic> route;
+  final Widget child;
+
+  @override
+  State<GlassPredictiveBackScope> createState() =>
+      _GlassPredictiveBackScopeState();
+}
+
+class _GlassPredictiveBackScopeState extends State<GlassPredictiveBackScope>
+    with WidgetsBindingObserver {
+  AnimationStatusListener? _stopListener;
+
+  bool get _handlesPredictiveBack {
+    final route = widget.route;
+    return route.isCurrent && route.popGestureEnabled;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  void _clearStopListener() {
+    final listener = _stopListener;
+    if (listener != null) {
+      widget.route.animation?.removeStatusListener(listener);
+      _stopListener = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _clearStopListener();
+    super.dispose();
+  }
+
+  @override
+  bool handleStartBackGesture(PredictiveBackEvent backEvent) {
+    if (backEvent.isButtonEvent || !_handlesPredictiveBack) return false;
+    widget.route.handleStartBackGesture(progress: 1.0 - backEvent.progress);
+    return true;
+  }
+
+  @override
+  void handleUpdateBackGestureProgress(PredictiveBackEvent backEvent) {
+    widget.route.handleUpdateBackGestureProgress(
+      progress: 1.0 - backEvent.progress,
+    );
+  }
+
+  @override
+  void handleCancelBackGesture() {
+    widget.route.handleCancelBackGesture();
+  }
+
+  @override
+  void handleCommitBackGesture() {
+    final route = widget.route;
+    if (!route.isCurrent) {
+      route.handleCommitBackGesture();
+      return;
+    }
+    final navigator = route.navigator;
+    if (navigator == null) return;
+    navigator.pop();
+    final animation = route.animation;
+    if (animation == null) {
+      navigator.didStopUserGesture();
+      return;
+    }
+    _clearStopListener();
+    void onStatus(AnimationStatus status) {
+      if (status != AnimationStatus.dismissed) return;
+      animation.removeStatusListener(onStatus);
+      if (identical(_stopListener, onStatus)) {
+        _stopListener = null;
+      }
+      navigator.didStopUserGesture();
+    }
+
+    _stopListener = onStatus;
+    animation.addStatusListener(onStatus);
+    if (!animation.isAnimating) {
+      animation.removeStatusListener(onStatus);
+      _stopListener = null;
+      navigator.didStopUserGesture();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 class _EdgeBackGestureRecognizer extends HorizontalDragGestureRecognizer {
   _EdgeBackGestureRecognizer({required this.edgeWidth});
 

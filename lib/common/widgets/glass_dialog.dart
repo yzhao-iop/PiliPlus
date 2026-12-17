@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:PiliPlus/common/motion/motion_clock.dart';
+import 'package:PiliPlus/common/motion/page_transition.dart';
 import 'package:PiliPlus/common/motion/reduced_motion.dart';
 import 'package:PiliPlus/common/motion/springs.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
@@ -37,7 +40,14 @@ Future<T?> showGlassDialog<T>({
 }) {
   return showDialog<T>(
     context: context,
-    builder: builder,
+    builder: (dialogContext) {
+      final child = builder(dialogContext);
+      final route = ModalRoute.of(dialogContext);
+      if (route != null) {
+        return GlassPredictiveBackScope(route: route, child: child);
+      }
+      return child;
+    },
     barrierDismissible: barrierDismissible,
     barrierColor: barrierColor,
     barrierLabel: barrierLabel,
@@ -52,7 +62,8 @@ Future<T?> showGlassDialog<T>({
     // clock applies while the effect is on and Material's own timing stays
     // when it is off.
     animationStyle:
-        animationStyle ?? (GlassEffect.isActive ? _glassDialogStyle(context) : null),
+        animationStyle ??
+        (GlassEffect.isActive ? _glassDialogStyle(context) : null),
   );
 }
 
@@ -199,7 +210,6 @@ class GlassAlertDialog extends StatelessWidget {
     final theme = Theme.of(context);
     final dialogTheme = theme.dialogTheme;
     final textDirection = Directionality.maybeOf(context);
-    final isM3 = theme.useMaterial3;
 
     Widget? iconWidget;
     if (icon != null) {
@@ -232,17 +242,17 @@ class GlassAlertDialog extends StatelessWidget {
         padding:
             titlePadding?.resolve(textDirection) ??
             EdgeInsets.only(
-              left: 24,
-              top: icon == null ? 24 : 0,
-              right: 24,
-              bottom: content == null ? 20 : 0,
+              left: 28,
+              top: icon == null ? 20 : 0,
+              right: 28,
+              bottom: content == null ? 20 : 6,
             ),
         child: DefaultTextStyle(
           style: GlassTypography.platterTitle(
             context,
             titleTextStyle ??
                 dialogTheme.titleTextStyle ??
-                theme.textTheme.headlineSmall ??
+                theme.textTheme.titleMedium ??
                 const TextStyle(),
           ),
           textAlign: icon == null ? TextAlign.start : TextAlign.center,
@@ -261,10 +271,10 @@ class GlassAlertDialog extends StatelessWidget {
         padding:
             contentPadding?.resolve(textDirection) ??
             EdgeInsets.only(
-              left: 24,
-              top: isM3 ? 16 : 20,
-              right: 24,
-              bottom: 24,
+              left: 28,
+              top: 6,
+              right: 28,
+              bottom: 16,
             ),
         child: DefaultTextStyle(
           style: GlassTypography.body(
@@ -290,9 +300,7 @@ class GlassAlertDialog extends StatelessWidget {
         padding:
             actionsPadding ??
             dialogTheme.actionsPadding ??
-            (isM3
-                ? const EdgeInsets.only(left: 24, right: 24, bottom: 24)
-                : EdgeInsets.all(spacing)),
+            const EdgeInsets.fromLTRB(12, 4, 12, 6),
         child: OverflowBar(
           alignment: actionsAlignment ?? MainAxisAlignment.end,
           spacing: spacing,
@@ -362,10 +370,10 @@ class GlassSimpleDialog extends StatelessWidget {
   const GlassSimpleDialog({
     super.key,
     this.title,
-    this.titlePadding = const EdgeInsets.fromLTRB(24, 24, 24, 0),
+    this.titlePadding,
     this.titleTextStyle,
     this.children,
-    this.contentPadding = const EdgeInsets.fromLTRB(0, 12, 0, 16),
+    this.contentPadding,
     this.contentTextStyle,
     this.backgroundColor,
     this.elevation,
@@ -380,10 +388,10 @@ class GlassSimpleDialog extends StatelessWidget {
   });
 
   final Widget? title;
-  final EdgeInsetsGeometry titlePadding;
+  final EdgeInsetsGeometry? titlePadding;
   final TextStyle? titleTextStyle;
   final List<Widget>? children;
-  final EdgeInsetsGeometry contentPadding;
+  final EdgeInsetsGeometry? contentPadding;
   final TextStyle? contentTextStyle;
   final Color? backgroundColor;
   final double? elevation;
@@ -402,20 +410,20 @@ class GlassSimpleDialog extends StatelessWidget {
       valueListenable: GlassEffect.revision,
       builder: (context, _, _) {
         if (!GlassEffect.isActive) {
-          return _buildMaterial();
+          return _buildMaterial(context);
         }
         return _buildGlass(context);
       },
     );
   }
 
-  Widget _buildMaterial() {
+  Widget _buildMaterial(BuildContext context) {
     return SimpleDialog(
       title: title,
-      titlePadding: titlePadding,
+      titlePadding: titlePadding ?? const EdgeInsets.fromLTRB(24, 24, 24, 0),
       titleTextStyle: titleTextStyle,
       children: children,
-      contentPadding: contentPadding,
+      contentPadding: contentPadding ?? const EdgeInsets.fromLTRB(0, 12, 0, 16),
       contentTextStyle: contentTextStyle,
       backgroundColor: backgroundColor,
       elevation: elevation,
@@ -434,18 +442,23 @@ class GlassSimpleDialog extends StatelessWidget {
     final theme = Theme.of(context);
     final dialogTheme = theme.dialogTheme;
     final textDirection = Directionality.maybeOf(context);
-    final label = semanticLabel ?? MaterialLocalizations.of(context).dialogLabel;
+    final label =
+        semanticLabel ?? MaterialLocalizations.of(context).dialogLabel;
 
     Widget? titleWidget;
     if (title != null) {
       titleWidget = Padding(
-        padding: titlePadding.resolve(textDirection),
+        padding:
+            titlePadding?.resolve(textDirection) ??
+            const EdgeInsets.fromLTRB(28, 20, 28, 12),
         child: DefaultTextStyle(
-          style:
-              titleTextStyle ??
-              dialogTheme.titleTextStyle ??
-              theme.textTheme.titleLarge ??
-              const TextStyle(),
+          style: GlassTypography.platterTitle(
+            context,
+            titleTextStyle ??
+                dialogTheme.titleTextStyle ??
+                theme.textTheme.titleMedium ??
+                const TextStyle(),
+          ),
           child: Semantics(
             namesRoute: false,
             container: true,
@@ -457,16 +470,31 @@ class GlassSimpleDialog extends StatelessWidget {
 
     Widget? contentWidget;
     if (children != null) {
+      final pad = (contentPadding ?? const EdgeInsets.all(12)).resolve(
+        textDirection,
+      );
+      // Rows are drawn with the same 12dp platter inset the glass menus use,
+      // so a call site that only asked for vertical padding still lines its
+      // rows up with the title and with every other settings overlay.
+      final glassPad = EdgeInsets.fromLTRB(
+        math.max(pad.left, 12),
+        pad.top,
+        math.max(pad.right, 12),
+        pad.bottom,
+      );
       contentWidget = Flexible(
         child: SingleChildScrollView(
-          padding: contentPadding.resolve(textDirection),
-          child: DefaultTextStyle(
-            style:
-                contentTextStyle ??
-                dialogTheme.contentTextStyle ??
-                theme.textTheme.bodyMedium ??
-                const TextStyle(),
-            child: ListBody(children: children!),
+          padding: glassPad,
+          child: ListTileTheme(
+            data: glassListTileTheme(context),
+            child: DefaultTextStyle(
+              style:
+                  contentTextStyle ??
+                  dialogTheme.contentTextStyle ??
+                  theme.textTheme.bodyMedium ??
+                  const TextStyle(),
+              child: ListBody(children: children!),
+            ),
           ),
         ),
       );
@@ -526,9 +554,12 @@ Widget _glassDialogPlatter({
     clipBehavior: Clip.antiAlias,
     child: Material(
       type: MaterialType.transparency,
-      child: ConstrainedBox(
-        constraints: constraints ?? const BoxConstraints(minWidth: 280),
-        child: child,
+      child: ListTileTheme(
+        data: glassListTileTheme(context),
+        child: ConstrainedBox(
+          constraints: constraints ?? const BoxConstraints(minWidth: 280),
+          child: child,
+        ),
       ),
     ),
   );
@@ -545,7 +576,9 @@ Widget _glassDialogPlatter({
       surfaceTintColor: Colors.transparent,
       insetPadding: insetPadding,
       clipBehavior: clipBehavior,
-      shape: shape ?? const LiquidRoundedSuperellipse(borderRadius: _glassDialogRadius),
+      shape:
+          shape ??
+          const LiquidRoundedSuperellipse(borderRadius: _glassDialogRadius),
       alignment: alignment,
       constraints: constraints,
       // The glass shader materializes on top of the scale, so the platter
@@ -613,7 +646,8 @@ class _GlassDialogEntrance extends StatefulWidget {
     BuildContext context,
     Animation<double> animation,
     ValueChanged<Size> onPlatterSize,
-  ) builder;
+  )
+  builder;
 
   @override
   State<_GlassDialogEntrance> createState() => _GlassDialogEntranceState();
@@ -669,9 +703,7 @@ class _GlassDialogEntranceState extends State<_GlassDialogEntrance> {
         const AlwaysStoppedAnimation<double>(1.0);
     final origin = _origin;
     final centre = MediaQuery.sizeOf(context).center(Offset.zero);
-    final travel = origin == null
-        ? Offset.zero
-        : _clampTravel(origin - centre);
+    final travel = origin == null ? Offset.zero : _clampTravel(origin - centre);
     final radius = _platterRadius;
     final grow = radius == null
         ? _maxGrow

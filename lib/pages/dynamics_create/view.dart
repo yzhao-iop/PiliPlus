@@ -12,6 +12,7 @@ import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show platformClampingPhysics;
+import 'package:PiliPlus/common/widgets/date_picker.dart';
 import 'package:PiliPlus/common/widgets/time_picker.dart';
 import 'package:PiliPlus/http/dynamics.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -36,7 +37,8 @@ import 'package:collection/collection.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
-import 'package:material_ui/material_ui.dart' hide showTimePicker;
+import 'package:material_ui/material_ui.dart'
+    hide showTimePicker, showDatePicker;
 
 class CreateDynPanel extends CommonRichTextPubPage {
   const CreateDynPanel({

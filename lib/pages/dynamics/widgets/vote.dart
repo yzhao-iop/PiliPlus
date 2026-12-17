@@ -169,7 +169,7 @@ class _VotePanelState extends State<VotePanel> {
                           clipBehavior: .hardEdge,
                           title: const Text('关注的人的投票'),
                           contentPadding: const .only(bottom: 12),
-                          titlePadding: const .fromLTRB(20, 20, 20, 10),
+                          titlePadding: const .fromLTRB(28, 20, 28, 12),
                           children: list
                               .map(
                                 (e) => ListTile(
@@ -217,7 +217,7 @@ class _VotePanelState extends State<VotePanel> {
                           clipBehavior: .hardEdge,
                           title: const Text('关注的人的投票'),
                           contentPadding: const .only(bottom: 12),
-                          titlePadding: const .fromLTRB(20, 20, 20, 10),
+                          titlePadding: const .fromLTRB(28, 20, 28, 12),
                           constraints: const BoxConstraints.tightFor(
                             width: GlassOverlayMetrics.popoverWidth,
                           ),
@@ -251,8 +251,8 @@ class _VotePanelState extends State<VotePanel> {
                                                     text: ' 投给了',
                                                     style: TextStyle(
                                                       fontSize: 12,
-                                                      color: colorScheme
-                                                          .outline,
+                                                      color:
+                                                          colorScheme.outline,
                                                     ),
                                                   ),
                                                 ],
@@ -264,12 +264,10 @@ class _VotePanelState extends State<VotePanel> {
                                               ),
                                               e.votes
                                                   .map(
-                                                    (vote) => _voteInfo
-                                                        .options
+                                                    (vote) => _voteInfo.options
                                                         .firstWhereOrNull(
                                                           (e) =>
-                                                              e.optIdx ==
-                                                              vote,
+                                                              e.optIdx == vote,
                                                         )
                                                         ?.optDesc,
                                                   )

@@ -988,6 +988,7 @@ class _GlassMenuState extends State<GlassMenu> with TickerProviderStateMixin {
     _closeStartContentOpacity = 1.0;
     _closeStartContentBlur = 0.0;
     widget.onLevelChanged?.call(0, _targetBodyHeight());
+    widget.onOpen?.call();
   }
 
   /// Offsets that keep a menu of [menuHeight] inside the screen's safe area

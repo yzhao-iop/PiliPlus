@@ -549,3 +549,79 @@ Material 路径保持原样.
     设备日志; 临时录屏 `/sdcard/rec_pb*.mp4` 已删除; 设备停留在首页, 应用进程
     存活; 未推送远程.
 
+## 12. 弹出窗口玻璃统一与预测性返回扩展 (2026-12-17)
+
+- **用户反馈**: 玻璃模式下很多二级弹出窗口逻辑仍不统一, 要求对全仓弹出窗口做
+  全量检索; 随后指出观感不够好, 并追问为什么弹窗没有底栏动画那样的液态玻璃
+  折射 (分析与方案见 `docs/glass-popup-refraction-plan.md`, 结论见该文第 0 节:
+  底栏走自研 `droplet_lens.frag` 折射, 弹层走包 standard 档的 PATH B 无折射;
+  不是实现困难, 而是当前路径与性能约束下尚未接入).
+- **全量扫描 (lib, 含新封装外)**:
+  - 统一入口: `showGlassDialog` 84 处, `GlassAlertDialog` 101 处,
+    `GlassSimpleDialog` 47 处, `GlassDialogBody` 52 处,
+    `showGlassModalBottomSheet` 30 处, `GlassPopupMenuButton` 41 处,
+    `showAppContextMenu` 10 处 / `showAnchoredMenuOr` 30 处,
+    `showConfirmDialog` 54 处, `GlassSheetSurface` 7 处, 应用日期/时间选择器
+    5 / 3 处.
+  - 裸 API 残留: `PopupMenuButton` 0 (全部经 `GlassPopupMenuButton`, 玻璃关闭
+    回退保留在适配器内), `showModalBottomSheet` 0 (仅一处注释),
+    `showDialog` 仅 `dialog/dialog.dart` 玻璃关闭分支与
+    `common_dyn_page.dart` 比例滑块回退; 裸 `showDatePicker` / `showTimePicker`
+    0 (均由应用封装委派 Material).
+- **实现**:
+  - **预测性返回扩展到模态路由**: `page_transition.dart` 新增
+    `GlassPredictiveBackScope`, 对非按键 `flutter/backgesture` 事件把
+    `1 - progress` 写入任意 `TransitionRoute` 并覆盖提交路径 (从当前进度
+    `Navigator.pop()`, 动画 dismissed 后再 `didStopUserGesture`, 不回跳);
+    接入 `showGlassDialog` (玻璃开/关都包), `showGlassModalBottomSheet`
+    (开/关分支), `HeroDialogRoute` 与 `PublishRoute` (覆盖视频底部面板).
+  - **菜单统一**: `VideoPopupMenu`、播放器底部控制 6 个菜单、直播底栏/顶栏 3 个
+    菜单全部改用 `GlassPopupMenuButton` (读取 `PopupMenuItem` 文本/图标并复用
+    `buildGlassMenu`, 玻璃关闭回退原 `PopupMenuButton`). 修复 GlassMenu 覆盖层
+    期间系统返回会直接弹出底层页面的问题:  pinned 包 `GlassMenu` 新增
+    `onOpen` 回调; `GlassPopupMenuButton`, 设置页 `PopupListTile`, 动态
+    `AuthorPanel` 三点菜单注册 `PopEntry` 并在打开期间把 `canPopNotifier`
+    置 false, 返回时关闭菜单; `pop_scope.dart` 自定义 `PopScope` 仅在自身
+    阻止 pop 或已 pop 时回调, 避免视频页 `plPlayerController.onPopInvokedWithResult`
+    在其他 pop entry 否决时误执行 `Get.back()`.
+  - **对话框统一**: `showConfirmDialog` 由三方包 `GlassDialog.show` 原生 platter
+    改为应用 `showGlassDialog` + `GlassAlertDialog` + `GlassDialogBody`
+    (取消/确认同一行); `GlassAlertDialog` / `GlassSimpleDialog` 玻璃分支默认
+    标题改为 16sp `titleMedium` + `GlassTypography.platterTitle`, 标题/内容
+    边距对齐 28 (12 platter + 16 body), `GlassDialogBody` 标题允许换行;
+    新增共享 `glassListTileTheme(context)` (44dp 行高, 24 圆角, 16/8 内边距,
+    12 图标间距, 主/次文字与图标色) 并应用到玻璃 Alert platter,
+    GlassSimpleDialog, 模态底部面板, `GlassSheetCard` 与 `GlassSheetSurface`.
+  - **选择器与定时**: 新增 `lib/common/widgets/date_picker.dart` (玻璃路径用
+    `GlassDialogBody` 包裹透明 `CalendarDatePicker`, 关闭时委派 Material);
+    重写 `time_picker.dart` 为玻璃/ Material 双路径 (玻璃路径 24h/上下午滚轮,
+    选中带 `GlassRadii.chip`); 5 处日期 / 3 处时间调用改用应用封装;
+    `shutdown_timer_service` 的定时面板改 `GlassSheetCard`, 自定义时间弹窗改
+    `GlassAlertDialog` + `GlassDialogBody`.
+  - **其他入口**: 极验 WebView 弹窗与播放器截图预览覆盖层改 `showGlassDialog`;
+    视频底部面板 `medialist` / `episode_panel` / `note` / `ai_conclusion` /
+    `pgc intro_detail` / `member` / `view_point` 改用 `GlassSheetSurface`
+    (仅上圆角 `GlassRadii.platter` 玻璃, 关闭时保持原 Material); `GlassSheetCard`
+    补上 `ListTileTheme`.
+- **测试**:
+  - `test/common/motion/page_transition_test.dart` 新增 `GlassPredictiveBackScope`
+    2 项: 对话框与模态底部面板各自验证 0.4 线性跟手 (animation 0.6)、取消恢复
+    并清 user gesture、0.7 提交后 16 ms 继续收缩不回跳并最终关闭.
+  - `test/common/motion` 75/75; 全量 `flutter test --no-pub` 132 passed / 2 项
+    既有失败 (`deleted_account_test.dart`); 全仓 `flutter analyze --no-pub`
+    96 infos, 0 error/warning (均既有, 无新增; `pubspec.lock` 未变).
+- **构建与真机**:
+  - WSL profile arm64 构建成功 (build15): 76,543,693 B, sha256
+    `c2ba75cabdaabc866b8b4ec9b0eeaa60601864678151554fefb56b6364dec3fb`, 已复制
+    到 `C:/Users/jnmjt/AppData/Local/Temp/motion-apk/PiliPlus_android_1.1.4-profile_arm64-v8a.apk`.
+  - 设备 CPH2653 (`192.168.100.128:42943`) `adb install -r` 成功, 启动 pid 24555;
+    未清设备日志.
+  - 真机验证: 视频页右上角玻璃菜单打开正常; 左边缘返回手势后仅关闭菜单并停留在
+    视频页 (修复前会连视频页一起弹出); 点击缓存打开下载面板玻璃底部面板, 短滑
+    返回取消并保留面板, 长滑返回提交平滑关闭回到视频页; `KEYCODE_BACK` 正常.
+    截图在 `C:/Users/jnmjt/AppData/Local/Temp/motion-verify/v9/`
+    (`b15_menu_open*.png`, `b15_menu_back*.png`, `b15_sheet*.png` 等). logcat
+    最近 1200 行无 E/flutter / FATAL / AndroidRuntime / shader 错误; 应用已回到
+    首页, 进程存活; 未产生设备临时录屏.
+  - 未做: 日期/时间选择器与自定义定时弹窗未在真机逐项点开验证, 仅通过静态
+    分析与 analyze; 弹窗折射方案未实施, 见 `docs/glass-popup-refraction-plan.md`.

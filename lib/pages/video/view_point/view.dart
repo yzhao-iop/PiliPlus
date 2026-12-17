@@ -13,6 +13,7 @@ import 'package:PiliPlus/utils/scroll_offset_helper.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:PiliPlus/common/widgets/glass_switch.dart';
+import 'package:PiliPlus/common/widgets/glass_sheet_card.dart';
 
 class ViewPointsPage extends CommonSlidePage {
   const ViewPointsPage({
@@ -72,7 +73,8 @@ class _ViewPointsPageState extends State<ViewPointsPage>
 
   @override
   Widget buildPage() {
-    return SimpleScaffold(
+    Widget scaffold({Color? backgroundColor}) => SimpleScaffold(
+      backgroundColor: backgroundColor,
       appBar: Container(
         height: 45,
         decoration: BoxDecoration(
@@ -105,6 +107,10 @@ class _ViewPointsPageState extends State<ViewPointsPage>
         ),
       ),
       body: enableSlide ? slideList() : buildList(),
+    );
+    return GlassSheetSurface(
+      materialBuilder: (context) => scaffold(),
+      child: scaffold(backgroundColor: Colors.transparent),
     );
   }
 

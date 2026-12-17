@@ -254,6 +254,14 @@ class GlassMenu extends StatefulWidget {
   /// Defaults to 0.0 (touches the edge). Set to a value like 12.0 for a safe margin.
   final EdgeInsets menuPadding;
 
+  /// Called when the menu begins opening.
+  ///
+  /// Fires after the overlay is shown and the morph starts, including when a
+  /// close is reversed back into an open. Use this to update external state
+  /// (e.g. a route pop entry) that should block the underlying page from
+  /// popping while the menu is visible.
+  final VoidCallback? onOpen;
+
   /// Called when the menu begins closing.
   ///
   /// Fires immediately when a close is triggered — tap outside the barrier,
@@ -396,6 +404,7 @@ class GlassMenu extends StatefulWidget {
     this.glowColor,
     this.glowRadius = 0.6,
     this.glowIntensity = 0.0,
+    this.onOpen,
     this.onClose,
     this.controller,
     this.showDismissBarrier = true,

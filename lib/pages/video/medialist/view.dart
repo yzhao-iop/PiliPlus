@@ -15,6 +15,7 @@ import 'package:PiliPlus/pages/common/slide/common_slide_page.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/scroll_offset_helper.dart';
+import 'package:PiliPlus/common/widgets/glass_sheet_card.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -80,8 +81,7 @@ class _MediaListPanelState extends State<MediaListPanel>
 
   @override
   Widget buildPage() {
-    return Material(
-      color: theme.colorScheme.surface,
+    return GlassSheetSurface(
       child: Column(
         children: [
           Container(

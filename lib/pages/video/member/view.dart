@@ -32,6 +32,7 @@ import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/request_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:PiliPlus/common/widgets/glass_sheet_card.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -89,10 +90,10 @@ class _HorizontalMemberPageState extends State<HorizontalMemberPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      child: Obx(
-        () => _buildUserPage(_controller.userState.value),
-      ),
+    final body = Obx(() => _buildUserPage(_controller.userState.value));
+    return GlassSheetSurface(
+      materialBuilder: (context) => Material(child: body),
+      child: body,
     );
   }
 

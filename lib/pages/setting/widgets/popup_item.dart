@@ -51,9 +51,41 @@ class PopupListTile<T> extends StatefulWidget {
   State<PopupListTile<T>> createState() => _PopupListTileState<T>();
 }
 
-class _PopupListTileState<T> extends State<PopupListTile<T>> {
+class _PopupListTileState<T> extends State<PopupListTile<T>>
+    implements PopEntry<Object> {
   final _key = PlatformUtils.isDesktop ? null : GlobalKey();
   final _menuController = GlassMenuController();
+  ModalRoute<dynamic>? _route;
+
+  @override
+  late final ValueNotifier<bool> canPopNotifier = ValueNotifier<bool>(true);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (!identical(route, _route)) {
+      _route?.unregisterPopEntry(this);
+      _route = route?..registerPopEntry(this);
+    }
+  }
+
+  @override
+  void onPopInvoked(bool didPop) {
+    if (!didPop) _menuController.close();
+  }
+
+  @override
+  void onPopInvokedWithResult(bool didPop, Object? result) {
+    if (!didPop) _menuController.close();
+  }
+
+  @override
+  void dispose() {
+    _route?.unregisterPopEntry(this);
+    canPopNotifier.dispose();
+    super.dispose();
+  }
 
   /// Opens the same glass menu the rest of the app uses, so a settings row
   /// that picks a value no longer drops back to the opaque Material popup.
@@ -130,6 +162,11 @@ class _PopupListTileState<T> extends State<PopupListTile<T>> {
       valueListenable: GlassEffect.revision,
       builder: (context, _, _) {
         final active = GlassEffect.isActive;
+        if (!active && !canPopNotifier.value) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) canPopNotifier.value = true;
+          });
+        }
         final tile = PressableScale(
           pressedScale: 0.985,
           child: ListTile(
@@ -158,6 +195,12 @@ class _PopupListTileState<T> extends State<PopupListTile<T>> {
         return GlassMenu(
           trigger: tile,
           controller: _menuController,
+          onOpen: () {
+            if (mounted) canPopNotifier.value = false;
+          },
+          onClose: () {
+            if (mounted) canPopNotifier.value = true;
+          },
           semanticLabel: _titleOf(widget.title) ?? '选项',
           autoAdjustToScreen: true,
           menuPadding: GlassOverlayMetrics.platterPadding,

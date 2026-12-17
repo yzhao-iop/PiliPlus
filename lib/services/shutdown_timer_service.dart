@@ -3,6 +3,9 @@
 import 'dart:async' show Timer;
 
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
+import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_sheet_card.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/menu_row.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
@@ -187,48 +190,46 @@ class ShutdownTimerService {
     showGlassDialog(
       context: context,
       builder: (context) => GlassAlertDialog(
-        contentPadding: const .fromLTRB(20, 6, 20, 0),
-        actionsPadding: const .fromLTRB(20, 0, 20, 16),
-        constraints: const .tightFor(width: 320, height: 320),
-        content: Row(
-          children: [
-            Expanded(
-              child: _pickerBuider(
-                25,
-                scrollController: hourController,
-                onSelectedItemChanged: (value) => hour = value,
+        constraints: const .tightFor(width: GlassOverlayMetrics.popoverWidth),
+        contentPadding: EdgeInsets.zero,
+        content: GlassDialogBody(
+          title: '自定义时间',
+          onCancel: () => Navigator.pop(context),
+          onConfirm: () {
+            Navigator.pop(context);
+            _startShutdownTimer(hour * 60 + minute);
+            onCountdown();
+            setState(() {});
+          },
+          confirmText: '确认',
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SizedBox(
+              height: 168,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _pickerBuider(
+                      25,
+                      scrollController: hourController,
+                      onSelectedItemChanged: (value) => hour = value,
+                    ),
+                  ),
+                  const Text('时'),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _pickerBuider(
+                      60,
+                      scrollController: minuteController,
+                      onSelectedItemChanged: (value) => minute = value,
+                    ),
+                  ),
+                  const Text('分'),
+                ],
               ),
             ),
-            const Text('时'),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _pickerBuider(
-                60,
-                scrollController: minuteController,
-                onSelectedItemChanged: (value) => minute = value,
-              ),
-            ),
-            const Text('分'),
-          ],
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(
-              '取消',
-              style: TextStyle(color: ColorScheme.of(context).outline),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _startShutdownTimer(hour * 60 + minute);
-              onCountdown();
-              setState(() {});
-            },
-            child: const Text('确认'),
-          ),
-        ],
       ),
     ).whenComplete(() {
       hourController.dispose();
@@ -250,101 +251,105 @@ class ShutdownTimerService {
     final child = ShutdownPanel(
       builder: (context, countdown, onCountdown, setState) {
         final theme = Theme.of(context);
-        return Padding(
-          padding: const .all(12),
-          child: Material(
-            clipBehavior: .hardEdge,
-            color: theme.colorScheme.surface,
-            borderRadius: const .all(.circular(12)),
-            child: ListView(
-              padding: const .symmetric(vertical: 14),
+        final list = ListView(
+          padding: const .symmetric(vertical: 14),
+          children: [
+            Stack(
+              alignment: .center,
+              clipBehavior: .none,
               children: [
-                Stack(
-                  alignment: .center,
-                  clipBehavior: .none,
-                  children: [
-                    const Text('定时关闭', style: titleStyle),
-                    Positioned(top: 0, bottom: 0, right: 16, child: countdown),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                ...{...scheduleTimeMinutes, _durationInMinutes}
-                    .sorted(Comparable.compare)
-                    .map(
-                      (minutes) => ListTile(
-                        dense: true,
-                        onTap: () {
-                          Navigator.pop(context);
-                          _startShutdownTimer(minutes);
-                        },
-                        title: Text(
-                          switch (minutes) {
-                            0 => '禁用',
-                            _ => _format(minutes),
-                          },
-                          style: titleStyle,
-                        ),
-                        trailing: _durationInMinutes == minutes
-                            ? Icon(
-                                size: 20,
-                                Icons.done,
-                                color: theme.colorScheme.primary,
-                              )
-                            : null,
-                      ),
-                    ),
-                ListTile(
-                  dense: true,
-                  onTap: () =>
-                      _showTimePickerDialog(context, onCountdown, setState),
-                  title: const Text('自定义', style: titleStyle),
-                ),
-                if (!isLive) ...[
-                  Builder(
-                    builder: (context) {
-                      void onChanged([_]) {
-                        _waitUntilCompleted = !_waitUntilCompleted;
-                        (context as Element).markNeedsBuild();
-                      }
-
-                      return ListTile(
-                        dense: true,
-                        onTap: onChanged,
-                        title: const Text('额外等待视频播放完毕', style: titleStyle),
-                        trailing: GlassToggleSwitch(
-                          value: _waitUntilCompleted,
-                          onChanged: onChanged,
-                        ),
-                      );
-                    },
-                  ),
-                ],
-                const SizedBox(height: 5),
-                Padding(
-                  padding: const .only(left: 18),
-                  child: Builder(
-                    builder: (context) {
-                      return Row(
-                        spacing: 12,
-                        children: [
-                          const Text('倒计时结束:', style: titleStyle),
-                          ..._ShutdownType.values.map(
-                            (e) => ActionRowLineItem(
-                              onTap: () {
-                                _shutdownType = e;
-                                (context as Element).markNeedsBuild();
-                              },
-                              text: ' ${e.label} ',
-                              selectStatus: _shutdownType == e,
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
+                const Text('定时关闭', style: titleStyle),
+                Positioned(top: 0, bottom: 0, right: 16, child: countdown),
               ],
             ),
+            const SizedBox(height: 10),
+            ...{...scheduleTimeMinutes, _durationInMinutes}
+                .sorted(Comparable.compare)
+                .map(
+                  (minutes) => ListTile(
+                    dense: true,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _startShutdownTimer(minutes);
+                    },
+                    title: Text(
+                      switch (minutes) {
+                        0 => '禁用',
+                        _ => _format(minutes),
+                      },
+                      style: titleStyle,
+                    ),
+                    trailing: _durationInMinutes == minutes
+                        ? Icon(
+                            size: 20,
+                            Icons.done,
+                            color: theme.colorScheme.primary,
+                          )
+                        : null,
+                  ),
+                ),
+            ListTile(
+              dense: true,
+              onTap: () =>
+                  _showTimePickerDialog(context, onCountdown, setState),
+              title: const Text('自定义', style: titleStyle),
+            ),
+            if (!isLive) ...[
+              Builder(
+                builder: (context) {
+                  void onChanged([_]) {
+                    _waitUntilCompleted = !_waitUntilCompleted;
+                    (context as Element).markNeedsBuild();
+                  }
+
+                  return ListTile(
+                    dense: true,
+                    onTap: onChanged,
+                    title: const Text('额外等待视频播放完毕', style: titleStyle),
+                    trailing: GlassToggleSwitch(
+                      value: _waitUntilCompleted,
+                      onChanged: onChanged,
+                    ),
+                  );
+                },
+              ),
+            ],
+            const SizedBox(height: 5),
+            Padding(
+              padding: const .only(left: 18),
+              child: Builder(
+                builder: (context) {
+                  return Row(
+                    spacing: 12,
+                    children: [
+                      const Text('倒计时结束:', style: titleStyle),
+                      ..._ShutdownType.values.map(
+                        (e) => ActionRowLineItem(
+                          onTap: () {
+                            _shutdownType = e;
+                            (context as Element).markNeedsBuild();
+                          },
+                          text: ' ${e.label} ',
+                          selectStatus: _shutdownType == e,
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+        return Padding(
+          padding: const .all(12),
+          child: GlassAdaptive(
+            material: (context) => Material(
+              clipBehavior: .hardEdge,
+              color: theme.colorScheme.surface,
+              borderRadius: const .all(.circular(12)),
+              child: list,
+            ),
+            glass: (context) => GlassSheetCard(child: list),
           ),
         );
       },

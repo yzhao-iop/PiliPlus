@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/motion/motion_clock.dart';
+import 'package:PiliPlus/common/motion/page_transition.dart';
 import 'package:PiliPlus/common/motion/reduced_motion.dart';
 import 'package:PiliPlus/common/motion/springs.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
@@ -84,10 +85,13 @@ class HeroDialogRoute<T> extends PageRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    return Semantics(
-      scopesRoute: true,
-      explicitChildNodes: true,
-      child: pageBuilder(context, animation, secondaryAnimation),
+    return GlassPredictiveBackScope(
+      route: this,
+      child: Semantics(
+        scopesRoute: true,
+        explicitChildNodes: true,
+        child: pageBuilder(context, animation, secondaryAnimation),
+      ),
     );
   }
 }

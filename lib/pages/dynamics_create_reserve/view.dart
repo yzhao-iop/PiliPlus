@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/glass_popup_menu.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
+import 'package:PiliPlus/common/widgets/date_picker.dart';
 import 'package:PiliPlus/common/widgets/time_picker.dart';
 import 'package:PiliPlus/pages/dynamics_create_reserve/controller.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
@@ -8,7 +9,8 @@ import 'package:flutter/services.dart'
     show TextInputFormatter, LengthLimitingTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
-import 'package:material_ui/material_ui.dart' hide showTimePicker;
+import 'package:material_ui/material_ui.dart'
+    hide showTimePicker, showDatePicker;
 
 class CreateReservePage extends StatefulWidget {
   const CreateReservePage({super.key, this.sid});

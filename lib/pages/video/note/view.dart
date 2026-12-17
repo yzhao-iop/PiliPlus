@@ -14,6 +14,7 @@ import 'package:PiliPlus/pages/webview/view.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
+import 'package:PiliPlus/common/widgets/glass_sheet_card.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -57,44 +58,46 @@ class _NoteListPageState extends State<NoteListPage>
 
   @override
   Widget buildPage() {
-    return Material(
-      child: MiniScaffold(
-        body: Column(
-          children: [
-            Container(
-              height: 45,
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: theme.colorScheme.outline.withValues(alpha: 0.1),
-                  ),
+    final body = MiniScaffold(
+      body: Column(
+        children: [
+          Container(
+            height: 45,
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: theme.colorScheme.outline.withValues(alpha: 0.1),
                 ),
               ),
-              child: Row(
-                children: [
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Obx(() {
-                      final count = _controller.count.value;
-                      return Text(
-                        '笔记${count == -1 ? '' : '($count)'}',
-                        style: const TextStyle(fontSize: 16),
-                      );
-                    }),
-                  ),
-                  IconButton(
-                    tooltip: '关闭',
-                    icon: const Icon(Icons.close, size: 20),
-                    onPressed: Get.back,
-                  ),
-                  const SizedBox(width: 2),
-                ],
-              ),
             ),
-            Expanded(child: enableSlide ? slideList() : buildList()),
-          ],
-        ),
+            child: Row(
+              children: [
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Obx(() {
+                    final count = _controller.count.value;
+                    return Text(
+                      '笔记${count == -1 ? '' : '($count)'}',
+                      style: const TextStyle(fontSize: 16),
+                    );
+                  }),
+                ),
+                IconButton(
+                  tooltip: '关闭',
+                  icon: const Icon(Icons.close, size: 20),
+                  onPressed: Get.back,
+                ),
+                const SizedBox(width: 2),
+              ],
+            ),
+          ),
+          Expanded(child: enableSlide ? slideList() : buildList()),
+        ],
       ),
+    );
+    return GlassSheetSurface(
+      materialBuilder: (context) => Material(child: body),
+      child: body,
     );
   }
 

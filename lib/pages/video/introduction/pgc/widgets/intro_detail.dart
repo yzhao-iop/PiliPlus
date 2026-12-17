@@ -11,6 +11,7 @@ import 'package:PiliPlus/pages/pgc_review/view.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:PiliPlus/common/widgets/glass_sheet_card.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,8 +51,7 @@ class _IntroDetailState extends State<PgcIntroPanel>
 
   @override
   Widget buildPage() {
-    return Material(
-      color: theme.colorScheme.surface,
+    return GlassSheetSurface(
       child: Column(
         children: [
           Row(

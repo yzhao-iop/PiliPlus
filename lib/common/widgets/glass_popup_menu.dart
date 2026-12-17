@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 /// [PopupMenuItem]'s text and icon so the whole app's menus follow one
 /// implementation and one tuning point. With the effect off the original
 /// [PopupMenuButton] renders unchanged.
-class GlassPopupMenuButton<T> extends StatelessWidget {
+class GlassPopupMenuButton<T> extends StatefulWidget {
   const GlassPopupMenuButton({
     super.key,
     required this.itemBuilder,
@@ -45,41 +45,94 @@ class GlassPopupMenuButton<T> extends StatelessWidget {
   final bool enabled;
 
   @override
+  State<GlassPopupMenuButton<T>> createState() =>
+      _GlassPopupMenuButtonState<T>();
+}
+
+class _GlassPopupMenuButtonState<T> extends State<GlassPopupMenuButton<T>>
+    implements PopEntry<Object> {
+  final _menuController = GlassMenuController();
+  ModalRoute<dynamic>? _route;
+
+  @override
+  late final ValueNotifier<bool> canPopNotifier = ValueNotifier<bool>(true);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (!identical(route, _route)) {
+      _route?.unregisterPopEntry(this);
+      _route = route?..registerPopEntry(this);
+    }
+  }
+
+  @override
+  void onPopInvoked(bool didPop) {
+    if (!didPop) _menuController.close();
+  }
+
+  @override
+  void onPopInvokedWithResult(bool didPop, Object? result) {
+    if (!didPop) _menuController.close();
+  }
+
+  @override
+  void dispose() {
+    _route?.unregisterPopEntry(this);
+    canPopNotifier.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final widget = this.widget;
     return ValueListenableBuilder<int>(
       valueListenable: GlassEffect.revision,
       builder: (context, _, _) {
         if (!GlassEffect.isActive) {
+          if (!canPopNotifier.value) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) canPopNotifier.value = true;
+            });
+          }
           return PopupMenuButton<T>(
-            itemBuilder: itemBuilder,
-            initialValue: initialValue,
-            onSelected: onSelected,
-            tooltip: tooltip,
-            icon: icon,
-            iconSize: iconSize,
-            iconColor: iconColor,
-            child: child,
-            padding: padding ?? const EdgeInsets.all(8),
-            requestFocus: requestFocus,
-            color: color,
-            position: position,
-            borderRadius: borderRadius,
-            enabled: enabled,
+            itemBuilder: widget.itemBuilder,
+            initialValue: widget.initialValue,
+            onSelected: widget.onSelected,
+            tooltip: widget.tooltip,
+            icon: widget.icon,
+            iconSize: widget.iconSize,
+            iconColor: widget.iconColor,
+            padding: widget.padding ?? const EdgeInsets.all(8),
+            requestFocus: widget.requestFocus,
+            color: widget.color,
+            position: widget.position,
+            borderRadius: widget.borderRadius,
+            enabled: widget.enabled,
+            child: widget.child,
           );
         }
         final trigger = _buildTrigger(context);
-        if (!enabled) {
+        if (!widget.enabled) {
           return Opacity(opacity: 0.5, child: trigger);
         }
         final layout = buildGlassMenu<T>(
           context,
-          itemBuilder(context),
-          initialValue: initialValue,
-          onSelected: (value) => onSelected?.call(value),
+          widget.itemBuilder(context),
+          initialValue: widget.initialValue,
+          onSelected: (value) => widget.onSelected?.call(value),
         );
         final menu = GlassMenu(
           trigger: trigger,
-          semanticLabel: tooltip ?? '菜单',
+          controller: _menuController,
+          onOpen: () {
+            if (mounted) canPopNotifier.value = false;
+          },
+          onClose: () {
+            if (mounted) canPopNotifier.value = true;
+          },
+          semanticLabel: widget.tooltip ?? '菜单',
           autoAdjustToScreen: true,
           menuPadding: GlassOverlayMetrics.platterPadding,
           menuWidth: layout.width,
@@ -89,16 +142,16 @@ class GlassPopupMenuButton<T> extends StatelessWidget {
           morphSpeed: MorphSpeed.fast,
           items: layout.items,
         );
-        if (tooltip == null) {
+        if (widget.tooltip == null) {
           return menu;
         }
-        return Tooltip(message: tooltip!, child: menu);
+        return Tooltip(message: widget.tooltip!, child: menu);
       },
     );
   }
 
   Widget _buildTrigger(BuildContext context) {
-    final child = this.child;
+    final child = widget.child;
     if (child != null) {
       // Keep the call site's trigger size; the transparent box makes the
       // whole trigger hit-testable for GlassMenu's deferToChild detector.
@@ -113,10 +166,10 @@ class GlassPopupMenuButton<T> extends StatelessWidget {
         child: Center(
           child: IconTheme.merge(
             data: IconThemeData(
-              size: iconSize,
-              color: iconColor ?? colorScheme.outline,
+              size: widget.iconSize,
+              color: widget.iconColor ?? colorScheme.outline,
             ),
-            child: icon ?? Icon(Icons.adaptive.more),
+            child: widget.icon ?? Icon(Icons.adaptive.more),
           ),
         ),
       ),
