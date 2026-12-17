@@ -4,16 +4,24 @@ import 'package:PiliPlus/utils/accounts/account.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
+import 'package:flutter/foundation.dart'
+    show kDebugMode, debugPrint, visibleForTesting;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 
 abstract final class UrlUtils {
   // 302重定向路由截取
-  static Future<String?> parseRedirectUrl(String url) async {
+  static Future<String?> parseRedirectUrl(String url) =>
+      parseRedirectUrlWith(Request.dio, url);
+
+  /// Probes [url] with a non-following HEAD request. The URL is requested
+  /// verbatim: short links such as `b23.tv/<id>` answer 404 when given an
+  /// extra trailing slash.
+  @visibleForTesting
+  static Future<String?> parseRedirectUrlWith(Dio dio, String url) async {
     String? redirectUrl;
     try {
-      final response = await Request.dio.head(
-        url.endsWith('/') ? url : '$url/',
+      final response = await dio.head(
+        url,
         options: Options(
           followRedirects: false,
           validateStatus: (status) => 200 <= status! && status < 400,
