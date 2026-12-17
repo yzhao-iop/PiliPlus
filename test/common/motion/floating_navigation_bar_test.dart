@@ -2,6 +2,9 @@ import 'package:PiliPlus/common/widgets/floating_navigation_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+const double _slotWidth = (2 * 86 - 8) / 2;
+const double _barWidth = 2 * 86;
+
 Widget _app({
   required int selected,
   required ValueChanged<int> onSelected,
@@ -38,48 +41,36 @@ Widget _app({
   );
 }
 
-Positioned _indicatorPositioned(WidgetTester tester) {
-  final decorated = find.byWidgetPredicate(
-    (widget) =>
-        widget is DecoratedBox &&
-        widget.decoration is ShapeDecoration &&
-        (widget.decoration as ShapeDecoration).color == const Color(0xFFFF0000),
+/// Advances the test clock in frame-sized steps so the physics ticker sees
+/// realistic deltas (a single long pump is clamped as one 64 ms frame).
+Future<void> _advance(WidgetTester tester, Duration total) async {
+  const step = Duration(milliseconds: 16);
+  var elapsed = Duration.zero;
+  while (elapsed < total) {
+    await tester.pump(step);
+    elapsed += step;
+  }
+}
+
+double _hostScale(WidgetTester tester) {
+  final transform = tester.widget<Transform>(
+    find.byKey(FloatingNavigationBar.hostKey),
   );
-  expect(decorated, findsOneWidget);
-  return tester.widget<Positioned>(
-    find.ancestor(of: decorated, matching: find.byType(Positioned)).first,
+  return transform.transform.storage[0];
+}
+
+Rect _restingDropletRect(WidgetTester tester) {
+  return tester.getRect(
+    find.byKey(FloatingNavigationBar.restingDropletKey),
   );
 }
 
-double _tabScale(WidgetTester tester, String label) {
-  final transforms = tester.widgetList<Transform>(
-    find.ancestor(of: find.text(label), matching: find.byType(Transform)),
-  );
-  for (final transform in transforms) {
-    final storage = transform.transform.storage;
-    final isUniform =
-        storage[1].abs() < 1e-6 &&
-        storage[4].abs() < 1e-6 &&
-        storage[0] > 0 &&
-        (storage[0] - storage[5]).abs() < 1e-6;
-    if (isUniform && transform.alignment == Alignment.center) {
-      return storage[0];
-    }
-  }
-  fail('No uniform center Transform above the "$label" destination');
-}
-
-double _lensOpacity(WidgetTester tester) {
-  final opacities = tester.widgetList<Opacity>(find.byType(Opacity));
-  var max = 0.0;
-  for (final opacity in opacities) {
-    if (opacity.opacity > max) max = opacity.opacity;
-  }
-  return max;
+Rect _dropletBounds(WidgetTester tester) {
+  return tester.getRect(find.byKey(FloatingNavigationBar.dropletBoundsKey));
 }
 
 void main() {
-  testWidgets('travelling capsule follows selection with spring stretch', (
+  testWidgets('resting droplet fills one slot with no lens or host swell', (
     tester,
   ) async {
     var selected = 0;
@@ -92,30 +83,158 @@ void main() {
         ),
       ),
     );
-    final initial = _indicatorPositioned(tester);
-    expect(initial.width, 86);
-    final initialLeft = initial.left!;
+    final resting = _restingDropletRect(tester);
+    expect(resting.width, closeTo(_slotWidth, .01));
+    expect(resting.height, closeTo(56, .01));
+    expect(_hostScale(tester), closeTo(1.0, 1e-6));
+    expect(find.byKey(FloatingNavigationBar.lensKey), findsNothing);
+    expect(find.byKey(FloatingNavigationBar.dropletBoundsKey), findsNothing);
+  });
+
+  testWidgets('pressing the droplet swells it to 78/56 and grows the host', (
+    tester,
+  ) async {
+    var selected = 0;
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, setState) => _app(
+          selected: selected,
+          onSelected: (index) => setState(() => selected = index),
+          disableAnimations: false,
+        ),
+      ),
+    );
+    final backward = await tester.startGesture(
+      tester.getCenter(find.text('A')),
+    );
+    await _advance(tester, const Duration(milliseconds: 900));
+
+    final hostScale = _hostScale(tester);
+    expect(hostScale, closeTo(1 + 8 / _barWidth, .002));
+    expect(find.byKey(FloatingNavigationBar.lensKey), findsOneWidget);
+    final bounds = _dropletBounds(tester);
+    final expectedWidth = _slotWidth * (78 / 56) * hostScale;
+    final expectedHeight = 56 * (78 / 56) * hostScale;
+    expect(bounds.width, closeTo(expectedWidth, 1.2));
+    expect(bounds.height, closeTo(expectedHeight, 1.2));
+    expect(find.byKey(FloatingNavigationBar.dropletBoundsKey), findsOneWidget);
+
+    await backward.up();
+    await tester.pump();
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 16),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 8),
+    );
+    expect(_hostScale(tester), closeTo(1.0, 1e-3));
+    expect(find.byKey(FloatingNavigationBar.lensKey), findsNothing);
+    final resting = _restingDropletRect(tester);
+    expect(resting.width, closeTo(_slotWidth, .01));
+    expect(resting.height, closeTo(56, .01));
+  });
+
+  testWidgets('pressing away from the droplet does not press it', (
+    tester,
+  ) async {
+    var selected = 0;
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, setState) => _app(
+          selected: selected,
+          onSelected: (index) => setState(() => selected = index),
+          disableAnimations: false,
+        ),
+      ),
+    );
+    final gesture = await tester.startGesture(tester.getCenter(find.text('B')));
+    await _advance(tester, const Duration(milliseconds: 300));
+    expect(find.byKey(FloatingNavigationBar.lensKey), findsNothing);
+    expect(_hostScale(tester), closeTo(1.0, 1e-6));
+    await gesture.cancel();
+    await tester.pump();
+  });
+
+  testWidgets('tapping another tab presses, travels, then releases', (
+    tester,
+  ) async {
+    var selected = 0;
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, setState) => _app(
+          selected: selected,
+          onSelected: (index) => setState(() => selected = index),
+          disableAnimations: false,
+        ),
+      ),
+    );
+    final initialCenter = _restingDropletRect(tester).center.dx;
 
     await tester.tap(find.text('B'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    final mid = _indicatorPositioned(tester);
-    expect(mid.left!, greaterThan(initialLeft));
-    expect(mid.left!, lessThan(initialLeft + 80));
-    expect(mid.width!, greaterThanOrEqualTo(86));
+    await _advance(tester, const Duration(milliseconds: 48));
+    expect(selected, 1);
+    expect(find.byKey(FloatingNavigationBar.lensKey), findsOneWidget);
+    expect(_hostScale(tester), greaterThan(1.01));
+    expect(_dropletBounds(tester).center.dx, greaterThan(initialCenter + 1));
 
     await tester.pumpAndSettle(
       const Duration(milliseconds: 16),
       EnginePhase.sendSemanticsUpdate,
       const Duration(seconds: 8),
     );
-    expect(selected, 1);
-    final settled = _indicatorPositioned(tester);
-    expect(settled.left!, greaterThan(initialLeft + 40));
-    expect(settled.width!, closeTo(86, .01));
+    expect(_hostScale(tester), closeTo(1.0, 1e-3));
+    expect(find.byKey(FloatingNavigationBar.lensKey), findsNothing);
+    final settled = _restingDropletRect(tester);
+    expect(settled.center.dx, closeTo(initialCenter + _slotWidth, .05));
+    expect(settled.width, closeTo(_slotWidth, .01));
   });
 
-  testWidgets('reduced motion snaps the capsule without a ticker', (
+  testWidgets('horizontal drag follows the finger with springs and snaps', (
+    tester,
+  ) async {
+    var selected = 0;
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, setState) => _app(
+          selected: selected,
+          onSelected: (index) => setState(() => selected = index),
+          disableAnimations: false,
+        ),
+      ),
+    );
+    final initialCenter = _restingDropletRect(tester).center.dx;
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('A')),
+    );
+    await gesture.moveBy(const Offset(30, 0));
+    await _advance(tester, const Duration(milliseconds: 32));
+    await gesture.moveBy(const Offset(30, 0));
+    await _advance(tester, const Duration(milliseconds: 120));
+
+    expect(selected, 0);
+    expect(find.byKey(FloatingNavigationBar.lensKey), findsOneWidget);
+    final dragged = _dropletBounds(tester);
+    expect(dragged.center.dx, greaterThan(initialCenter + 10));
+    expect(dragged.center.dx, lessThan(initialCenter + _slotWidth * 0.9));
+
+    await gesture.moveBy(const Offset(30, 0));
+    await _advance(tester, const Duration(milliseconds: 64));
+    await gesture.up();
+    await tester.pump();
+    expect(selected, 1);
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 16),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 8),
+    );
+    expect(_hostScale(tester), closeTo(1.0, 1e-3));
+    expect(find.byKey(FloatingNavigationBar.lensKey), findsNothing);
+    final settled = _restingDropletRect(tester);
+    expect(settled.center.dx, closeTo(initialCenter + _slotWidth, .05));
+    expect(settled.width, closeTo(_slotWidth, .01));
+  });
+
+  testWidgets('reduced motion snaps without ticker, lens, or host swell', (
     tester,
   ) async {
     var selected = 0;
@@ -128,18 +247,56 @@ void main() {
         ),
       ),
     );
-    final initialLeft = _indicatorPositioned(tester).left!;
+    final initialCenter = _restingDropletRect(tester).center.dx;
 
     await tester.tap(find.text('B'));
     await tester.pump();
     expect(selected, 1);
-    final snapped = _indicatorPositioned(tester);
-    expect(snapped.left!, greaterThan(initialLeft + 40));
-    expect(snapped.width!, 86);
+    final snapped = _restingDropletRect(tester);
+    expect(snapped.center.dx, closeTo(initialCenter + _slotWidth, .05));
+    expect(snapped.width, closeTo(_slotWidth, .01));
+    expect(_hostScale(tester), closeTo(1.0, 1e-6));
+    expect(find.byKey(FloatingNavigationBar.lensKey), findsNothing);
     expect(tester.binding.hasScheduledFrame, isFalse);
 
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(_indicatorPositioned(tester).left, snapped.left);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(_restingDropletRect(tester).center.dx, snapped.center.dx);
+  });
+
+  testWidgets('reduced motion drag teleports to the nearest tab', (
+    tester,
+  ) async {
+    var selected = 0;
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, setState) => _app(
+          selected: selected,
+          onSelected: (index) => setState(() => selected = index),
+          disableAnimations: true,
+        ),
+      ),
+    );
+    final initialCenter = _restingDropletRect(tester).center.dx;
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('A')),
+    );
+    await gesture.moveBy(const Offset(30, 0));
+    await _advance(tester, const Duration(milliseconds: 32));
+    await gesture.moveBy(const Offset(40, 0));
+    await tester.pump();
+    expect(find.byKey(FloatingNavigationBar.lensKey), findsNothing);
+    expect(_hostScale(tester), closeTo(1.0, 1e-6));
+    expect(
+      _restingDropletRect(tester).center.dx,
+      greaterThan(initialCenter + 10),
+    );
+    await gesture.up();
+    await tester.pump();
+    expect(selected, 1);
+    final snapped = _restingDropletRect(tester);
+    expect(snapped.center.dx, closeTo(initialCenter + _slotWidth, .05));
+    expect(_hostScale(tester), closeTo(1.0, 1e-6));
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
   testWidgets('disposes cleanly while travelling', (tester) async {
@@ -155,151 +312,10 @@ void main() {
     );
     await tester.tap(find.text('B'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 40));
+    await _advance(tester, const Duration(milliseconds: 32));
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(selected, 1);
-  });
-
-  testWidgets('focused destination pops to 1.1x with a spring', (tester) async {
-    var selected = 0;
-    await tester.pumpWidget(
-      StatefulBuilder(
-        builder: (context, setState) => _app(
-          selected: selected,
-          onSelected: (index) => setState(() => selected = index),
-          disableAnimations: false,
-        ),
-      ),
-    );
-    expect(_tabScale(tester, 'A'), closeTo(1.1, 1e-6));
-    expect(_tabScale(tester, 'B'), closeTo(1.0, 1e-6));
-
-    await tester.tap(find.text('B'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 80));
-    final midA = _tabScale(tester, 'A');
-    final midB = _tabScale(tester, 'B');
-    expect(midA, greaterThan(1.0));
-    expect(midA, lessThan(1.1));
-    expect(midB, greaterThan(1.0));
-
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 16),
-      EnginePhase.sendSemanticsUpdate,
-      const Duration(seconds: 8),
-    );
-    expect(_tabScale(tester, 'A'), closeTo(1.0, .001));
-    expect(_tabScale(tester, 'B'), closeTo(1.1, .001));
-  });
-
-  testWidgets('press swells the droplet with a lens until near target', (
-    tester,
-  ) async {
-    var selected = 0;
-    await tester.pumpWidget(
-      StatefulBuilder(
-        builder: (context, setState) => _app(
-          selected: selected,
-          onSelected: (index) => setState(() => selected = index),
-          disableAnimations: false,
-        ),
-      ),
-    );
-    expect(_indicatorPositioned(tester).width, 86);
-    expect(_lensOpacity(tester), 0);
-
-    final gesture = await tester.startGesture(
-      tester.getCenter(find.text('B')),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    final pressed = _indicatorPositioned(tester);
-    expect(pressed.width!, greaterThan(90));
-    expect(pressed.height!, greaterThan(56));
-    expect(_lensOpacity(tester), greaterThan(.5));
-
-    await gesture.up();
-    await tester.pump();
-    final held = _indicatorPositioned(tester);
-    expect(selected, 1);
-    expect(held.width!, greaterThan(88));
-    expect(_lensOpacity(tester), greaterThan(.2));
-
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 16),
-      EnginePhase.sendSemanticsUpdate,
-      const Duration(seconds: 8),
-    );
-    final settled = _indicatorPositioned(tester);
-    expect(settled.width!, closeTo(86, .01));
-    expect(settled.height!, closeTo(56, .01));
-    expect(_lensOpacity(tester), 0);
-  });
-
-  testWidgets('horizontal drag stretches and snaps to the nearest tab', (
-    tester,
-  ) async {
-    var selected = 0;
-    await tester.pumpWidget(
-      StatefulBuilder(
-        builder: (context, setState) => _app(
-          selected: selected,
-          onSelected: (index) => setState(() => selected = index),
-          disableAnimations: false,
-        ),
-      ),
-    );
-    final initialLeft = _indicatorPositioned(tester).left!;
-    final gesture = await tester.startGesture(
-      tester.getCenter(find.text('A')),
-    );
-    await gesture.moveBy(const Offset(30, 0));
-    await tester.pump(const Duration(milliseconds: 16));
-    await gesture.moveBy(const Offset(30, 0));
-    await tester.pump(const Duration(milliseconds: 16));
-    await gesture.moveBy(const Offset(45, 0));
-    await tester.pump(const Duration(milliseconds: 16));
-
-    final dragged = _indicatorPositioned(tester);
-    expect(dragged.left!, greaterThan(initialLeft + 20));
-    expect(dragged.width!, greaterThan(86));
-    expect(selected, 0);
-
-    await gesture.up();
-    await tester.pump();
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 16),
-      EnginePhase.sendSemanticsUpdate,
-      const Duration(seconds: 8),
-    );
-    expect(selected, 1);
-    final settled = _indicatorPositioned(tester);
-    expect(settled.left!, greaterThan(initialLeft + 40));
-    expect(settled.width!, closeTo(86, .01));
-  });
-
-  testWidgets('reduced motion keeps the focus pop static without a ticker', (
-    tester,
-  ) async {
-    var selected = 0;
-    await tester.pumpWidget(
-      StatefulBuilder(
-        builder: (context, setState) => _app(
-          selected: selected,
-          onSelected: (index) => setState(() => selected = index),
-          disableAnimations: true,
-        ),
-      ),
-    );
-    expect(_tabScale(tester, 'A'), closeTo(1.1, 1e-6));
-    expect(_tabScale(tester, 'B'), closeTo(1.0, 1e-6));
-
-    await tester.tap(find.text('B'));
-    await tester.pump();
-    expect(_tabScale(tester, 'A'), closeTo(1.0, 1e-6));
-    expect(_tabScale(tester, 'B'), closeTo(1.1, 1e-6));
-    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 }

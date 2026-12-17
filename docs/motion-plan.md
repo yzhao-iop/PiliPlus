@@ -75,22 +75,43 @@ Material 路径保持原样.
 ### 2.4 底部导航与胶囊指示器
 
 - `FloatingNavigationBar` 使用贯穿式玻璃胶囊 (圆角取
-  `GlassRadii.capsule`), 参照当前微信液态玻璃底栏的 "水滴" 选中动效:
-  - 位置由 `SpringFollower(spring: Springs.dock)` 驱动; 速度驱动形变交给独立
-    的 `_stretch` 弹簧 (`Springs.dropletStretch`, 阻尼比 0.5), 胶囊随速度
-    横向拉伸 (最多 +22 px, 高度同步微缩) 并在落位后轻微回弹晃动.
-  - 按下时水滴按 `Springs.dropletPressX` / `dropletPressY` 分别横向 1.07×、
-    纵向 1.06× 膨胀并淡入镜片高光 (线性渐变 + 细描边), 松手后等水滴移动到
-    目标 tab 0.12 槽距内才回缩; 边缘 tab 位置夹取避免溢出玻璃胶囊.
-  - 选中项图标与文字经 `_DropletTabScale` 以 `SpringCurve(Springs.dropletFocus)`
-    弹到 1.1×, 取消选中时反向弹簧回落 (先轻微过冲再收束).
-  - 支持底栏横向拖动切换: 水滴按槽宽跟手移动, 拖动速度驱动拉伸, 松手按最近
-    tab 吸附并保留甩动速度 (`DragEndDetails.velocity`), 通过
-    `onDestinationSelected` 与主控制器 `setIndex` 同步; 点击仍走原
-    `GestureDetector` tap 路径.
-  - 所有目标项保留 `FloatingNavigationDestination` 选中态动画, 统一走
-    `MotionClock` / 减弱动效: 禁用或速度 0 时胶囊直接跳变, 选中项静态
-    1.1×, 不创建按压/形变 ticker. `_NavigateDestinationBuilder` 的选中动画
+  `GlassRadii.capsule`), 按 `liuran001/WeChat-LiquidGlass` 的
+  `DropletDragController` / `Spring` / `DropletPanel` / `LiquidGlassPanel`
+  逐项移植水滴选中动效:
+  - 引入 `lib/common/motion/damped_spring.dart` (`DampedSpring`), 精确复刻参考
+    的五个独立弹簧: `value` (阻尼比 1.0, 刚度 1000, 阈值 0.001, 单位为 tab
+    槽), `velocity` (0.5, 300, 0.01), `press` (1.0, 1000, 0.001), `scaleX`
+    (0.6, 250, 0.001) 与 `scaleY` (0.7, 250, 0.001); 半隐式欧拉积分子步
+    ≤ 1/240 s、单帧步长钳制 64 ms, 满足阈值时吸附目标并停表.
+  - 位置速度按参考采样: 仅在真实时间累计 ≥ 8 ms 时由 `value` 变化率采样,
+    除以 `max(1, tabCount - 1)` 归一为每 tab 每秒; 形变公式逐字对应参考
+    `scaleX = scaleXSpring / (1 - along)`、`scaleY = scaleYSpring *
+    (1 - across)`, 其中 `v = velocity.value / 10`, `along = clamp(v * 0.75,
+    ±0.2)`, `across = clamp(v * 0.25, ±0.2)`.
+  - 按下/切换/拖拽均驱动 `press = 1`, `scaleX = scaleY = 78 / 56 ≈ 1.393`;
+    按在 droplet 上才起按, 点击其它 tab 时由选中变化触发按压与镜片; 参考的
+    host 增长 (`grow = 1 + 8dp * p / barWidth`) 施加于底栏玻璃/真实 tab/
+    droplet 整体. 松手仅在 `value` 距目标进入 `max((N - 1) * 0.025, 0.001)`
+    后才把 press/scale 弹回 1/0 (Scale 弹簧欠阻尼收束).
+  - 横向拖拽用 `animateTo` 让 `value` 弹簧跟随手指, 不再直接 `jumpTo` 或注入
+    甩动速度; 松手取 `round(value.target)` 吸附并触发切换, 取消时回到当前选中.
+  - 视觉逐项还原参考: 静息 droplet 为槽宽 × 56 dp 圆角胶囊 (dark 白 10% /
+    light 黑 5%) 随 press 淡出; 按压时在 droplet 内依次合成 4 dp 背景模糊、
+    40% `surfaceContainer` 表面染色 + 3.1% 黑按压染色、清晰 1.1× 放大且以
+    选中图标/文字色绘制的全部 tab 副本 (每个 tab 绕自身中心缩放, 真实 tab 不再
+    缩放), 再经 `shaders/droplet_lens.frag` (`ImageFilter.shader` 绑定
+    `BackdropFilter`) 做圆角矩形 SDF 边缘折射 (band = 10dp * p, 位移
+    -14dp * p) 与 7 点光谱色散 (aberration 0.5) 及 1.5 饱和度; 着色器按
+    Flutter `ImageFilter.shader` 全屏 backdrop 坐标契约 (`u_size` 物理尺寸 /
+    `u_viewLogical` 逻辑尺寸, bar 原点由 `localToGlobal` 传入) 把 droplet 画在
+    屏幕正确位置. 另叠加 1 dp 白色高光描边 (12% * p)、内阴影 (15% * p) 与
+    底栏交互高光 (白色 6% * p 叠加、12% * p 半径 1.2×短边径向 bloom、深色
+    12% / 浅色 18% * p 描边). 无 Impeller shader 时回退到裁剪模糊 + 表面染色 +
+    放大副本.
+  - 所有目标项保留 `FloatingNavigationDestination` 选中态动画; `Ticker` 在
+    弹簧静止且无 pending release/drag 时停止. `MotionClock` 速度设置缩放物理
+    步长; 减弱动效/速度 0 时直接跳到选中位置, 无 ticker、无镜片与 host 膨胀,
+    拖动改为即时移动到最近 tab. `_NavigateDestinationBuilder` 的选中动画
     时长默认 420 ms 纳入时钟缩放.
 - `main/view.dart` 底栏显隐由 `AnimatedSlide` 改为 `SpringSlide` (弹簧, 保留
   动量), 减弱动效时静态定位.
@@ -293,31 +314,59 @@ Material 路径保持原样.
   `sponsor_block_pref_test` 4); 改动文件 `dart analyze` 无新增 error/warning
   (仅余既有 info).
 
-## 9. 第三轮: 微信式水滴底栏 (2026-12-17)
+## 9. 微信式水滴底栏 (WeChat-LiquidGlass 源码移植, 2026-12-17)
 
-- **实现**: `FloatingNavigationBar` 在既有滑块弹簧基础上补齐微信液态玻璃
-  底栏的 "玻璃滴" 选中动效: 独立形变弹簧 (`Springs.dropletStretch`), 双轴
-  按压膨胀弹簧 (`dropletPressX` / `dropletPressY`) 与镜片高光, 选中项 1.1×
-  回弹缩放 (`dropletFocus` + `SpringCurve`), 横向拖拽跟手/甩动吸附切换;
-  底栏外玻璃面与选中胶囊圆角统一改为 `GlassRadii.capsule`.
-- **测试**: `test/common/motion/floating_navigation_bar_test.dart` 新增 4 项
-  (选中项 1.1× 弹簧缩放, 按压膨胀/镜片高亮并在接近目标后释放, 横向拖动拉伸
-  与最近 tab 吸附, 减弱动效下选中缩放静态且无 ticker), 共 7 项通过;
-  `test/common/motion` 61 项全部通过. `flutter analyze` 改动文件 0 issue.
-  全量 `flutter test`: 118 passed, 2 项既有失败
-  (`test/utils/accounts/deleted_account_test.dart` 的 `GStorage.setting`
-  未初始化, 与本次改动无关).
+- **实现**: 依据 `liuran001/WeChat-LiquidGlass` 0.2.3 源码 (`DropletDragController`,
+  `Spring`, `DropletPanel`, `LiquidGlassPanel`, `LiquidGlassInstaller`) 重做
+  `FloatingNavigationBar`, 取代首版近似实现 (移除 `_DropletTabScale` 真实 tab
+  缩放与 `Springs.droplet*` 旧令牌):
+  - 新增 `lib/common/motion/damped_spring.dart` (参考 `Spring` 精确积分) 与
+    `test/common/motion/damped_spring_test.dart` (5 项: 临界阻尼无过冲,
+    欠阻尼过冲回摆, 换目标保留速度, 大步长钳制/子步稳定, snapTo 即停).
+  - `FloatingNavigationBar` 内部 `_DropletMotion` 驱动五个弹簧 (位置/速度/
+    按压/双轴缩放), 速度由 `value` 每 ≥ 8 ms 采样并以 tab 数归一; 位置欠阻尼
+    拉伸公式、78/56 = 1.393× 按压膨胀、8 dp / barWidth host 增长、2.5% 范围
+    释放阈值、拖拽弹簧跟随与最近 tab 吸附均与参考一致; 真实 tab 保持 1×.
+  - 视觉层重写: 静息槽宽胶囊 (dark 10% 白 / light 5% 黑) 随 press 淡出;
+    按压合成 4 dp 模糊 + 40% `surfaceContainer` + 3.1% 按下暗化 + 清晰 1.1×
+    放大且选中着色的全部 tab 副本, 再经新着色器 `shaders/droplet_lens.frag`
+    (SDF 边缘折射 10dp*p / -14dp*p、7 点色散 0.5、饱和度 1.5) 渲染; 叠加
+    1dp 白色高光 12%*p、内阴影 15%*p 与底栏 6%*p 白色 wash + 12%*p 径向
+    bloom + 深浅主题描边. `pubspec.yaml` 注册 shader; 非 Impeller 环境回退
+    为裁剪模糊 + 染色 + 放大副本. 着色器按 Impeller `ImageFilter.shader`
+    的 BackdropFilter 全屏物理坐标契约映射 (`u_size`/`u_viewLogical` +
+    `localToGlobal`), 修复首轮集成时的全屏错位与整屏输出.
+  - 减弱动效/速度 0 时无 ticker、无镜片、无 host 缩放, 拖动即时吸附; 正常
+    路径在弹簧静止且无 pending release/drag 时自动停表.
+- **测试与检查**:
+  - `test/common/motion/floating_navigation_bar_test.dart` 重写为 8 项: 静息
+    胶囊宽度/无镜片, 按住膨胀到 78/56 与 host 增长/镜片出现/释放复位, 非
+    droplet 处按下不触发, 点击切换的按压-位移-释放, 拖拽弹簧跟随与吸附,
+    减弱动效点击跳变无 ticker, 减弱动效拖拽即时吸附, 行进中 dispose 正常.
+  - `test/common/motion` 67/67 通过; 全量 `flutter test` 124 passed, 2 项既有
+    失败 (`test/utils/accounts/deleted_account_test.dart` 的 `GStorage.setting`
+    未初始化, 与本次改动无关); `flutter analyze` 改动文件 0 issue.
 - **真机构建与验证** (CPH2653, 正常包 `com.example.piliplus`, profile
-  `1.1.4-profile+5900`, `adb install -r` 原地覆盖, 未清设备日志, 动画缩放
-  1.0):
-  - WSL profile arm64 构建成功, APK sha256
-    `0007eba83e5623c8d5693f55789056fcbee021ab08fb748a1911017319410089`,
+  `1.1.4-profile+5900`, `adb install -r` 原地覆盖, 未清设备日志, 动画缩放 1.0):
+  - WSL profile arm64 构建成功, APK 76.5 MB, sha256
+    `7201069ff327ec3491346991f4e5a25461bcb7a43b960d420167dea83d426260`,
     复制到 `C:/Users/jnmjt/AppData/Local/Temp/motion-apk/PiliPlus_android_1.1.4-profile_arm64-v8a.apk`.
-  - 冷启动首页悬浮底栏正常, 选中项 1.1× 放大; 点击 `动态` / `我的` 切换正常;
-    `input swipe` 从 `首页` 拖到 `动态`: 拖动中页面保持原 tab (水滴跟随并
-    拉伸), 松手后吸附到 `动态`; 按住 `动态` (`input motionevent` DOWN) 截图
-    对比选中胶囊宽度由 86 dp 扩大至 92 dp 并淡入镜片高光.
-  - 截图存 `C:/Users/jnmjt/AppData/Local/Temp/motion-verify/` (`nav_home2.png`,
-    `nav_md.png`, `nav_mid.png`, `nav_afterdrag.png`, `nav_final.png`);
-    `logcat` 最近 800 行无 `E/flutter` / FATAL / AndroidRuntime; 应用最终停留
-    在首页 tab, 进程存活.
+  - 静息: 首页 droplet 为 83.3 dp 槽宽胶囊, 玻璃底栏正常.
+  - 按住首页 1 s (`input motionevent DOWN`): 水滴膨胀至约 116 × 78 dp
+    (含 host 1.031× 约 120 × 80 dp), 明显凸出底栏上下缘; 镜片内显示
+    磨砂 + 表面染色 + 1.1× 放大选中色副本, 高光/内阴影可见.
+  - `input swipe 386 3007 720 3007 1600` 从首页拖向动态: 中途截图 (v5b_drag_mid)
+    可见水滴跟手位移并横向拉伸, 边缘折射明显、左右下角 7 点色散彩虹边、镜片内
+    同时显示放大着色的首页/动态 tab 副本, 页面仍停留首页; 松手吸附到动态
+    (v5b_drag_end) 且页面切到动态.
+  - `input tap 1053 3007` 从动态切到我的: 切换瞬间/接近落位仍处于按压镜片
+    状态 (v5b_tap_mid), 落位后镜片收回、静息胶囊停在我的 (v5b_tap_end);
+    随后点首页恢复 (v5b_final).
+  - 截图存 `C:/Users/jnmjt/AppData/Local/Temp/motion-verify/` (`v5b_rest.png`,
+    `v5b_press.png`, `v5b_drag_mid.png`, `v5b_drag_end.png`, `v5b_tap_mid.png`,
+    `v5b_tap_end.png`, `v5b_final.png` 及对应 `*_crop.png`); `logcat` 最近
+    800 行无 `E/flutter` / FATAL EXCEPTION / AndroidRuntime / 着色器报错;
+    应用最终停留在首页 tab, 进程存活.
+- **备注**: 用户设备 Hive 设置 `floatingNavBar=true`, `enableMYBar=false`,
+  `enableGlassEffect=true`, `glassMotionScale=1.5` (默认参考节奏). 非悬浮底栏
+  (MD3 `NavigationBar` / 旧 `BottomNavigationBar`) 未改动, 仍是 Material 原动画.

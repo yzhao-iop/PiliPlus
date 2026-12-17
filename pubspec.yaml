@@ -268,6 +268,9 @@ flutter_native_splash:
 flutter:
   uses-material-design: true
 
+  shaders:
+    - shaders/droplet_lens.frag
+
   assets:
     - path: assets/images/
     - path: assets/images/logo/

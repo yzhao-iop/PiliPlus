@@ -86,19 +86,6 @@ abstract final class Springs {
   /// Bottom navigation lens and tab indicator travel.
   static const dock = MotionSpring(Duration(milliseconds: 420), 0.32);
 
-  /// Dock droplet travel deformation: lags the capsule's velocity and keeps
-  /// wobbling slightly after the capsule lands.
-  static const dropletStretch = MotionSpring(Duration(milliseconds: 520), 0.5);
-
-  /// Dock droplet press swell along the travel axis.
-  static const dropletPressX = MotionSpring(Duration(milliseconds: 420), 0.4);
-
-  /// Dock droplet press swell across the bar.
-  static const dropletPressY = MotionSpring(Duration(milliseconds: 380), 0.3);
-
-  /// Focused dock tab icon/label pop.
-  static const dropletFocus = MotionSpring(Duration(milliseconds: 420), 0.4);
-
   /// Page push/pop: critically damped so a full-screen surface never bounces
   /// against the screen edge.
   static const page = MotionSpring(Duration(milliseconds: 450), 0.0);
