@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/motion/springs.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart' show GlassEffect;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart' show PredictiveBackEvent;
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
@@ -33,7 +34,7 @@ class MotionPageRoute<T> extends GetPageRoute<T> {
     super.middlewares,
   });
 
-  static const Duration _popNominal = Duration(milliseconds: 240);
+  static const Duration _popNominal = Duration(milliseconds: 300);
 
   bool _popGestureActive = false;
 
@@ -123,6 +124,7 @@ class MotionPageRoute<T> extends GetPageRoute<T> {
       return child;
     }
     return GlassSpringPageTransition(
+      route: this,
       primaryAnimation: animation,
       secondaryAnimation: secondaryAnimation,
       controller: controller,
@@ -149,6 +151,7 @@ class GlassSpringPageTransitionsBuilder extends PageTransitionsBuilder {
   ) {
     if (isMotionDisabled(context)) return child;
     return GlassSpringPageTransition(
+      route: route,
       primaryAnimation: animation,
       secondaryAnimation: secondaryAnimation,
       child: child,
@@ -163,6 +166,7 @@ class GlassSpringPageTransition extends StatefulWidget {
     required this.primaryAnimation,
     required this.secondaryAnimation,
     required this.child,
+    this.route,
     this.controller,
     this.canStartEdgePop,
     this.onGestureActiveChanged,
@@ -173,6 +177,14 @@ class GlassSpringPageTransition extends StatefulWidget {
   final Animation<double> primaryAnimation;
   final Animation<double> secondaryAnimation;
   final Widget child;
+
+  /// The owning route for Android predictive back on Android 13+.
+  ///
+  /// When set, this transition registers a [WidgetsBindingObserver] so the
+  /// system back gesture drives the route controller directly and the
+  /// destination page is revealed under the finger; releasing past the system
+  /// threshold commits, releasing short of it springs back.
+  final PageRoute<dynamic>? route;
 
   /// Route controller, needed only for the edge-back gesture.
   final AnimationController? controller;
@@ -188,7 +200,8 @@ class GlassSpringPageTransition extends StatefulWidget {
       _GlassSpringPageTransitionState();
 }
 
-class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition> {
+class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
+    with WidgetsBindingObserver {
   static final Curve _curve = MotionCurves.page;
 
   late final Listenable _animations = Listenable.merge([
@@ -199,11 +212,89 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition> {
   bool _gestureControlled = false;
   double _dragWidth = 1.0;
   int _gestureSession = 0;
+  AnimationStatusListener? _predictiveStopListener;
+
+  bool get _handlesPredictiveBack {
+    final route = widget.route;
+    return route != null && route.isCurrent && route.popGestureEnabled;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.route != null) {
+      WidgetsBinding.instance.addObserver(this);
+    }
+  }
 
   @override
   void dispose() {
+    if (widget.route != null) {
+      WidgetsBinding.instance.removeObserver(this);
+    }
+    final stopListener = _predictiveStopListener;
+    if (stopListener != null) {
+      widget.primaryAnimation.removeStatusListener(stopListener);
+      _predictiveStopListener = null;
+    }
     _gestureSession++;
     super.dispose();
+  }
+
+  @override
+  bool handleStartBackGesture(PredictiveBackEvent backEvent) {
+    if (backEvent.isButtonEvent || !_handlesPredictiveBack) return false;
+    widget.route!.handleStartBackGesture(progress: 1.0 - backEvent.progress);
+    return true;
+  }
+
+  @override
+  void handleUpdateBackGestureProgress(PredictiveBackEvent backEvent) {
+    widget.route?.handleUpdateBackGestureProgress(
+      progress: 1.0 - backEvent.progress,
+    );
+  }
+
+  @override
+  void handleCancelBackGesture() {
+    widget.route?.handleCancelBackGesture();
+  }
+
+  @override
+  void handleCommitBackGesture() {
+    final route = widget.route;
+    if (route == null) return;
+    if (!route.isCurrent) {
+      route.handleCommitBackGesture();
+      return;
+    }
+    final navigator = route.navigator;
+    if (navigator == null) return;
+    // Flutter's default commit restarts reverse() from the upper bound, which
+    // snaps a partially dragged page back to fully open before animating it
+    // out. Pop from the current value instead so the page continues smoothly
+    // from the finger position, and release the user gesture once it settles.
+    navigator.pop();
+    final stopListener = _predictiveStopListener;
+    if (stopListener != null) {
+      widget.primaryAnimation.removeStatusListener(stopListener);
+    }
+    void onStatus(AnimationStatus status) {
+      if (status != AnimationStatus.dismissed) return;
+      widget.primaryAnimation.removeStatusListener(onStatus);
+      if (identical(_predictiveStopListener, onStatus)) {
+        _predictiveStopListener = null;
+      }
+      navigator.didStopUserGesture();
+    }
+
+    _predictiveStopListener = onStatus;
+    widget.primaryAnimation.addStatusListener(onStatus);
+    if (!widget.primaryAnimation.isAnimating) {
+      widget.primaryAnimation.removeStatusListener(onStatus);
+      _predictiveStopListener = null;
+      navigator.didStopUserGesture();
+    }
   }
 
   bool get _edgeEnabled =>
@@ -272,10 +363,13 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition> {
   Widget _buildContent(BuildContext context, Widget? child) {
     final rawPrimary = widget.primaryAnimation.value;
     final rawSecondary = widget.secondaryAnimation.value;
-    final primary = _gestureControlled
-        ? rawPrimary
-        : _curve.transform(rawPrimary);
-    final secondary = _curve.transform(rawSecondary);
+    // Predictive back and the in-app edge drag hand the finger position
+    // straight to the route controller, so the pages must follow it linearly
+    // instead of running the spring curve on top of the gesture.
+    final linear =
+        _gestureControlled || (widget.route?.popGestureInProgress ?? false);
+    final primary = linear ? rawPrimary : _curve.transform(rawPrimary);
+    final secondary = linear ? rawSecondary : _curve.transform(rawSecondary);
     final scrimAlpha = (0.18 * secondary).clamp(0.0, 0.18);
     return Stack(
       fit: StackFit.passthrough,

@@ -28,10 +28,10 @@ Material 路径保持原样.
 
 - 玻璃启用、`Pref.pageTransition` 为默认 `Transition.native` 且非
   iOS/macOS/Fuchsia 时, 入栈页面从右侧滑入 (`MotionCurves.page`, 临界阻尼
-  不撞边), 旧页面向左退让 `28%` 并叠加最多 `18%` 黑色遮罩; 入栈时长 300 ms
-  (与 GetX 默认一致), 退场 240 ms (比默认更快, 返回不生硬等待), 均受
-  `MotionClock` 缩放. 其它 `Pref.pageTransition` 选项、玻璃关闭路径、
-  桌面/iOS 路径继续走 GetX 原有 transition 分支.
+  不撞边), 旧页面向左退让 `28%` 并叠加最多 `18%` 黑色遮罩; 入栈与退场均为
+  300 ms (与 GetX 默认一致, 返回不再额外加速或拖慢), 均受 `MotionClock` 缩放.
+  其它 `Pref.pageTransition` 选项、玻璃关闭路径、桌面/iOS 路径继续走 GetX
+  原有 transition 分支.
 - 兼容 GetX: 不修改 GetX 源码. `MyApp.build` 通过 `MotionRouter.install` 把
   `Routes.getPages` 装入 GetX 路由树, `GetMaterialApp` 传入 `getPages: null`
   并接管 `onGenerateRoute` / `onGenerateInitialRoutes`; 内部复用 GetX 的
@@ -44,14 +44,21 @@ Material 路径保持原样.
   驱动路由 controller, 松手值 < 55% 或右滑速度 > 650 px/s 触发 pop, 否则用
   `Springs.page` (300 ms) 带速度弹回. 收尾使用会话号避免组件销毁后回调.
 - 模态/发布页/图库 (非 GetX `PageRoute`): `PublishRoute` (300 ms),
-  `HeroDialogRoute` (进入 300 ms / 返回 240 ms) 在玻璃启用时使用
+  `HeroDialogRoute` (进入 300 ms / 返回 300 ms) 在玻璃启用时使用
   `MotionCurves.sheet`/`MotionCurves.smooth` 与 `MotionClock` 时长; 玻璃关闭
-  时保持原时长与曲线. 窗口类转场统一回到或快于原 stock 节奏, 只有底栏水滴
+  时保持原时长与曲线. 窗口类转场统一保持 stock 300 ms 节奏, 只有底栏水滴
   与底栏退场使用较慢的软弹簧.
-- 系统预测性返回 (Android Predictive Back): 清单当前为
-  `android:enableOnBackInvokedCallback="false"`. 开启它需要重做全部返回处理
-  到 `OnBackInvokedCallback` 并验证平台合成动画, 风险高且不属于本次视觉
-  改造, 故未启用; 自定义边缘返回手势不依赖该开关. 后续可单独评估.
+- Android 预测性返回 (Predictive Back): `AndroidManifest.xml` 开启
+  `android:enableOnBackInvokedCallback="true"`. `GlassSpringPageTransition`
+  传入所属 `PageRoute` 并注册 `WidgetsBindingObserver`, 处理系统
+  `flutter/backgesture` 的 `startBackGesture` / `updateBackGestureProgress` /
+  `cancelBackGesture` / `commitBackGesture`: 手势期间直接把 `1 - progress`
+  写入路由 controller 并线性跟手 (不叠加弹簧曲线), 当前页右滑同时下层目标页
+  随 `secondaryAnimation` 视差/遮罩淡出而显露, 即返回时可见将要返回的界面;
+  取消时 `forward()` 弹回, 提交时从当前进度直接 `navigator.pop()` 并从手指位置
+  连续退场 (覆盖 Flutter 默认 `reverse(from: upperBound)` 会导致的瞬间跳回).
+  系统返回键 (`isButtonEvent`) 不拦截, 走普通 pop. 玻璃关闭路径与其它 route
+  仍按原路径.
 
 ### 2.2 按压回弹
 
@@ -140,9 +147,9 @@ Material 路径保持原样.
   用 `SpringFollower` 以弹簧追随 `barOffset / Style.topBarHeight`, 隐藏方向用
   `Springs.dockHide`、回退方向用 `Springs.dock`, 输出钳制在 `[0, 1]` 避免回弹
   越过停靠位, 减弱动效时仍直接定位无 ticker.
-- `GlassTabBar`: 点击切换改用 `SpringCurve.smooth` + `Springs.snappy.duration`
-  (220 ms, 快于原 300 ms) 并按 `MotionClock` 缩放; 拖拽切页仍由
-  `TabController` 驱动, 指示条拉伸逻辑保留; 减弱动效直接设 index.
+- `GlassTabBar`: 点击切换改用 `SpringCurve.smooth` + `Springs.page.duration`
+  (300 ms, 恢复原 TabController 默认节奏) 并按 `MotionClock` 缩放; 拖拽切页
+  仍由 `TabController` 驱动, 指示条拉伸逻辑保留; 减弱动效直接设 index.
 - `RefreshIndicator_`: 减弱动效时不播收回动画, 初始化时长按 `MotionClock` 缩放.
 
 ### 2.5 弹层 / 对话框 / 底部面板
@@ -408,11 +415,11 @@ Material 路径保持原样.
 
 - **重新划分动效策略 (窗口恢复快速)**: 较慢的软弹簧只保留在底栏水滴释放与底栏退场;
   上一版把页面/弹层转场整体拉长导致返回与各类窗口切换变慢, 现统一回到 stock
-  节奏或更快: `Springs.page` / `Springs.sheet` / `Springs.hero` 由 450/420/420 ms
-  改为 300 ms; `MotionPageRoute` 入栈 300 ms (GetX 默认), 返回 240 ms (原 380);
-  `HeroDialogRoute` 进入 300 / 返回 240 ms (原 420); `glass_dialog` 与
-  `PublishRoute` 300 ms (原 420); `glass_bottom_sheet` 进入 300 / 退出 220 ms
-  (原 420 / 300); `GlassTabBar` 点击切换 220 ms (`Springs.snappy`, 原 380);
+  300 ms 节奏: `Springs.page` / `Springs.sheet` / `Springs.hero` 由 450/420/420 ms
+  改为 300 ms; `MotionPageRoute` 入栈 300 ms / 返回 300 ms (原 450/380, 曾短暂改
+  240 ms 后按反馈回调); `HeroDialogRoute` 300/300 ms (原 420/240); `glass_dialog`
+  与 `PublishRoute` 300 ms (原 420); `glass_bottom_sheet` 进入 300 / 退出 220 ms
+  (原 420 / 300); `GlassTabBar` 点击切换 300 ms (原 380, 曾短暂 220 ms 后回调);
   边缘拖拽取消弹回 300 ms. 减弱动效与 `MotionClock` 缩放保持不变.
 
 - **背景纯色化**: `GlassAmbientBackground` 去掉顶部 primary → canvas → 底部
@@ -450,8 +457,9 @@ Material 路径保持原样.
   `spring_slide_test.dart` 新增 `hideSpring` 显隐速度对比与
   `SpringFractionalTranslation` 滚动跟随/部分偏移收敛/减弱动效静态定位/中途
   dispose 测试.
-- `test/common/motion` 72/72 通过 (新增窗口 300 ms 节奏与底栏软退场对比回归测试);
-  全量 `flutter test --no-pub` 129 passed, 2 项既有失败
+- `test/common/motion` 73/73 通过 (新增窗口 300 ms 节奏与底栏软退场对比、预测性
+  返回手势跟手/显示目标页/取消/平滑提交测试); 全量 `flutter test --no-pub`
+  130 passed, 2 项既有失败
   (`test/utils/accounts/deleted_account_test.dart` 的 `GStorage.setting`
   未初始化, 与本次改动无关); `flutter analyze --no-pub` 改动目录 0 issue; 已恢复
   被 WSL pub 改动的 `pubspec.lock`.
@@ -480,10 +488,9 @@ Material 路径保持原样.
   `hide_sheet2.png`. 验证后已恢复设备 night mode 为 `custom_schedule` (亮色),
   应用停留首页顶部, 进程存活; logcat 最近 1000 行无 `E/flutter` / FATAL /
   AndroidRuntime / 着色器报错.
-- 窗口切换回归 (build11): 1440x3168 录屏逐帧测量首页卡片→视频页入栈过渡约 257 ms
-  (300 ms 窗口), `KEYCODE_BACK` 返回约 224 ms (240 ms 窗口), 与 GetX 默认
-  300 ms 持平或更快 (调整前约 450 / 380 ms); 录屏抽帧见
-  `C:/Users/jnmjt/AppData/Local/Temp/motion-verify/v8/win_frames/`; 返回后应用
+- 窗口切换回归 (build11/build12): 1440x3168 录屏逐帧测量首页卡片→视频页入栈过渡
+  约 257 ms (300 ms 窗口); build11 曾把返回设为 240 ms (实测 224 ms), 按用户
+  "返回不必更快, 之前合适" 反馈在 build12 回调为与入栈一致的 300 ms; 返回后应用
   停留首页, 进程存活, 设备 night mode 保持 `custom_schedule`.
 - GlassPerfProbe (优化后单着色器版本, 120 Hz): 动态页按压保持/取消循环 28 次
   raster p50 3.5 / p90 4.3 / p99 5.4 / max 6.7 ms, over8.3 ms 0% (ui 1.5/2.5/
@@ -491,4 +498,54 @@ Material 路径保持原样.
   较重时按压 ~9.2 ms p50, 与首页滚动基线 (p50 4.5 / p90 8.8 ms, over8.3 14.2%)
   一致, 属底栏镜片额外背景通道对滚动列表的固有开销, 未进一步降质优化.
   (`input motionevent CANCEL` 用于按压循环, 避免选中 tab 抬起触发刷新.)
+
+## 11. Android 预测性返回与返回时长回调 (2026-12-17)
+
+- **用户反馈**: 询问能否使用 Google 当前规定的返回方案 (手势返回过程中显示将要
+  返回的界面, 即 Android Predictive Back), 并指出返回不应比之前更快, 之前的
+  速度是合适的.
+- **实现**:
+  - `android/app/src/main/AndroidManifest.xml`: `enableOnBackInvokedCallback`
+    由 `false` 改为 `true`, 接入系统 `flutter/backgesture` 预测性返回通道.
+  - `GlassSpringPageTransition` 新增 `route` 参数 (`MotionPageRoute` 传 `this`,
+    `GlassSpringPageTransitionsBuilder` 传 `route`), State 混入
+    `WidgetsBindingObserver`, 实现 `handleStartBackGesture` /
+    `handleUpdateBackGestureProgress` / `handleCancelBackGesture` /
+    `handleCommitBackGesture`: 仅当事件非按键 (`!backEvent.isButtonEvent`) 且
+    `route.isCurrent && route.popGestureEnabled` 时接管, 把手势进度
+    `1 - progress` 写入路由 controller; 手势与提交/取消期间改用原始线性进度
+    (不叠加 `MotionCurves.page`), 当前页跟手右移并露出下层目标页 (下层按原始
+    `secondaryAnimation` 视差与遮罩淡出), 取消时弹回, 提交时从当前进度直接
+    `navigator.pop()` 并在动画 dismissed 后 `navigator.didStopUserGesture()`,
+    避免 Flutter 默认 `reverse(from: upperBound)` 在松手瞬间把页面跳回全开;
+    系统返回键事件不拦截, 走普通 pop.
+  - 返回时长回调: `MotionPageRoute._popNominal` 240→300 ms,
+    `HeroDialogRoute.reverseTransitionDuration` 240→300 ms (与进入一致),
+    `GlassTabBar` 点击切换 220→300 ms (`Springs.page.duration`, 恢复原
+    TabController 默认节奏); 窗口类转场统一为 300 ms stock 节奏.
+- **测试**:
+  - `test/common/motion/page_transition_test.dart` 新增预测性返回测试: 推送
+    第二页后经 `flutter/backgesture` 发送 `startBackGesture` +
+    `updateBackGestureProgress(0.4)`, 断言目标页可见且当前页按原始进度线性位移
+    0.4; 发送 `cancelBackGesture` 弹回; 再拖到 0.7 发送 `commitBackGesture`,
+    断言 16 ms 后位移继续 >0.7 (无回跳) 并最终 pop 到目标页.
+  - `test/common/motion` 73/73; 全量 130 passed / 2 项既有失败
+    (`deleted_account_test.dart`); analyze 改动文件 0 issue.
+- **构建与真机**:
+  - WSL profile arm64 构建成功 (build12, 预测性返回): 76,538,422 B, sha256
+    `dce65d747cc41af759378873552ff927ab505878da0dd8eabc6f8e0c9c08a419`,
+    已复制到 `C:/Users/jnmjt/AppData/Local/Temp/motion-apk/PiliPlus_android_1.1.4-profile_arm64-v8a.apk`.
+  - 设备无线 ADB 旧 serial 离线后, 按用户提供端口 42943 扫描局域网找到
+    `192.168.100.128:42943` 并 `adb connect`; build12 `adb install -r` 成功,
+    启动 `com.example.piliplus/.MainActivity` (pid 24148), 手势导航 (`navigation_mode=2`),
+    动画缩放 1.0, night mode 保持 `custom_schedule`.
+  - 真机预测性返回: 首页点击首个视频卡片进入视频页, 全分辨率录屏 (1440x3168,
+    `screenrecord --bit-rate 12M`) 配合 `input swipe 2 1600 1300 1600 1200`
+    从左边框返回, 录屏抽帧可见视频页按手势进度跟手右移, 左侧露出下层首页卡片
+    列表 (下层视差与遮罩), 松手提交后平滑完成返回并停在首页; 短滑
+    `input swipe 2 1600 160 1600 500` 未过阈值时同样先显示目标页预览, 松手后
+    弹回视频页且状态完整; `KEYCODE_BACK` 正常 pop 回首页.
+  - logcat 最近 4000 行无 E/flutter/FATAL/AndroidRuntime/shader 错误; 未清空
+    设备日志; 临时录屏 `/sdcard/rec_pb*.mp4` 已删除; 设备停留在首页, 应用进程
+    存活; 未推送远程.
 

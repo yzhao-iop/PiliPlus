@@ -1,9 +1,54 @@
 import 'package:PiliPlus/common/motion/page_transition.dart';
 import 'package:PiliPlus/common/motion/springs.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart' show GlassEffect;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+
+class _PredictiveRoute extends PageRoute<void> {
+  _PredictiveRoute({required this.builder})
+    : super(settings: const RouteSettings());
+
+  final WidgetBuilder builder;
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 300);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 300);
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  String? get barrierLabel => null;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) => builder(context);
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return GlassSpringPageTransition(
+      route: this,
+      primaryAnimation: animation,
+      secondaryAnimation: secondaryAnimation,
+      child: child,
+    );
+  }
+}
 
 class _TransitionHost extends StatefulWidget {
   const _TransitionHost({
@@ -15,7 +60,8 @@ class _TransitionHost extends StatefulWidget {
   final Widget Function(
     AnimationController controller,
     Animation<double> secondary,
-  ) child;
+  )
+  child;
   final double initialValue;
   final double? secondaryValue;
 
@@ -64,7 +110,8 @@ Widget _transition({
   required Widget Function(
     AnimationController controller,
     Animation<double> secondary,
-  ) child,
+  )
+  child,
 }) {
   return MediaQuery(
     data: MediaQueryData(
@@ -92,8 +139,14 @@ void main() {
   group('MotionRouter', () {
     test('installs pages once and resolves MotionPageRoutes', () {
       final pages = [
-        GetPage(name: '/a', page: () => const SizedBox(key: ValueKey('a'))),
-        GetPage(name: '/b', page: () => const SizedBox(key: ValueKey('b'))),
+        GetPage(
+          name: '/a',
+          page: () => const SizedBox(key: ValueKey('a')),
+        ),
+        GetPage(
+          name: '/b',
+          page: () => const SizedBox(key: ValueKey('b')),
+        ),
       ];
       MotionRouter.install(pages);
       final installed = Get.routeTree.routes.length;
@@ -145,8 +198,9 @@ void main() {
   });
 
   group('GlassSpringPageTransition', () {
-    testWidgets('translates on the spring curve and draws the scrim',
-        (tester) async {
+    testWidgets('translates on the spring curve and draws the scrim', (
+      tester,
+    ) async {
       late AnimationController controller;
       await tester.pumpWidget(
         _transition(
@@ -184,8 +238,9 @@ void main() {
       );
     });
 
-    testWidgets('outgoing page recedes and dims from secondary animation',
-        (tester) async {
+    testWidgets('outgoing page recedes and dims from secondary animation', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _transition(
           initialValue: 1,
@@ -211,8 +266,9 @@ void main() {
       );
     });
 
-    testWidgets('edge drag past threshold pops and rejects inner starts',
-        (tester) async {
+    testWidgets('edge drag past threshold pops and rejects inner starts', (
+      tester,
+    ) async {
       late AnimationController controller;
       var pops = 0;
       final active = <bool>[];
@@ -260,8 +316,9 @@ void main() {
       expect(pops, 1);
     });
 
-    testWidgets('short shared edge drag settles back on the spring',
-        (tester) async {
+    testWidgets('short shared edge drag settles back on the spring', (
+      tester,
+    ) async {
       late AnimationController controller;
       var pops = 0;
       final active = <bool>[];
@@ -307,8 +364,9 @@ void main() {
       expect(active.last, isFalse);
     });
 
-    testWidgets('returns the child directly under reduced motion',
-        (tester) async {
+    testWidgets('returns the child directly under reduced motion', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _transition(
           initialValue: .5,
@@ -359,6 +417,113 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets(
+      'predictive back drives the route and reveals the destination',
+      (
+        tester,
+      ) async {
+        final navigatorKey = GlobalKey<NavigatorState>();
+        const codec = StandardMethodCodec();
+        Future<void> sendBack(
+          String method, [
+          Map<String, Object?>? args,
+        ]) async {
+          final data = codec.encodeMethodCall(MethodCall(method, args));
+          await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+            'flutter/backgesture',
+            data,
+            (_) {},
+          );
+          await tester.pump();
+        }
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(size: Size(800, 600)),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Navigator(
+                key: navigatorKey,
+                onGenerateRoute: (_) => _PredictiveRoute(
+                  builder: (_) => const Text('page a'),
+                ),
+              ),
+            ),
+          ),
+        );
+        navigatorKey.currentState!.push(
+          _PredictiveRoute(builder: (_) => const Text('page b')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('page b'), findsOneWidget);
+        expect(find.text('page a'), findsNothing);
+
+        // Start and drag the system back gesture to 40 %.
+        await sendBack('startBackGesture', <String, Object?>{
+          'touchOffset': <double>[5.0, 300.0],
+          'progress': 0.0,
+          'swipeEdge': 0,
+        });
+        await sendBack('updateBackGestureProgress', <String, Object?>{
+          'x': 100.0,
+          'y': 300.0,
+          'progress': 0.4,
+          'swipeEdge': 0,
+        });
+        // The destination page appears under the finger and the top page
+        // follows the raw gesture progress linearly (no spring curve on top).
+        expect(find.text('page a'), findsOneWidget);
+        final topTranslation = tester
+            .widgetList<FractionalTranslation>(
+              find.ancestor(
+                of: find.text('page b'),
+                matching: find.byType(FractionalTranslation),
+              ),
+            )
+            .first
+            .translation;
+        expect(topTranslation.dx, closeTo(0.4, 1e-6));
+
+        // Releasing short of the system threshold cancels and restores page b.
+        await sendBack('cancelBackGesture');
+        await tester.pumpAndSettle();
+        expect(find.text('page b'), findsOneWidget);
+        expect(find.text('page a'), findsNothing);
+
+        // Dragging far enough and releasing commits the pop.
+        await sendBack('startBackGesture', <String, Object?>{
+          'touchOffset': <double>[5.0, 300.0],
+          'progress': 0.0,
+          'swipeEdge': 0,
+        });
+        await sendBack('updateBackGestureProgress', <String, Object?>{
+          'x': 600.0,
+          'y': 300.0,
+          'progress': 0.7,
+          'swipeEdge': 0,
+        });
+        double pageBTranslation() => tester
+            .widgetList<FractionalTranslation>(
+              find.ancestor(
+                of: find.text('page b'),
+                matching: find.byType(FractionalTranslation),
+              ),
+            )
+            .first
+            .translation
+            .dx;
+        expect(pageBTranslation(), closeTo(0.7, 1e-6));
+        await sendBack('commitBackGesture');
+        await tester.pump(const Duration(milliseconds: 16));
+        // Commit continues from the finger position instead of snapping back
+        // to the fully-open page first.
+        expect(pageBTranslation(), greaterThan(0.7));
+        await tester.pumpAndSettle();
+        expect(find.text('page a'), findsOneWidget);
+        expect(find.text('page b'), findsNothing);
+      },
+    );
+
     testWidgets('builder honours reduced motion', (tester) async {
       late BuildContext normalContext;
       late BuildContext reducedContext;
@@ -404,14 +569,14 @@ void main() {
       );
       expect(normal, isA<GlassSpringPageTransition>());
 
-      final reduced =
-          const GlassSpringPageTransitionsBuilder().buildTransitions(
-        route,
-        reducedContext,
-        kAlwaysCompleteAnimation,
-        kAlwaysDismissedAnimation,
-        child,
-      );
+      final reduced = const GlassSpringPageTransitionsBuilder()
+          .buildTransitions(
+            route,
+            reducedContext,
+            kAlwaysCompleteAnimation,
+            kAlwaysDismissedAnimation,
+            child,
+          );
       expect(reduced, same(child));
     });
   });
