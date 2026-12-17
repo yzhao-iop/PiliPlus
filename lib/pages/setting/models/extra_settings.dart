@@ -360,11 +360,11 @@ List<SettingsModel> get extraSettings => [
   ),
   if (Platform.isAndroid)
     SwitchModel(
-      title: 'Rust 网络内核 (实验)',
-      subtitle: '使用 Rust 传输层，自动协商 HTTP/2 并在后台解压；切换立即生效，禁用 SSL 验证时回退旧栈',
+      title: 'Rust 网络内核',
+      subtitle: '默认使用 Rust 传输层，自动协商 HTTP/2 并在后台解压；切换立即生效，禁用 SSL 验证时回退旧栈',
       leading: const Icon(Icons.memory),
       setKey: SettingBoxKey.enableRustNet,
-      defaultVal: false,
+      defaultVal: true,
       onChanged: (_) => Request.reloadAdapter(),
     ),
   const SwitchModel(

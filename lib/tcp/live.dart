@@ -145,12 +145,18 @@ class LiveMessageStream {
   String streamToken;
   int roomId, uid;
   List<String> servers;
+  final void Function()? onClosed;
+  final void Function()? onReady;
+  final bool quiet;
   final List<void Function(dynamic obj)> _eventListeners = [];
   LiveMessageStream({
     required this.streamToken,
     required this.roomId,
     required this.uid,
     required this.servers,
+    this.onClosed,
+    this.onReady,
+    this.quiet = false,
   });
 
   static final _zlib = ZLibDecoder();
@@ -203,13 +209,23 @@ class LiveMessageStream {
       //   ..d('$logTag ===> 发送认证包');
       _socketSubscription = _channel?.stream.listen(
         onData,
-        onDone: close,
-        onError: (_) => close(),
+        onDone: _handleSocketClosed,
+        onError: (_) => _handleSocketClosed(),
       );
       _channel?.sink.add(authPackage.marshal());
+      onReady?.call();
     } catch (e) {
-      SmartDialog.showToast("弹幕地址链接失败: $e");
+      if (!quiet) {
+        SmartDialog.showToast("弹幕地址链接失败: $e");
+      }
+      _handleSocketClosed();
     }
+  }
+
+  void _handleSocketClosed() {
+    if (!_active) return;
+    close();
+    onClosed?.call();
   }
 
   @pragma('vm:notify-debugger-on-exception')
@@ -265,6 +281,7 @@ class LiveMessageStream {
         _channel?.sink.add(package.marshal());
       } catch (_) {
         timer.cancel();
+        _handleSocketClosed();
       }
       heartBeatCount++;
     });

@@ -2,6 +2,7 @@ import 'package:PiliPlus/http/live.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/live/live_info_by_user/shield_user_list.dart';
 import 'package:PiliPlus/pages/live_room/controller.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,48 +24,76 @@ class LiveDmBlockController extends GetxController
 
   late final TabController tabController;
 
-  bool _isLoaded = false;
-  final RxList<String> keywordList = <String>[].obs;
-  final RxList<ShieldUserList> shieldUserList = <ShieldUserList>[].obs;
+  final RxList<String> _localKeywordList = <String>[].obs;
+  final RxList<ShieldUserList> _localShieldUserList = <ShieldUserList>[].obs;
+
+  /// Shared live-room rule lists when opened from a live room; the room
+  /// controller updates them immediately so blocking takes effect without
+  /// closing this page.
+  RxList<String> get keywordList =>
+      _controller?.blockKeywords ?? _localKeywordList;
+  RxList<ShieldUserList> get shieldUserList =>
+      _controller?.shieldUsers ?? _localShieldUserList;
 
   Future<void> queryData() async {
     final res = await LiveHttp.getLiveInfoByUser(roomId);
     if (res case Success(:final response)) {
-      _isLoaded = true;
       final shieldInfo = response.shieldInfo;
-      if (shieldInfo == null) return;
-      if (shieldInfo.keywordList case final list? when list.isNotEmpty) {
-        keywordList.addAll(list);
-      }
-      if (shieldInfo.shieldUserList case final list? when list.isNotEmpty) {
-        shieldUserList.addAll(list);
+      final keywords = shieldInfo?.keywordList ?? const <String>[];
+      final users = shieldInfo?.shieldUserList ?? const <ShieldUserList>[];
+      final room = _controller;
+      if (room != null) {
+        room
+          ..updateBlockRules(keywords, users)
+          ..pruneBlockedMessages();
+      } else {
+        _localKeywordList.assignAll(keywords);
+        _localShieldUserList.assignAll(users);
       }
     } else {
       res.toast();
     }
   }
 
-  void _updateLiveRoomRules() {
-    if (_isLoaded && _controller != null) {
-      _controller!.updateBlockRules(
-        keywordList.rawValue,
-        shieldUserList.map((e) => e.uid),
-      );
-    }
-    _controller = null;
-  }
-
   Future<void> addShieldKeyword(bool isKeyword, String value) async {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      SmartDialog.showToast(isKeyword ? '请输入屏蔽关键词' : '请输入 UID');
+      return;
+    }
+    final room = _controller;
+    if (room != null) {
+      if (isKeyword) {
+        await room.addBlockKeyword(trimmed);
+      } else {
+        final uid = int.tryParse(trimmed);
+        if (uid == null || uid <= 0) {
+          SmartDialog.showToast('请输入正确的 UID');
+          return;
+        }
+        await room.blockUser(uid: uid, uname: '');
+      }
+      return;
+    }
     if (isKeyword) {
-      final res = await LiveHttp.addShieldKeyword(keyword: value);
+      if (keywordList.contains(trimmed)) {
+        SmartDialog.showToast('该关键词已在屏蔽列表中');
+        return;
+      }
+      final res = await LiveHttp.addShieldKeyword(keyword: trimmed);
       if (res.isSuccess) {
-        keywordList.insert(0, value);
+        keywordList.insert(0, trimmed);
       } else {
         res.toast();
       }
     } else {
+      final uid = int.tryParse(trimmed);
+      if (uid == null || uid <= 0) {
+        SmartDialog.showToast('请输入正确的 UID');
+        return;
+      }
       final res = await LiveHttp.liveShieldUser(
-        uid: value,
+        uid: uid,
         roomid: roomId,
         type: 1,
       );
@@ -78,30 +107,39 @@ class LiveDmBlockController extends GetxController
 
   Future<void> onRemove(int index, Object item) async {
     assert(item is ShieldUserList || item is String);
+    final room = _controller;
     if (item is ShieldUserList) {
-      final res = await LiveHttp.liveShieldUser(
-        uid: item.uid,
-        roomid: roomId,
-        type: 0,
-      );
-      if (res.isSuccess) {
-        shieldUserList.removeAt(index);
+      if (room != null) {
+        await room.unshieldUser(item);
       } else {
-        res.toast();
+        final res = await LiveHttp.liveShieldUser(
+          uid: item.uid,
+          roomid: roomId,
+          type: 0,
+        );
+        if (res.isSuccess) {
+          shieldUserList.removeAt(index);
+        } else {
+          res.toast();
+        }
       }
     } else {
-      final res = await LiveHttp.delShieldKeyword(keyword: item as String);
-      if (res.isSuccess) {
-        keywordList.removeAt(index);
+      final keyword = item as String;
+      if (room != null) {
+        await room.removeBlockKeyword(keyword);
       } else {
-        res.toast();
+        final res = await LiveHttp.delShieldKeyword(keyword: keyword);
+        if (res.isSuccess) {
+          keywordList.removeAt(index);
+        } else {
+          res.toast();
+        }
       }
     }
   }
 
   @override
   void onClose() {
-    _updateLiveRoomRules();
     tabController.dispose();
     super.onClose();
   }

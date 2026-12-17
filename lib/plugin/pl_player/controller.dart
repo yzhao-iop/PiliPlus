@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, Timer;
+import 'dart:async' show unawaited, StreamSubscription, Timer;
 import 'dart:convert' show ascii, utf8;
 import 'dart:io' show Platform;
 import 'dart:math' show max, min;
@@ -176,6 +176,123 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   VideoController? get videoController => _videoController;
 
   bool isMuted = false;
+
+  bool _userPaused = false;
+  bool _hasPlayedSinceSource = false;
+  bool get isUserPaused => _userPaused;
+  DateTime? _lastProgressAt;
+  DateTime? _notPlayingSince;
+  Timer? _stallTimer;
+  bool _recoveryPending = false;
+  DateTime? _lastRecoveryAt;
+  int _lastWatchPositionMs = -1;
+  int _lastWatchBufferMs = -1;
+  Future<bool> Function(String reason)? _playbackFailover;
+  Object? _playbackFailoverOwner;
+
+  /// Registers the active page's failover handler. Passing null clears only
+  /// the registration owned by [owner], so a closing page cannot remove a
+  /// newer page's handler.
+  void setPlaybackFailover(
+    Object owner,
+    Future<bool> Function(String reason)? handler,
+  ) {
+    if (handler == null) {
+      if (identical(_playbackFailoverOwner, owner)) {
+        _playbackFailoverOwner = null;
+        _playbackFailover = null;
+      }
+      return;
+    }
+    _playbackFailoverOwner = owner;
+    _playbackFailover = handler;
+  }
+
+  void _resetWatchdog({required bool userPaused}) {
+    _lastProgressAt = DateTime.now();
+    _notPlayingSince = null;
+    _lastWatchPositionMs = -1;
+    _lastWatchBufferMs = -1;
+    _userPaused = userPaused;
+    _hasPlayedSinceSource = false;
+  }
+
+  void _noteWatchProgress() {
+    _lastProgressAt = DateTime.now();
+    _notPlayingSince = null;
+  }
+
+  void _ensureWatchdogTimer() {
+    _stallTimer ??= Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _checkPlaybackHealth(),
+    );
+  }
+
+  void _checkPlaybackHealth() {
+    if (_playerCount == 0 || _userPaused || _processing || _recoveryPending) {
+      return;
+    }
+    if (dataStatus.value != DataStatus.loaded ||
+        _videoPlayerController == null ||
+        isSeeking.value ||
+        !visible) {
+      return;
+    }
+    final now = DateTime.now();
+    if (isBuffering.value || playerStatus.isPlaying) {
+      final last = _lastProgressAt ?? now;
+      final limit = isLive
+          ? const Duration(seconds: 7)
+          : const Duration(seconds: 10);
+      if (now.difference(last) > limit) {
+        unawaited(_handlePlaybackFailure('stall'));
+        return;
+      }
+    }
+    if (isLive &&
+        _hasPlayedSinceSource &&
+        !playerStatus.isPlaying &&
+        !isBuffering.value) {
+      _notPlayingSince ??= now;
+      if (now.difference(_notPlayingSince!) > const Duration(seconds: 2)) {
+        unawaited(_handlePlaybackFailure('unexpected-pause'));
+      }
+    } else {
+      _notPlayingSince = null;
+    }
+  }
+
+  Future<void> _handlePlaybackFailure(String reason) async {
+    if (_recoveryPending || _userPaused) return;
+    final now = DateTime.now();
+    final last = _lastRecoveryAt;
+    if (last != null && now.difference(last) < const Duration(seconds: 8)) {
+      return;
+    }
+    _lastRecoveryAt = now;
+    _recoveryPending = true;
+    if (kDebugMode || Pref.enableLog) {
+      debugPrint('[Player] playback failure live=$isLive reason=$reason');
+    }
+    try {
+      var handled = false;
+      final handler = _playbackFailover;
+      if (handler != null) {
+        try {
+          handled = await handler(reason);
+        } catch (error) {
+          if (kDebugMode) debugPrint('playback failover failed: $error');
+        }
+      }
+      if (!handled) {
+        await refreshPlayer();
+      }
+    } finally {
+      _recoveryPending = false;
+      _noteWatchProgress();
+    }
+  }
 
   /// 听视频
   late final RxBool onlyPlayAudio = false.obs;
@@ -732,6 +849,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       this.height = height;
       this.dataSource = dataSource;
       _autoPlay = autoplay;
+      _resetWatchdog(userPaused: !autoplay);
       // 初始化数据加载状态
       dataStatus.value = DataStatus.loading;
       // 初始化全屏方向
@@ -782,6 +900,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       if (kDebugMode) {
         debugPrint(stackTrace.toString());
         debugPrint('plPlayer err:  $err');
+      }
+      if (isLive) {
+        Timer(const Duration(milliseconds: 800), () {
+          if (_playerCount > 0 && dataStatus.value == DataStatus.error) {
+            unawaited(_handlePlaybackFailure('open-error'));
+          }
+        });
       }
     } finally {
       _processing = false;
@@ -964,6 +1089,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     if (_videoPlayerController case final ctr? when (ctr.current.isNotEmpty)) {
       var media = ctr.current.last;
       if (!isLive) media = media.copyWith(start: ctr.state.position);
+      _noteWatchProgress();
       return ctr.open(media, play: true);
     }
     return null;
@@ -1026,11 +1152,14 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   /// 播放事件监听
   void _startListeners(NativePlayer player) {
     assert(_subscriptions == null);
+    _ensureWatchdogTimer();
     final stream = player.stream;
     _subscriptions = [
       /// playing
       stream.playing.listen((bool playing) {
         if (playing) {
+          _hasPlayedSinceSource = true;
+          _noteWatchProgress();
           playerStatus = .playing;
           _stopWakeLockTimer();
           _updatePlaybackState();
@@ -1045,6 +1174,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           }
         } else {
           playerStatus = .paused;
+          _notPlayingSince ??= DateTime.now();
           _startWakeLockTimer();
           _disableAutoEnterPip();
           _updateIOSPip();
@@ -1071,11 +1201,19 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           }
 
           makeHeartBeat(-1, type: .completed);
+          if (isLive) {
+            unawaited(_handlePlaybackFailure('completed'));
+          }
         }
       }),
 
       /// position
       stream.position.listen((Duration position) {
+        final posMs = position.inMilliseconds;
+        if (posMs != _lastWatchPositionMs) {
+          _lastWatchPositionMs = posMs;
+          _noteWatchProgress();
+        }
         final posInSeconds = position.inSeconds;
 
         if (posInSeconds != this.position.value) {
@@ -1097,6 +1235,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         _updateIOSPip();
       }),
       stream.buffer.listen((Duration buffer) {
+        final bufMs = buffer.inMilliseconds;
+        if (bufMs != _lastWatchBufferMs) {
+          _lastWatchBufferMs = bufMs;
+          _noteWatchProgress();
+        }
         buffered.value = buffer.inSeconds;
       }),
       stream.buffering.listen((bool buffering) {
@@ -1126,7 +1269,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           if (event.startsWith('tcp: ffurl_read returned ') ||
               event.startsWith("Failed to open https://") ||
               event.startsWith("Can not open external file https://")) {
-            Timer(const Duration(milliseconds: 3000), refreshPlayer);
+            Timer(const Duration(milliseconds: 3000), () {
+              unawaited(_handlePlaybackFailure('error'));
+            });
           }
           return;
         }
@@ -1150,7 +1295,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
                   '视频链接打开失败，重试中',
                   displayTime: const Duration(milliseconds: 500),
                 );
-                refreshPlayer();
+                unawaited(_handlePlaybackFailure('error'));
               }
             }),
           );
@@ -1218,6 +1363,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   /// 播放视频
   Future<void> play({bool repeat = false, bool hideControls = true}) async {
     if (_playerCount == 0) return;
+    _userPaused = false;
+    _noteWatchProgress();
     // 播放时自动隐藏控制条
     if (hideControls) controls = false;
     // repeat为true，将从头播放
@@ -1234,6 +1381,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   /// 暂停播放
   Future<void> pause({bool notify = true, bool isInterrupt = false}) async {
+    _userPaused = true;
+    _notPlayingSince = null;
     await _videoPlayerController?.pause();
     playerStatus = .paused;
 
@@ -1695,6 +1844,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       IOSPipHelper.dispose();
     }
     _timer?.cancel();
+    _stallTimer?.cancel();
+    _stallTimer = null;
+    _playbackFailover = null;
+    _playbackFailoverOwner = null;
+    _recoveryPending = false;
     // _position.close();
     // _playerEventSubs?.cancel();
     // _sliderPosition.close();

@@ -5,6 +5,7 @@ import 'package:PiliPlus/src/rust/api.dart' as rust;
 import 'package:PiliPlus/src/rust/error.dart';
 import 'package:PiliPlus/src/rust/frb_generated.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 /// Result of opening one response when it may need to be followed as a
 /// redirect instead of being returned to Dio.
@@ -21,9 +22,12 @@ class _RedirectInfo {
 /// validation and response parsing stay in Dio. The Rust side owns connection
 /// pooling, TLS, HTTP/2 negotiation and br/gzip decompression.
 class RustHttpAdapter implements HttpClientAdapter {
-  RustHttpAdapter({String? proxyHost, String? proxyPort})
-    : _generation = ++_nextGeneration,
-      _config = _configForProxy(proxyHost, proxyPort);
+  RustHttpAdapter({
+    String? proxyHost,
+    String? proxyPort,
+    this.fallbackAdapter,
+  }) : _generation = ++_nextGeneration,
+       _config = _configForProxy(proxyHost, proxyPort);
 
   /// Total timeout is disabled to mirror Dio, where only connect, send and
   /// receive phase timeouts exist.
@@ -52,7 +56,12 @@ class RustHttpAdapter implements HttpClientAdapter {
 
   final int _generation;
   final rust.NetConfig _config;
+  final HttpClientAdapter? fallbackAdapter;
   bool _closed = false;
+
+  /// Set when the Rust bridge fails to initialize; new adapters then use the
+  /// legacy Dio transport until the next process start or adapter reload.
+  static bool unavailable = false;
 
   static int _nextGeneration = 0;
   static Future<void>? _rustInit;
@@ -119,6 +128,14 @@ class RustHttpAdapter implements HttpClientAdapter {
     try {
       await _ensureReady(_config, _generation);
     } catch (error, stackTrace) {
+      final fallback = fallbackAdapter;
+      if (fallback != null) {
+        unavailable = true;
+        debugPrint(
+          '[RustNet] bridge init failed, falling back to legacy Dio: $error',
+        );
+        return fallback.fetch(options, requestStream, cancelFuture);
+      }
       throw _mapError(error, options, stackTrace);
     }
     if (requestStream == null) {
@@ -555,5 +572,6 @@ class RustHttpAdapter implements HttpClientAdapter {
     // through set_config on its first request, which also covers network
     // changes without racing with the replacement adapter's configuration.
     _closed = true;
+    fallbackAdapter?.close(force: force);
   }
 }

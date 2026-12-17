@@ -57,6 +57,7 @@ import 'package:PiliPlus/plugin/pl_player/models/heart_beat_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/services/download/download_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
+import 'package:PiliPlus/utils/cdn_selector.dart';
 import 'package:PiliPlus/utils/connectivity_utils.dart';
 import 'package:PiliPlus/utils/extension/nested_scroll_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
@@ -140,8 +141,10 @@ class VideoDetailController extends GetxController
   double get uiScale => plPlayerController.uiScale;
 
   late VideoItem firstVideo;
+  AudioItem? firstAudio;
   String? videoUrl;
   String? audioUrl;
+  bool _cdnFailoverRunning = false;
   Duration? defaultST;
   Duration? playedTime;
   String playedTimePos(bool hasParams) {
@@ -404,6 +407,7 @@ class VideoDetailController extends GetxController
   @override
   void onInit() {
     super.onInit();
+    plPlayerController.setPlaybackFailover(this, _handlePlaybackFailure);
     args = Get.arguments;
     videoType = args['videoType'];
     if (videoType == VideoType.pgc) {
@@ -782,11 +786,13 @@ class VideoDetailController extends GetxController
 
     /// 根据currentAudioQa 重新设置audioUrl
     if (currentAudioQa != null) {
-      final firstAudio = data.dash!.audio!.firstWhere(
+      firstAudio = data.dash!.audio!.firstWhere(
         (i) => i.id == currentAudioQa!.code,
         orElse: () => data.dash!.audio!.first,
       );
-      audioUrl = VideoUtils.getCdnUrl(firstAudio.playUrls, isAudio: true);
+      audioUrl = VideoUtils.getCdnUrl(firstAudio!.playUrls, isAudio: true);
+    } else {
+      firstAudio = null;
     }
 
     playerInit();
@@ -1059,16 +1065,16 @@ class VideoDetailController extends GetxController
       _setVideoHeight();
       videoUrl = VideoUtils.getCdnUrl(firstVideo.playUrls);
 
-      AudioItem? firstAudio;
       final audioList = dash.audio;
       if (audioList != null && audioList.isNotEmpty) {
         firstAudio = VideoUtils.findTargetAudio(
           audioList,
           plPlayerController.cacheAudioQa,
         );
-        audioUrl = VideoUtils.getCdnUrl(firstAudio.playUrls, isAudio: true);
-        currentAudioQa = AudioQuality.fromCode(firstAudio.id);
+        audioUrl = VideoUtils.getCdnUrl(firstAudio!.playUrls, isAudio: true);
+        currentAudioQa = AudioQuality.fromCode(firstAudio!.id);
       } else {
+        firstAudio = null;
         audioUrl = '';
       }
       await initPlayerIfNeeded(autoFullScreenFlag);
@@ -1348,8 +1354,69 @@ class VideoDetailController extends GetxController
     }
   }
 
+  /// Switches to the next measured CDN when automatic selection is active.
+  Future<bool> _handlePlaybackFailure(String reason) async {
+    if (isFileSource || !videoState.value || _cdnFailoverRunning) {
+      return false;
+    }
+    final next = CdnSelector.failover(reason: reason);
+    if (next == null) return false;
+    _cdnFailoverRunning = true;
+    try {
+      final currentPos =
+          plPlayerController.videoPlayerController?.state.position;
+      if (currentPos != null) {
+        playedTime = currentPos;
+      }
+      final dash = data.dash;
+      if (dash != null) {
+        videoUrl = VideoUtils.getCdnUrl(firstVideo.playUrls);
+        final audio = firstAudio;
+        if (audio != null) {
+          audioUrl = VideoUtils.getCdnUrl(audio.playUrls, isAudio: true);
+        }
+      } else if (data.durl case final durl? when durl.isNotEmpty) {
+        if (durl.length > 1) {
+          final sb = StringBuffer('edl://!no_chapters;');
+          for (var i in durl) {
+            final video = VideoUtils.getCdnUrl(i.playUrls);
+            sb.write('%${video.length}%$video,length=${i.length! / 1000};');
+          }
+          videoUrl = sb.toString();
+        } else {
+          videoUrl = VideoUtils.getCdnUrl(durl.single.playUrls);
+        }
+        audioUrl = '';
+      } else {
+        return false;
+      }
+      _autoPlay.value = true;
+      plPlayerController
+        ..isBuffering.value = false
+        ..buffered.value = 0;
+      final name = next.desc.split('（').first;
+      SmartDialog.showToast(
+        '线路异常，已切换至 $name',
+        displayTime: const Duration(seconds: 1),
+      );
+      if (kDebugMode) {
+        debugPrint(
+          '[CdnSelector] video failover to ${next.name} reason=$reason',
+        );
+      }
+      await playerInit();
+      return true;
+    } catch (error) {
+      if (kDebugMode) debugPrint('video cdn failover failed: $error');
+      return false;
+    } finally {
+      _cdnFailoverRunning = false;
+    }
+  }
+
   @override
   void onClose() {
+    plPlayerController.setPlaybackFailover(this, null);
     cid.close();
     if (isFileSource) {
       cacheLocalProgress();

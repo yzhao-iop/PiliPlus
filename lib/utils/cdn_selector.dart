@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
@@ -15,12 +16,134 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint;
+import 'package:flutter/foundation.dart'
+    show ValueNotifier, debugPrint, visibleForTesting;
+
+typedef CdnRankEntry = ({CDNService service, double speed});
+
+/// One network signature's cached probe result.
+@visibleForTesting
+class CdnNetworkCacheEntry {
+  const CdnNetworkCacheEntry({
+    required this.best,
+    required this.speed,
+    required this.measuredAt,
+    required this.ranking,
+  });
+
+  final CDNService best;
+  final double? speed;
+  final int measuredAt;
+  final List<CdnRankEntry> ranking;
+
+  Map<String, dynamic> toJson() => {
+    'best': best.name,
+    if (speed != null) 'speed': speed,
+    'measuredAt': measuredAt,
+    'ranking': [
+      for (final entry in ranking)
+        {'service': entry.service.name, 'speed': entry.speed},
+    ],
+  };
+
+  static CdnNetworkCacheEntry? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final services = CDNService.values.asNameMap();
+    final best = services[raw['best']];
+    if (best == null || best == CDNService.auto || best.host == null) {
+      return null;
+    }
+    final measuredAt = raw['measuredAt'];
+    if (measuredAt is! int || measuredAt <= 0) return null;
+    final rawSpeed = raw['speed'];
+    final speed = rawSpeed is num && rawSpeed.isFinite && rawSpeed >= 0
+        ? rawSpeed.toDouble()
+        : null;
+    final ranking = <CdnRankEntry>[];
+    if (raw['ranking'] is List) {
+      for (final item in raw['ranking'] as List) {
+        if (item is! Map) continue;
+        final service = services[item['service']];
+        final value = item['speed'];
+        if (service == null ||
+            service == CDNService.auto ||
+            service.host == null ||
+            value is! num ||
+            !value.isFinite ||
+            value < 0) {
+          continue;
+        }
+        ranking.add((service: service, speed: value.toDouble()));
+      }
+    }
+    if (ranking.isEmpty && speed != null) {
+      ranking.add((service: best, speed: speed));
+    }
+    return CdnNetworkCacheEntry(
+      best: best,
+      speed: speed,
+      measuredAt: measuredAt,
+      ranking: List.unmodifiable(ranking),
+    );
+  }
+}
+
+@visibleForTesting
+String encodeCdnNetworkCache(Map<String, CdnNetworkCacheEntry> cache) {
+  return jsonEncode({
+    for (final entry in cache.entries) entry.key: entry.value.toJson(),
+  });
+}
+
+@visibleForTesting
+Map<String, CdnNetworkCacheEntry> decodeCdnNetworkCache(Object? raw) {
+  if (raw is! String || raw.isEmpty) return {};
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return {};
+    final result = <String, CdnNetworkCacheEntry>{};
+    decoded.forEach((key, value) {
+      if (key is! String || key.isEmpty) return;
+      final entry = CdnNetworkCacheEntry.fromJson(value);
+      if (entry != null) result[key] = entry;
+    });
+    return result;
+  } catch (_) {
+    return {};
+  }
+}
+
+/// Returns the next host that has not failed in this session.
+///
+/// Measured ranking comes first, then the backup URL and the known candidate
+/// list as a safety net when a probe has not run yet.
+@visibleForTesting
+CDNService? nextCdnCandidate({
+  required CDNService current,
+  required List<CDNService> ranked,
+  required Set<CDNService> failed,
+  required List<CDNService> fallbackCandidates,
+}) {
+  final seen = <CDNService>{current};
+  final ordered = <CDNService>[];
+  for (final service in [
+    ...ranked,
+    CDNService.backupUrl,
+    ...fallbackCandidates,
+  ]) {
+    if (service == CDNService.auto || service == CDNService.baseUrl) continue;
+    if (seen.add(service)) ordered.add(service);
+  }
+  for (final service in ordered) {
+    if (!failed.contains(service)) return service;
+  }
+  return null;
+}
 
 /// Picks the fastest CDN for the current network and remembers the result.
 ///
 /// A small range request (256 KiB) is measured against one fixed sample video
-/// for each candidate host. Results are cached per network signature (Wi-Fi,
+/// for each candidate host. Rankings are cached per network signature (Wi-Fi,
 /// cellular, VPN, ...) for [cacheTtl] and refreshed when connectivity changes
 /// or when the user switches back to [CDNService.auto].
 abstract final class CdnSelector {
@@ -30,6 +153,7 @@ abstract final class CdnSelector {
   static const Duration networkSettleDelay = Duration(milliseconds: 800);
   static const int probeBytes = 256 * 1024;
   static const int minProbeBytes = 32 * 1024;
+  static const int _maxNetworkCacheEntries = 8;
 
   /// Hosts observed to be fast on at least one network in the Phase 1 CDN
   /// measurements. Unreliable or 403-only hosts are intentionally omitted.
@@ -83,6 +207,9 @@ abstract final class CdnSelector {
   static double? _bestSpeed;
   static String? _bestNetwork;
   static int _measuredAt = 0;
+  static List<CdnRankEntry> _ranked = const [];
+  static final Set<CDNService> _sessionFailed = {};
+  static final Map<String, CdnNetworkCacheEntry> _networkCache = {};
   static DateTime? _lastAttempt;
   static Future<void>? _refreshFuture;
   static Timer? _networkDebounce;
@@ -92,7 +219,7 @@ abstract final class CdnSelector {
   static final List<CancelToken> _activeTokens = [];
   static int _generation = 0;
 
-  /// Loads the cached choice synchronously so [resolveAuto] can be used by
+  /// Loads the cached choices synchronously so [resolveAuto] can be used by
   /// callers that build playback URLs without waiting.
   static void init() {
     if (_initialized) return;
@@ -112,6 +239,26 @@ abstract final class CdnSelector {
         : '自动选择（当前：$name，${speed.toStringAsFixed(1)}MB/s）';
   }
 
+  /// The concrete host currently selected by automatic mode.
+  static CDNService get currentService => _best ?? CDNService.backupUrl;
+
+  /// Measured candidates for the current network, fastest first.
+  static List<CDNService> get rankedServices => [
+    for (final entry in _ranked) entry.service,
+  ];
+
+  /// Network signature used for cache keys, e.g. `wifi` or `mobile+vpn`.
+  static String get currentNetworkSignature => _networkSignature;
+
+  /// Detects the network signature without starting a speed probe.
+  static Future<String> detectNetworkSignature() async {
+    try {
+      return _signatureOf(await Connectivity().checkConnectivity());
+    } catch (_) {
+      return 'unknown';
+    }
+  }
+
   /// Returns the concrete CDN for [CDNService.auto] and schedules a refresh
   /// when the cache is stale for the current network. Falls back to
   /// [CDNService.backupUrl] until the first probe succeeds.
@@ -120,7 +267,7 @@ abstract final class CdnSelector {
     if (_networkReady && _networkSignature != _noNetwork) {
       ensureFresh();
     }
-    return _best ?? CDNService.backupUrl;
+    return currentService;
   }
 
   /// Called after the user selects a CDN in settings.
@@ -128,6 +275,58 @@ abstract final class CdnSelector {
     if (service == CDNService.auto) {
       ensureFresh();
     }
+  }
+
+  /// Picks the next ranked host after the current one stalls or fails.
+  ///
+  /// Only automatic mode participates; a manually chosen CDN stays fixed.
+  /// Failed hosts are remembered for this process/network so repeated stalls
+  /// do not bounce back to a host that already failed.
+  static CDNService? failover({String reason = 'stall'}) {
+    if (VideoUtils.cdnService != CDNService.auto) return null;
+    if (!_initialized) init();
+    final current = _best ?? CDNService.backupUrl;
+    _sessionFailed.add(current);
+    final next = nextCdnCandidate(
+      current: current,
+      ranked: rankedServices,
+      failed: _sessionFailed,
+      fallbackCandidates: candidates,
+    );
+    if (next == null) {
+      _log(
+        'failover exhausted current=${current.name} '
+        'reason=$reason network=$_networkSignature',
+      );
+      _persist(
+        'failover exhausted current=${current.name} '
+        'reason=$reason network=$_networkSignature',
+      );
+      return null;
+    }
+    final speed = _speedOf(next);
+    _best = next;
+    _bestSpeed = speed;
+    _notify();
+    final detail = speed == null
+        ? ''
+        : ' speed=${speed.toStringAsFixed(3)}MB/s';
+    _log(
+      'failover from=${current.name} to=${next.name}$detail '
+      'reason=$reason network=$_networkSignature',
+    );
+    _persist(
+      'failover from=${current.name} to=${next.name}$detail '
+      'reason=$reason network=$_networkSignature',
+    );
+    return next;
+  }
+
+  static double? _speedOf(CDNService service) {
+    for (final entry in _ranked) {
+      if (entry.service == service) return entry.speed;
+    }
+    return null;
   }
 
   /// Starts a probe if automatic selection is active, the preference allows
@@ -183,10 +382,11 @@ abstract final class CdnSelector {
       _networkSignature = 'unknown';
     }
     _networkReady = true;
+    _applyNetworkCache(_networkSignature);
     _log(
       'network=$_networkSignature cache=${_best?.name ?? "none"}/${_bestNetwork ?? "-"} '
-      'speed=${_bestSpeed?.toStringAsFixed(3) ?? "-"} selected='
-      '${VideoUtils.cdnService.name}',
+      'speed=${_bestSpeed?.toStringAsFixed(3) ?? "-"} '
+      'ranked=${_ranked.length} selected=${VideoUtils.cdnService.name}',
     );
 
     try {
@@ -208,12 +408,45 @@ abstract final class CdnSelector {
     _log('connectivity $_networkSignature -> $signature');
     _networkSignature = signature;
     _lastAttempt = null;
+    _sessionFailed.clear();
     _cancelActiveProbe();
     _networkDebounce?.cancel();
     if (signature == _noNetwork) return;
+    _applyNetworkCache(signature);
     _networkDebounce = Timer(networkSettleDelay, () {
       if (_networkSignature == signature) ensureFresh();
     });
+  }
+
+  static void _applyNetworkCache(String signature) {
+    final entry = _networkCache[signature];
+    if (entry != null) {
+      _best = entry.best;
+      _bestSpeed = entry.speed;
+      _measuredAt = entry.measuredAt;
+      _bestNetwork = signature;
+      _ranked = List.of(entry.ranking);
+      _sessionFailed.clear();
+      _notify();
+      _log(
+        'cache restored network=$signature best=${entry.best.name} '
+        'speed=${entry.speed?.toStringAsFixed(3) ?? "-"} '
+        'ranked=${entry.ranking.length}',
+      );
+      return;
+    }
+    if (_bestNetwork != null && _bestNetwork != signature) {
+      _log(
+        'cache miss network=$signature clearing previous=${_bestNetwork!}',
+      );
+      _best = null;
+      _bestSpeed = null;
+      _bestNetwork = null;
+      _measuredAt = 0;
+      _ranked = const [];
+      _sessionFailed.clear();
+      _notify();
+    }
   }
 
   static String _signatureOf(List<ConnectivityResult> results) {
@@ -292,15 +525,28 @@ abstract final class CdnSelector {
       measured.sort((a, b) => b.$2.compareTo(a.$2));
       final (best, speed) = measured.first;
       final measuredAt = DateTime.now().millisecondsSinceEpoch;
+      final ranking = <CdnRankEntry>[
+        for (final item in measured) (service: item.$1, speed: item.$2),
+      ];
       _best = best;
       _bestSpeed = speed;
       _bestNetwork = signature;
       _measuredAt = measuredAt;
+      _ranked = ranking;
+      _sessionFailed.clear();
       _notify();
-      await _saveCache(best, speed, measuredAt, signature);
+      await _saveCache(best, speed, measuredAt, signature, ranking);
+      final topRanking = ranking
+          .take(3)
+          .map(
+            (entry) =>
+                '${entry.service.name}:${entry.speed.toStringAsFixed(2)}',
+          )
+          .join(',');
       _log(
         'probe done network=$signature best=${best.name} '
-        'speed=${speed.toStringAsFixed(3)}MB/s measured=${measured.length}/${candidates.length}',
+        'speed=${speed.toStringAsFixed(3)}MB/s measured=${measured.length}/${candidates.length} '
+        'top=$topRanking',
       );
       _persist(
         'probe done network=$signature best=${best.name} '
@@ -398,11 +644,13 @@ abstract final class CdnSelector {
         (chunk) {
           received += chunk.length;
           if (received >= probeBytes) {
-            token.cancel();
             finish();
+            token.cancel();
           }
         },
-        onError: fail,
+        onError: (Object error, StackTrace stack) {
+          fail(error, stack);
+        },
         onDone: finish,
         cancelOnError: true,
       );
@@ -469,9 +717,19 @@ abstract final class CdnSelector {
 
   static void _loadCache() {
     try {
+      final cached = decodeCdnNetworkCache(
+        GStorage.setting.get(SettingBoxKey.cdnAutoCache),
+      );
+      _networkCache
+        ..clear()
+        ..addAll(cached);
+    } catch (error) {
+      _log('network cache load failed: $error');
+    }
+    try {
       final name = GStorage.setting.get(SettingBoxKey.cdnAutoService);
       if (name is! String) {
-        _log('cache miss');
+        _log('cache miss networks=${_networkCache.length}');
         return;
       }
       final service = CDNService.values.asNameMap()[name];
@@ -488,13 +746,20 @@ abstract final class CdnSelector {
       _measuredAt = measuredAt is int ? measuredAt : 0;
       final network = GStorage.setting.get(SettingBoxKey.cdnAutoNetwork);
       _bestNetwork = network is String ? network : null;
+      final entry = _bestNetwork == null ? null : _networkCache[_bestNetwork];
+      if (entry != null) {
+        _ranked = List.of(entry.ranking);
+      } else if (_bestSpeed != null) {
+        _ranked = [(service: service, speed: _bestSpeed!)];
+      }
       final ageSeconds = _measuredAt > 0
           ? (DateTime.now().millisecondsSinceEpoch - _measuredAt) ~/ 1000
           : -1;
       _log(
         'cache loaded best=${service.name} '
         'speed=${_bestSpeed?.toStringAsFixed(3) ?? "-"} '
-        'network=${_bestNetwork ?? "-"} age=${ageSeconds}s',
+        'network=${_bestNetwork ?? "-"} age=${ageSeconds}s '
+        'networks=${_networkCache.length}',
       );
       _notify();
     } catch (error) {
@@ -507,9 +772,27 @@ abstract final class CdnSelector {
     double speed,
     int measuredAt,
     String network,
+    List<CdnRankEntry> ranking,
   ) async {
     try {
+      _networkCache[network] = CdnNetworkCacheEntry(
+        best: best,
+        speed: speed,
+        measuredAt: measuredAt,
+        ranking: List.unmodifiable(ranking),
+      );
+      if (_networkCache.length > _maxNetworkCacheEntries) {
+        final entries = _networkCache.entries.toList()
+          ..sort((a, b) => b.value.measuredAt.compareTo(a.value.measuredAt));
+        _networkCache
+          ..clear()
+          ..addEntries(entries.take(_maxNetworkCacheEntries));
+      }
       final setting = GStorage.setting;
+      await setting.put(
+        SettingBoxKey.cdnAutoCache,
+        encodeCdnNetworkCache(_networkCache),
+      );
       await setting.put(SettingBoxKey.cdnAutoService, best.name);
       await setting.put(SettingBoxKey.cdnAutoSpeed, speed);
       await setting.put(SettingBoxKey.cdnAutoMeasuredAt, measuredAt);

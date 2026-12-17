@@ -1,7 +1,6 @@
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_fab.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
-import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/models_new/live/live_info_by_user/shield_user_list.dart';
@@ -30,12 +29,14 @@ class _LiveDmBlockPageState extends State<LiveDmBlockPage> {
   @override
   Widget build(BuildContext context) {
     padding = MediaQuery.viewPaddingOf(context);
-    Widget tabBar = TabBar(
-      controller: _controller.tabController,
-      tabs: const [
-        Tab(text: '关键词'),
-        Tab(text: '用户'),
-      ],
+    Widget tabBar = Obx(
+      () => TabBar(
+        controller: _controller.tabController,
+        tabs: [
+          Tab(text: '关键词 (${_controller.keywordList.length})'),
+          Tab(text: '用户 (${_controller.shieldUserList.length})'),
+        ],
+      ),
     );
 
     Widget view = tabBarView(
@@ -43,10 +44,14 @@ class _LiveDmBlockPageState extends State<LiveDmBlockPage> {
       controller: _controller.tabController,
       children: [
         KeepAliveWrapper(
-          child: Obx(() => _buildKeyword(_controller.keywordList)),
+          child: Obx(
+            () => _buildList(_controller.keywordList, isUser: false),
+          ),
         ),
         KeepAliveWrapper(
-          child: Obx(() => _buildKeyword(_controller.shieldUserList)),
+          child: Obx(
+            () => _buildList(_controller.shieldUserList, isUser: true),
+          ),
         ),
       ],
     );
@@ -76,9 +81,23 @@ class _LiveDmBlockPageState extends State<LiveDmBlockPage> {
     );
   }
 
-  Widget _buildKeyword(List list) {
+  Widget _buildList(List list, {required bool isUser}) {
+    final theme = Theme.of(context);
     if (list.isEmpty) {
-      return scrollableError;
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            isUser ? '暂无直播间屏蔽用户\n点击弹幕中的用户名可快速屏蔽或拉黑' : '暂无屏蔽关键词\n点击右下角按钮添加',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.6,
+              color: theme.colorScheme.outline,
+            ),
+          ),
+        ),
+      );
     }
     return SingleChildScrollView(
       padding: EdgeInsets.only(
@@ -87,21 +106,42 @@ class _LiveDmBlockPageState extends State<LiveDmBlockPage> {
         right: 12,
         bottom: padding.bottom + 100,
       ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        children: list.mapIndexed(
-          (i, e) {
-            return SearchText(
-              text: e is ShieldUserList ? e.uname : e as String,
-              onTap: (value) => showConfirmDialog(
-                context: context,
-                title: const Text('确定删除该规则？'),
-                onConfirm: () => _controller.onRemove(i, e),
+      child: Column(
+        crossAxisAlignment: .start,
+        children: [
+          if (isUser)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                '点击直播间弹幕中的用户名可快速屏蔽或拉黑',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: theme.colorScheme.outline,
+                ),
               ),
-            );
-          },
-        ).toList(),
+            ),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: list.mapIndexed(
+              (i, e) {
+                final user = e is ShieldUserList ? e : null;
+                return SearchText(
+                  text: user == null
+                      ? e as String
+                      : '${user.uname}（${user.uid}）',
+                  onTap: (value) => showConfirmDialog(
+                    context: context,
+                    title: Text(
+                      user == null ? '确定删除该关键词？' : '确定取消屏蔽该用户？',
+                    ),
+                    onConfirm: () => _controller.onRemove(i, e),
+                  ),
+                );
+              },
+            ).toList(),
+          ),
+        ],
       ),
     );
   }
@@ -111,20 +151,26 @@ class _LiveDmBlockPageState extends State<LiveDmBlockPage> {
     String value = '';
     showConfirmDialog(
       context: context,
-      title: Text('${isKeyword ? '关键词' : '用户'}屏蔽'),
+      title: Text(isKeyword ? '添加屏蔽关键词' : '屏蔽用户'),
       content: TextFormField(
         autofocus: true,
         initialValue: value,
         onChanged: (val) => value = val,
-        decoration: isKeyword ? null : const InputDecoration(hintText: 'UID'),
+        decoration: InputDecoration(
+          hintText: isKeyword ? '输入弹幕关键词' : '输入 UID',
+        ),
         keyboardType: isKeyword ? null : TextInputType.number,
         inputFormatters: isKeyword
             ? null
             : [FilteringTextInputFormatter.digitsOnly],
+        onFieldSubmitted: (val) {
+          value = val;
+        },
       ),
       onConfirm: () {
-        if (value.isNotEmpty) {
-          _controller.addShieldKeyword(isKeyword, value);
+        final trimmed = value.trim();
+        if (trimmed.isNotEmpty) {
+          _controller.addShieldKeyword(isKeyword, trimmed);
         }
       },
     );

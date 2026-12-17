@@ -183,17 +183,22 @@ class Request {
     return (http11Adapter, connectionManager);
   }
 
-  static HttpClientAdapter _buildAdapter() {
-    if (_useRustNet) {
-      return RustHttpAdapter(
-        proxyHost: Pref.enableSystemProxy ? Pref.systemProxyHost : null,
-        proxyPort: Pref.enableSystemProxy ? Pref.systemProxyPort : null,
-      );
-    }
+  static HttpClientAdapter _buildLegacyAdapter() {
     final (h11, connectionManager) = _createPool();
     return _enableHttp2
         ? Http2Adapter(connectionManager, fallbackAdapter: h11)
         : h11;
+  }
+
+  static HttpClientAdapter _buildAdapter() {
+    if (_useRustNet && !RustHttpAdapter.unavailable) {
+      return RustHttpAdapter(
+        proxyHost: Pref.enableSystemProxy ? Pref.systemProxyHost : null,
+        proxyPort: Pref.enableSystemProxy ? Pref.systemProxyPort : null,
+        fallbackAdapter: _buildLegacyAdapter(),
+      );
+    }
+    return _buildLegacyAdapter();
   }
 
   @pragma('vm:notify-debugger-on-exception')

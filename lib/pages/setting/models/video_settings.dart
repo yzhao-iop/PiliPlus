@@ -21,7 +21,6 @@ import 'package:PiliPlus/utils/video_utils.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
-import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -74,12 +73,23 @@ List<SettingsModel> get videoSettings => [
   NormalModel(
     title: '直播 CDN 设置',
     leading: const Icon(MdiIcons.cloudPlusOutline),
-    getSubtitle: () => '当前使用：${Pref.liveCdnUrl ?? "默认"}',
+    getSubtitle: () => Pref.liveCdnUrl == null
+        ? '当前使用：自动选择（测速选优，卡顿自动切换）'
+        : '当前使用：${Pref.liveCdnUrl}（手动指定）',
     onTap: _showLiveCDNDialog,
     popoverBuilder: (context, close, setState) => GlassTextInputPopover(
-      title: '输入CDN host',
+      title: '直播 CDN Host',
+      description: '留空或点击“自动选择”会按当前直播间线路测速并自动切换；指定 Host 后将固定使用该 CDN。',
+      hintText: '例如 d1--cn-gotcha08.bilivideo.com',
       close: close,
       initialValue: Pref.liveCdnUrl ?? '',
+      leadingAction: TextButton(
+        onPressed: () {
+          _saveLiveCdn('', setState);
+          close();
+        },
+        child: const Text('自动选择'),
+      ),
       onConfirm: (value) {
         _saveLiveCdn(value, setState);
         return true;
@@ -181,6 +191,13 @@ List<SettingsModel> get videoSettings => [
       await GStorage.setting.put(SettingBoxKey.liveQualityCellular, value);
       setState();
     },
+  ),
+  const SwitchModel(
+    title: '直播自动清晰度',
+    subtitle: '卡顿时自动降低清晰度，稳定后尝试升回；手动选择的清晰度作为上限',
+    leading: Icon(Icons.auto_awesome_outlined),
+    setKey: SettingBoxKey.liveAutoQuality,
+    defaultVal: true,
   ),
   NormalModel(
     title: '首选解码格式',
@@ -402,8 +419,12 @@ Future<void> _showLiveCDNDialog(
 ) async {
   final res = await showGlassInputDialog(
     context: context,
-    title: '输入CDN host',
+    title: '直播 CDN Host',
+    description: '留空或点击“自动选择”会按当前直播间线路测速并自动切换；指定 Host 后将固定使用该 CDN。',
+    hintText: '例如 d1--cn-gotcha08.bilivideo.com',
     initialValue: Pref.liveCdnUrl ?? '',
+    leadingActionText: '自动选择',
+    onLeadingAction: () => _saveLiveCdn('', setState),
   );
   if (res != null) await _saveLiveCdn(res, setState);
 }

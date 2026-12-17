@@ -155,6 +155,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   @override
   void didPopNext() {
     addObserverMobile(this);
+    liveController.setPageActive(true);
     _onPopNext();
     super.didPopNext();
   }
@@ -190,6 +191,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     removeObserverMobile(this);
     plPlayerController.removeStatusLister(playerListener);
     liveController
+      ..setPageActive(false)
       ..danmakuController?.clear()
       ..stopService()
       ..isPlaying = plPlayerController.playerStatus.isPlaying;
@@ -211,6 +213,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   @override
   void dispose() {
     removeObserverMobile(this);
+    liveController.setPageActive(false);
     videoPlayerServiceHandler?.onVideoDetailDispose(heroTag);
     if (Platform.isAndroid && !plPlayerController.setSystemBrightness) {
       ScreenBrightnessPlatform.instance.resetApplicationScreenBrightness();
@@ -697,6 +700,33 @@ class _LiveRoomPageState extends State<LiveRoomPage>
                     children: [
                       Icon(Icons.favorite_border, size: 19),
                       Text('粉丝团'),
+                    ],
+                  ),
+                ),
+              PopupMenuItem(
+                onTap: () => showLiveStreamDialog(context, liveController),
+                child: const Row(
+                  spacing: 10,
+                  mainAxisSize: .min,
+                  children: [
+                    Icon(Icons.alt_route, size: 19),
+                    Text('切换直播线路'),
+                  ],
+                ),
+              ),
+              if (liveController.isMainLogin)
+                PopupMenuItem(
+                  onTap: () => Get.toNamed(
+                    '/liveDmBlockPage',
+                    parameters: {'roomId': liveController.roomId.toString()},
+                    arguments: liveController,
+                  ),
+                  child: const Row(
+                    spacing: 10,
+                    mainAxisSize: .min,
+                    children: [
+                      Icon(Icons.block, size: 19),
+                      Text('弹幕屏蔽设置'),
                     ],
                   ),
                 ),

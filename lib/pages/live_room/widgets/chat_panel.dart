@@ -2,10 +2,10 @@ import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/flutter/live_list_view.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show platformClampingPhysics;
-import 'package:PiliPlus/http/live.dart';
 import 'package:PiliPlus/models_new/live/live_danmaku/danmaku_msg.dart';
 import 'package:PiliPlus/models_new/live/live_superchat/item.dart';
 import 'package:PiliPlus/pages/live_room/controller.dart';
@@ -15,7 +15,6 @@ import 'package:PiliPlus/pages/video/widgets/header_control.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
-import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -346,25 +345,21 @@ class LiveRoomChatPanel extends StatelessWidget {
           '去TA的个人空间',
           onPressed: () => Get.toNamed('/member?mid=${item.extra.mid}'),
         ),
+        AppContextMenuItem(
+          '加入黑名单',
+          onPressed: () => _showBlacklistDialog(context, item),
+        ),
         if (liveRoomController.isMainLogin) ...[
           AppContextMenuItem(
             '@TA',
             onPressed: () => liveRoomController.onAtUser(item),
           ),
           AppContextMenuItem(
-            '屏蔽发送者',
-            onPressed: () async {
-              final res = await LiveHttp.liveShieldUser(
-                uid: item.extra.mid,
-                roomid: liveRoomController.roomId,
-                type: 1,
-              );
-              if (res.isSuccess) {
-                SmartDialog.showToast('屏蔽成功');
-              } else {
-                res.toast();
-              }
-            },
+            '屏蔽本直播间用户',
+            onPressed: () => liveRoomController.blockUser(
+              uid: item.extra.mid,
+              uname: item.name,
+            ),
           ),
           AppContextMenuItem(
             '举报选中弹幕',
@@ -384,5 +379,51 @@ class LiveRoomChatPanel extends StatelessWidget {
           ..scrollToBottom();
       }
     });
+  }
+
+  void _showBlacklistDialog(BuildContext context, DanmakuMsg item) {
+    final mid = item.extra.mid;
+    if (mid <= 0) return;
+    showGlassDialog(
+      context: context,
+      builder: (context) {
+        final colorScheme = ColorScheme.of(context);
+        return GlassAlertDialog(
+          title: const Text('加入黑名单'),
+          content: Text(
+            '确定将 ${item.name}($mid) 加入黑名单吗？'
+            '\n\n本地屏蔽只在本机生效，可在隐私设置-黑名单管理中解除；'
+            '确认后将同时屏蔽其直播弹幕。',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Get.back();
+                liveRoomController.addLocalBlacklist(mid);
+              },
+              child: const Text('本地屏蔽'),
+            ),
+            TextButton(
+              onPressed: Get.back,
+              child: Text(
+                '取消',
+                style: TextStyle(color: colorScheme.outline),
+              ),
+            ),
+            if (liveRoomController.isMainLogin)
+              TextButton(
+                onPressed: () {
+                  Get.back();
+                  liveRoomController.addServerBlacklist(
+                    mid,
+                    uname: item.name,
+                  );
+                },
+                child: const Text('确认'),
+              ),
+          ],
+        );
+      },
+    );
   }
 }

@@ -664,6 +664,9 @@ abstract final class Pref {
     defaultValue: LiveQuality.superHD.code,
   );
 
+  static bool get liveAutoQuality =>
+      _setting.get(SettingBoxKey.liveAutoQuality, defaultValue: true);
+
   static FontWeight get appFontWeight {
     // TODO: remove next 2 version
     const appFontWeightV1 = 'appFontWeight';
@@ -839,7 +842,7 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.enableHttp2, defaultValue: false);
 
   static bool get enableRustNet =>
-      _setting.get(SettingBoxKey.enableRustNet, defaultValue: false);
+      _setting.get(SettingBoxKey.enableRustNet, defaultValue: true);
 
   static ReplySortType get replySortType =>
       ReplySortType.values[_setting.get(

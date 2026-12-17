@@ -7,8 +7,12 @@ mixin _LiveDMStreamMixin
         _LiveSCMixin,
         _LiveDMMixin,
         _LiveBlockMixin {
+  bool get isPageActive;
   LiveMessageStream? _msgStream;
   LiveMessageStream? get msgStream => _msgStream;
+  Timer? _dmReconnectTimer;
+  Timer? _dmStableTimer;
+  int _dmReconnectAttempts = 0;
 
   late final headerKey = GlobalKey<TimeBatteryMixin>();
   late final RxString title = ''.obs;
@@ -47,18 +51,60 @@ mixin _LiveDMStreamMixin
   }
 
   Future<void> initDm(LiveDmInfoData info) async {
-    if (info.hostList.isEmpty) return;
-    _msgStream =
-        LiveMessageStream(
-            streamToken: info.token,
-            roomId: roomId,
-            uid: Accounts.heartbeat.mid,
-            servers: info.hostList
-                .map((host) => 'wss://${host.host}:${host.wssPort}/sub')
-                .toList(),
-          )
-          ..addEventListener(_danmakuListener)
-          ..init();
+    if (info.hostList.isEmpty) {
+      _scheduleDmReconnect();
+      return;
+    }
+    _dmReconnectTimer?.cancel();
+    _dmReconnectTimer = null;
+    final previous = _msgStream;
+    _msgStream = null;
+    previous?.close();
+    final quiet = _dmReconnectAttempts > 0;
+    late final LiveMessageStream stream;
+    stream = LiveMessageStream(
+      streamToken: info.token,
+      roomId: roomId,
+      uid: Accounts.heartbeat.mid,
+      servers: info.hostList
+          .map((host) => 'wss://${host.host}:${host.wssPort}/sub')
+          .toList(),
+      quiet: quiet,
+      onReady: () {
+        _dmStableTimer?.cancel();
+        _dmStableTimer = Timer(const Duration(seconds: 15), () {
+          if (identical(_msgStream, stream)) {
+            _dmReconnectAttempts = 0;
+          }
+        });
+      },
+      onClosed: () {
+        if (!identical(_msgStream, stream)) return;
+        _msgStream = null;
+        _scheduleDmReconnect();
+      },
+    )..addEventListener(_danmakuListener);
+    _msgStream = stream;
+    await stream.init();
+  }
+
+  void _scheduleDmReconnect() {
+    if (!isPageActive || _msgStream != null) return;
+    _dmReconnectTimer?.cancel();
+    _dmStableTimer?.cancel();
+    _dmReconnectTimer = null;
+    _dmReconnectAttempts++;
+    final seconds = math.min(15, 1 << math.min(_dmReconnectAttempts - 1, 4));
+    _dmReconnectTimer = Timer(Duration(seconds: seconds), () async {
+      if (!isPageActive || _msgStream != null) return;
+      final res = await LiveHttp.liveRoomGetDanmakuToken(roomId: roomId);
+      if (res case Success(:final response)) {
+        dmInfo = response;
+        initDm(response);
+      } else {
+        _scheduleDmReconnect();
+      }
+    });
   }
 
   void addDm(dynamic msg, [DanmakuContentItem<DanmakuExtra>? item]) {
@@ -211,7 +257,13 @@ mixin _LiveDMStreamMixin
   }
 
   void stopLiveMsgStream() {
-    _msgStream?.close();
+    _dmReconnectTimer?.cancel();
+    _dmReconnectTimer = null;
+    _dmStableTimer?.cancel();
+    _dmStableTimer = null;
+    _dmReconnectAttempts = 0;
+    final stream = _msgStream;
     _msgStream = null;
+    stream?.close();
   }
 }
