@@ -23,12 +23,37 @@ abstract final class GlassEffect {
   /// when no preview is running.
   static double? previewOpacity;
 
+  /// Refraction override used while the settings slider is being dragged.
+  static double? previewRefraction;
+
   /// Opacity of every glass surface: the user's setting, or the live preview
   /// while the slider is held.
   static double get opacity =>
       (previewOpacity ?? Pref.glassOpacity).clamp(.3, 1.0);
 
+  /// Configured refraction ratio of the preset, 0 (flat glass) to 1 (the
+  /// iOS 27 preset), or the live preview while the slider is held.
+  static double get refractionSetting =>
+      (previewRefraction ?? Pref.glassRefraction).clamp(0.0, 1.0);
+
+  /// Effective refraction applied to the glass optics: the configured ratio
+  /// scaled by the opacity ratio, so turning the glass more transparent also
+  /// softens its bend instead of leaving full refraction on a clear pane.
+  static double get refraction =>
+      (opacity * refractionSetting).clamp(0.0, 1.0);
+
   static bool get isActive => initialized && Pref.enableGlassEffect;
+
+  /// Render tier requested by every glass surface in the app.
+  ///
+  /// The iOS 27 settings in [glassOverlaySettings] are tuned for
+  /// [GlassQuality.premium]: backdrop capture, the paraxial lens, chromatic
+  /// dispersion and rim light only exist in that shader. Every app call site
+  /// reads this single constant, so switching it back to
+  /// [GlassQuality.standard] drops real refraction everywhere at once.
+  /// Non-Impeller renderers still fall back to the lightweight standard
+  /// shader inside `AdaptiveGlass`.
+  static const GlassQuality quality = GlassQuality.premium;
 
   static void notifyChanged() => revision.value++;
 }
@@ -41,38 +66,54 @@ abstract final class GlassEffect {
 /// engine tracks as the face-presence factor and dissolves toward a plain
 /// blur as it drops. The tint is what dominates the look, so the user's
 /// opacity fades both layers together: scaling only the frost, as this did
-/// before, changed almost nothing on screen. Refraction, rim and speculars
-/// stay untouched, so the surface still reads as glass at any setting. The
-/// default is full opacity, which keeps the preset exactly.
+/// before, changed almost nothing on screen. Refraction follows the same
+/// ratio, via [GlassEffect.refraction], so a clearer pane bends the page less;
+/// rim and speculars stay untouched, so the surface still reads as glass at
+/// any setting. The default is full opacity and refraction, which keeps the
+/// preset exactly.
 ///
-/// Both variants are rebuilt only when the opacity changes:
+/// Both variants are rebuilt only when the opacity or refraction changes:
 /// [LiquidGlassSettings] is immutable, so caching them keeps every glass
 /// surface from allocating a fresh settings object on each build.
 LiquidGlassSettings _overlayLight = LiquidGlassSettings.ios27Light;
 LiquidGlassSettings _overlayDark = LiquidGlassSettings.ios27Dark;
 double _overlayOpacity = -1;
+double _overlayRefraction = -1;
 
 LiquidGlassSettings glassOverlaySettings(BuildContext context) {
   final opacity = GlassEffect.opacity;
-  if (opacity != _overlayOpacity) {
+  final refraction = GlassEffect.refraction;
+  if (opacity != _overlayOpacity || refraction != _overlayRefraction) {
     _overlayOpacity = opacity;
-    _overlayLight = _faded(LiquidGlassSettings.ios27Light, opacity);
-    _overlayDark = _faded(LiquidGlassSettings.ios27Dark, opacity);
+    _overlayRefraction = refraction;
+    _overlayLight = _faded(
+      LiquidGlassSettings.ios27Light,
+      opacity,
+      refraction,
+    );
+    _overlayDark = _faded(LiquidGlassSettings.ios27Dark, opacity, refraction);
   }
   return Theme.maybeBrightnessOf(context) == Brightness.dark
       ? _overlayDark
       : _overlayLight;
 }
 
-/// Scales the preset's two opacity-bearing layers by [opacity].
+/// Scales the preset's two opacity-bearing layers by [opacity] and its
+/// refractive index by [refraction].
 ///
 /// `standardOpacityMultiplier` is deliberately left at 1: the standard
 /// renderer applies it to `glassColor.a` on its own, so raising it here would
-/// apply the same fade twice.
-LiquidGlassSettings _faded(LiquidGlassSettings base, double opacity) {
+/// apply the same fade twice. The refractive index scales the excess over
+/// 1.0, so 0 leaves a flat frosted pane and 1 keeps the preset exactly.
+LiquidGlassSettings _faded(
+  LiquidGlassSettings base,
+  double opacity,
+  double refraction,
+) {
   return base.copyWith(
     frostOpacity: opacity,
     glassColor: base.glassColor.withValues(alpha: base.glassColor.a * opacity),
+    refractiveIndex: 1.0 + (base.refractiveIndex - 1.0) * refraction,
   );
 }
 
@@ -359,8 +400,9 @@ class GlassSurface extends StatelessWidget {
     this.borderSide = BorderSide.none,
     this.padding,
     this.settings,
-    this.quality = GlassQuality.standard,
+    this.quality = GlassEffect.quality,
     this.clipBehavior = Clip.antiAlias,
+    this.clipExpansion = EdgeInsets.zero,
   });
 
   final Widget child;
@@ -385,6 +427,10 @@ class GlassSurface extends StatelessWidget {
   final GlassQuality quality;
   final Clip clipBehavior;
 
+  /// Extra space (logical pixels) the premium own layer keeps around its
+  /// bounds, so an ancestor [Transform.scale] cannot hard-clip the glass.
+  final EdgeInsets clipExpansion;
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
@@ -393,16 +439,41 @@ class GlassSurface extends StatelessWidget {
         if (!GlassEffect.isActive) {
           return fallback ?? child!;
         }
+        final shape = LiquidRoundedSuperellipse(
+          borderRadius: borderRadius,
+          side: borderSide,
+        );
+        final optics = settings ?? glassOverlaySettings(context);
+        // A glass surface nested inside another glass surface (a selected
+        // check/radio mark on a popover, dialog or sheet platter, for one)
+        // must not mount a second premium layer: its BackdropFilter would sit
+        // inside the parent's pass - and, during an opening morph, inside the
+        // content's Opacity saveLayer - forcing an extra nested subpass over
+        // the whole parent platter on every frame of the animation. Render the
+        // tint-and-rim vibrancy fill the package uses for nested glass
+        // instead, exactly as AdaptiveGlass does for its own grouped controls.
+        final nestedInGlass =
+            context
+                .dependOnInheritedWidgetOfExactType<InheritedLiquidGlass>()
+                ?.avoidsRefraction ??
+            false;
+        if (nestedInGlass) {
+          return AdaptiveGlass.vibrancy(
+            shape: shape,
+            settings: optics,
+            child: padding == null
+                ? child!
+                : Padding(padding: padding!, child: child),
+          );
+        }
         return GlassContainer(
           useOwnLayer: true,
           quality: quality,
-          settings: settings ?? glassOverlaySettings(context),
+          settings: optics,
           padding: padding,
           clipBehavior: clipBehavior,
-          shape: LiquidRoundedSuperellipse(
-            borderRadius: borderRadius,
-            side: borderSide,
-          ),
+          clipExpansion: clipExpansion,
+          shape: shape,
           child: child,
         );
       },

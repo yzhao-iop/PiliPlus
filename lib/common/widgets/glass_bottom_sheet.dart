@@ -125,10 +125,9 @@ Future<T?> showGlassModalBottomSheet<T>({
     builder: (context) {
       final platter = GlassContainer(
         useOwnLayer: true,
-        // `standard` is the package's own choice for modal sheets: the premium
-        // pipeline re-captures the backdrop on every frame, which a tall
-        // scrolling sheet cannot afford.
-        quality: GlassQuality.standard,
+        // Follows the app's single render tier (GlassEffect.quality) so the
+        // sheet shares the same optics as dialogs and menus.
+        quality: GlassEffect.quality,
         settings: glassOverlaySettings(context),
         shape: const LiquidVerticalRoundedSuperellipse(
           topRadius: _glassSheetTopRadius,

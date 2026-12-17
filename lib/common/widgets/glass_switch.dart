@@ -45,7 +45,7 @@ class GlassToggleSwitch extends StatelessWidget {
           activeColor: activeColor ?? glassVividAccent(colorScheme.primary),
           semanticLabel: semanticLabel,
           useOwnLayer: true,
-          quality: GlassQuality.standard,
+          quality: GlassEffect.quality,
         );
       },
     );

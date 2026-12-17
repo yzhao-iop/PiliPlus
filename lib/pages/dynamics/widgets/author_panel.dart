@@ -821,7 +821,7 @@ class _AuthorGlassMenuState extends State<_AuthorGlassMenu>
       autoAdjustToScreen: true,
       menuPadding: const EdgeInsets.all(12),
       settings: glassOverlaySettings(context),
-      quality: GlassQuality.standard,
+      quality: GlassEffect.quality,
       morphSpeed: MorphSpeed.fast,
       items: widget.items,
     );

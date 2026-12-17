@@ -93,7 +93,7 @@ class GlassSliderControl extends StatelessWidget {
           thumbRadius: _thumbRadius,
           useOwnLayer: true,
           settings: glassOverlaySettings(context),
-          quality: GlassQuality.standard,
+          quality: GlassEffect.quality,
           semanticFormatterCallback: semanticFormatterCallback,
         );
         final secondary = secondaryTrackValue;
@@ -258,7 +258,7 @@ class _GlassMark extends StatelessWidget {
         if (!GlassEffect.isActive) return tile;
         return GlassSurface(
           borderRadius: radius,
-          quality: GlassQuality.standard,
+          quality: GlassEffect.quality,
           child: tile,
         );
       },
@@ -331,7 +331,8 @@ class GlassProgress extends StatelessWidget {
           color: color ??
               glassVividAccent(Theme.of(context).colorScheme.primary),
           useOwnLayer: true,
-          quality: GlassQuality.standard,
+          quality: GlassEffect.quality,
+          settings: glassOverlaySettings(context),
           semanticLabel: semanticLabel,
         );
       },

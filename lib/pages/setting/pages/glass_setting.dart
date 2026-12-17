@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/motion_clock.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -27,9 +28,9 @@ class GlassSettingPage extends StatefulWidget {
 }
 
 class _GlassSettingPageState extends State<GlassSettingPage> {
-  /// Multipliers offered for the morph duration, over the package's 420 ms
-  /// baseline at [MorphSpeed.normal]. 1.5 is the shipped default; 0 collapses
-  /// every morph into a single frame.
+  /// Multipliers offered for the morph duration relative to the 1.5x
+  /// reference tempo. 1.5 is the shipped default; 0 collapses every morph
+  /// into a single frame.
   static const _motionScales = <double>[0, .5, .75, 1.25, 1.5, 2];
   static const _defaultMotionScale = 1.5;
 
@@ -39,6 +40,7 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
   // the preview on the new value until the stored setting catches up instead
   // of flashing back to the old one.
   bool _opacityConfirmed = false;
+  bool _refractionConfirmed = false;
 
   static String _formatScale(double scale) => scale == scale.roundToDouble()
       ? scale.round().toString()
@@ -57,6 +59,11 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
     GlassEffect.notifyChanged();
   }
 
+  void _previewRefraction(double value) {
+    GlassEffect.previewRefraction = value;
+    GlassEffect.notifyChanged();
+  }
+
   void _onOpacityPopoverClosed() {
     if (_opacityConfirmed) {
       _opacityConfirmed = false;
@@ -64,6 +71,17 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
     }
     if (GlassEffect.previewOpacity != null) {
       GlassEffect.previewOpacity = null;
+      GlassEffect.notifyChanged();
+    }
+  }
+
+  void _onRefractionPopoverClosed() {
+    if (_refractionConfirmed) {
+      _refractionConfirmed = false;
+      return;
+    }
+    if (GlassEffect.previewRefraction != null) {
+      GlassEffect.previewRefraction = null;
       GlassEffect.notifyChanged();
     }
   }
@@ -129,6 +147,65 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
     );
   }
 
+  Future<void> _showRefractionDialog(
+    BuildContext context,
+    VoidCallback setState,
+  ) async {
+    final res = await showGlassDialog<double>(
+      context: context,
+      builder: (context) => SliderDialog(
+        title: const Text('折射强度'),
+        value: Pref.glassRefraction,
+        min: 0.0,
+        max: 1.0,
+        divisions: 20,
+        precise: 2,
+        formatter: (value) => '${(value * 100).round()}%',
+        // Preview while dragging, like the opacity slider: every glass
+        // surface rebuilds from the override, so the dialog and the page
+        // behind it bend together.
+        onChanged: _previewRefraction,
+      ),
+    );
+    GlassEffect.previewRefraction = null;
+    if (res != null) {
+      await GStorage.setting.put(SettingBoxKey.glassRefraction, res);
+      setState();
+    }
+    GlassEffect.notifyChanged();
+  }
+
+  NormalItem _refractionItem() {
+    return NormalItem(
+      leading: const Icon(Icons.blur_circular),
+      title: '折射强度',
+      getSubtitle: () =>
+          '当前 ${(Pref.glassRefraction * 100).round()}%, '
+          '100% 为预设, 随透明度按比例变化',
+      onTap: _showRefractionDialog,
+      popoverBuilder: (context, close, setState) => GlassSliderPopover(
+        title: '折射强度',
+        value: Pref.glassRefraction,
+        min: 0,
+        max: 1,
+        divisions: 20,
+        precise: 2,
+        formatter: (value) => '${(value * 100).round()}%',
+        close: close,
+        onChanged: _previewRefraction,
+        onDone: (res) async {
+          _refractionConfirmed = true;
+          GlassEffect.previewRefraction = res;
+          await GStorage.setting.put(SettingBoxKey.glassRefraction, res);
+          GlassEffect.previewRefraction = null;
+          setState();
+          GlassEffect.notifyChanged();
+        },
+      ),
+      popoverOnClose: _onRefractionPopoverClosed,
+    );
+  }
+
   PopupListTile<double> _motionItem() {
     return PopupListTile<double>(
       leading: const Icon(Icons.speed),
@@ -141,7 +218,7 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
       ],
       onSelected: (value, setState) async {
         _motionScale = value;
-        GlassMotion.durationScale = value;
+        GlassMotion.durationScale = MotionClock.packageScaleFor(value);
         await GStorage.setting.put(SettingBoxKey.glassMotionScale, value);
         setState();
       },
@@ -176,6 +253,7 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
                     },
                   ),
                   _opacityItem(),
+                  _refractionItem(),
                   _motionItem(),
                   if (GlassPerfProbe.isAvailable)
                     NormalItem(
@@ -194,7 +272,9 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
                 top: 10,
               ),
               child: Text(
-                '动画速度作用于菜单, 弹窗与面板的展开和收起. 关闭后它们直接出现, 不再有过渡.',
+                '透明度同时作用于霜层, 染色与折射: 越低越透, 折射也越弱. '
+                '折射强度以 100% 为预设, 可单独调低至关闭. '
+                '动画速度作用于菜单, 弹窗与面板的展开和收起, 关闭后它们直接出现, 不再有过渡.',
                 style: TextStyle(
                   fontSize: 12,
                   color: theme.colorScheme.outline,

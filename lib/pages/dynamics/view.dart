@@ -77,7 +77,7 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
               style: GlassButtonStyle.prominent,
               tintColor: glassVividAccent(colorScheme.primary),
               useOwnLayer: true,
-              quality: GlassQuality.standard,
+              quality: GlassEffect.quality,
               semanticLabel: '发布动态',
               onPressed: toggle,
             ),

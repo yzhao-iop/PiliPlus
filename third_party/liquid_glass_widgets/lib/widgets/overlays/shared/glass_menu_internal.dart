@@ -2773,18 +2773,23 @@ class _GlassMenuState extends State<GlassMenu> with TickerProviderStateMixin {
     Widget rows;
     if (coveredDepth == null) {
       // Single Column with at most 1 Opacity saveLayer (0 when opaque) instead
-      // of N individual per-row Opacity widgets.
-      rows = Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: _kBodyVerticalPadding),
-          for (var i = 0; i < resolvedItems.length; i++) ...[
-            resolvedItems[i],
-            if (i < resolvedItems.length - 1) const SizedBox(height: _kRowGap),
+      // of N individual per-row Opacity widgets. The column sits inside its
+      // own boundary so the per-frame opacity and scale wrappers of an opening
+      // morph composite the cached row raster instead of re-recording the
+      // whole list every tick (the popover content path does the same).
+      rows = RepaintBoundary(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: _kBodyVerticalPadding),
+            for (var i = 0; i < resolvedItems.length; i++) ...[
+              resolvedItems[i],
+              if (i < resolvedItems.length - 1) const SizedBox(height: _kRowGap),
+            ],
+            const SizedBox(height: _kBodyVerticalPadding),
           ],
-          const SizedBox(height: _kBodyVerticalPadding),
-        ],
+        ),
       );
       if (itemOpacity < 0.999) {
         rows = Opacity(opacity: itemOpacity, child: rows);

@@ -545,10 +545,9 @@ Widget _glassDialogPlatter({
 }) {
   final platter = GlassContainer(
     useOwnLayer: true,
-    // Dialog routes animate in, and premium captures a texture every
-    // frame while also compiling its own shader program on first mount,
-    // which made every secondary window open with a visible stutter.
-    quality: GlassQuality.standard,
+    // Follows the app's single render tier so dialogs refract like every
+    // other glass surface; the constant lives in GlassEffect.quality.
+    quality: GlassEffect.quality,
     settings: glassOverlaySettings(context),
     shape: const LiquidRoundedSuperellipse(borderRadius: _glassDialogRadius),
     clipBehavior: Clip.antiAlias,

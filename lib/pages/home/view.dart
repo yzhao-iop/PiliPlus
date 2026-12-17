@@ -84,11 +84,12 @@ class _HomePageState extends CommonPageState<HomePage>
       ],
     );
     return Column(
+      // Lays out the chrome above the feed, but paints in child order so the
+      // feed is painted before the glass chrome. The backdrop read that the
+      // chrome group shares with the bottom bar is then taken with the feed
+      // already on screen, keeping the feed visible under the bottom bar.
+      verticalDirection: VerticalDirection.up,
       children: [
-        GlassBackdropGroup(
-          enabled: GlassEffect.isActive,
-          child: topChrome,
-        ),
         Expanded(
           child: onBuild(
             tabBarView(
@@ -96,6 +97,11 @@ class _HomePageState extends CommonPageState<HomePage>
               children: _homeController.tabs.map((e) => e.page).toList(),
             ),
           ),
+        ),
+        GlassBackdropGroup(
+          enabled: GlassEffect.isActive,
+          joinEnclosing: true,
+          child: topChrome,
         ),
       ],
     );

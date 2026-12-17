@@ -246,6 +246,7 @@ abstract final class SettingBoxKey {
   static const String themeMode = 'themeMode',
       enableGlassEffect = 'enableGlassEffect',
       glassOpacity = 'glassOpacity',
+      glassRefraction = 'glassRefraction',
       glassMotionScale = 'glassMotionScale',
       defaultTextScale = 'textScale',
       appFontWeightV2 = 'appFontWeightV2',

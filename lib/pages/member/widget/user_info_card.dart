@@ -509,7 +509,7 @@ class UserInfoCard extends StatelessWidget {
                   iconColor: colorScheme.onSurface,
                   style: GlassButtonStyle.filled,
                   useOwnLayer: true,
-                  quality: GlassQuality.standard,
+                  quality: GlassEffect.quality,
                   semanticLabel: '发私信',
                   onPressed: onPressed,
                 );

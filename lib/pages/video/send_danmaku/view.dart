@@ -188,7 +188,7 @@ class _SendDanmakuPanelState extends CommonTextPubPageState<SendDanmakuPanel> {
               constraints: const BoxConstraints(maxWidth: 450),
               child: GlassContainer(
                 useOwnLayer: true,
-                quality: GlassQuality.standard,
+                quality: GlassEffect.quality,
                 settings: glassOverlaySettings(context),
                 shape: const LiquidRoundedSuperellipse(
                   borderRadius: GlassRadii.platter,

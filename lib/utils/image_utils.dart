@@ -19,6 +19,7 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:get/get.dart';
 import 'package:live_photo_maker/live_photo_maker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as path;
@@ -57,21 +58,27 @@ abstract final class ImageUtils {
         : await Permission.photos.request();
     if (status == PermissionStatus.denied ||
         status == PermissionStatus.permanentlyDenied) {
-      SmartDialog.show(
-        builder: (context) => GlassAlertDialog(
-          title: const Text('提示'),
-          content: const Text('存储权限未授权'),
-          actions: [
-            TextButton(
-              onPressed: () {
-                SmartDialog.dismiss();
-                openAppSettings();
-              },
-              child: const Text('去授权'),
-            ),
-          ],
-        ),
-      );
+      final context = Get.context;
+      if (context != null && context.mounted) {
+        // Route through the shared glass dialog so this prompt opens with the
+        // same platter motion as the rest of the app's dialogs.
+        showGlassDialog<void>(
+          context: context,
+          builder: (context) => GlassAlertDialog(
+            title: const Text('提示'),
+            content: const Text('存储权限未授权'),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  openAppSettings();
+                },
+                child: const Text('去授权'),
+              ),
+            ],
+          ),
+        );
+      }
       return false;
     } else {
       return true;

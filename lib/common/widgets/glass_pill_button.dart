@@ -62,10 +62,11 @@ class GlassPillButton extends StatelessWidget {
               : GlassButtonStyle.filled,
           tintColor: prominent ? tintColor : null,
           useOwnLayer: true,
-          // Small surface that animates on press, so the single-pass shader
-          // keeps the whole interaction on the frame budget; premium captures
-          // a texture every frame and is documented as unsuitable here.
-          quality: GlassQuality.standard,
+          // Shares the app's single render tier and tuned optics as the button
+          // animates, so the pressed pill refracts like every other glass
+          // surface.
+          quality: GlassEffect.quality,
+          settings: glassOverlaySettings(context),
           // A capsule, not a true ellipse: an oval stretched across a wide row
           // reads as a squashed lens, while this keeps the straight top and
           // bottom edges a button needs. The shader clamps the radius to half

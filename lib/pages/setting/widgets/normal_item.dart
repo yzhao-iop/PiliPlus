@@ -107,7 +107,7 @@ class _NormalItemState extends State<NormalItem> {
           popoverWidth: GlassOverlayMetrics.popoverWidth,
           popoverBorderRadius: GlassRadii.platter,
           settings: glassOverlaySettings(context),
-          quality: GlassQuality.standard,
+          quality: GlassEffect.quality,
           morphSpeed: MorphSpeed.fast,
           // GlassMenu frosts on the first frame; the popover's default 260ms
           // blur ramp made the same morph read as softer and slower. Opting

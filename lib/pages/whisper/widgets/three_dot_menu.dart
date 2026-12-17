@@ -147,7 +147,7 @@ class _WhisperThreeDotMenuState extends State<WhisperThreeDotMenu>
           ),
           popoverBorderRadius: GlassRadii.platter,
           settings: glassOverlaySettings(context),
-          quality: GlassQuality.standard,
+          quality: GlassEffect.quality,
           morphSpeed: MorphSpeed.fast,
           blurRampDuration: Duration.zero,
           onOpen: () {

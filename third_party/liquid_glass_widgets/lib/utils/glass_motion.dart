@@ -4,14 +4,17 @@
 /// `GlassModalSheet` reads [durationScale] when it starts an open or close, so
 /// an app can expose one speed setting for all of them without rebuilding any
 /// widget. This file is a PiliPlus addition to the vendored package; the
-/// upstream package has no equivalent knob.
+/// upstream package has no equivalent knob. PiliPlus sets it once in `main`
+/// through `MotionClock.packageScaleFor(Pref.glassMotionScale)`, so the app's
+/// route-based motion and these morphs share one normalized clock.
 abstract final class GlassMotion {
   /// Multiplier applied to every morph's duration.
   ///
   /// `1.0` keeps the calibrated iOS 27 springs (the open settles in ~420 ms at
-  /// `MorphSpeed.normal`). Values above 1 stretch the animation and values
-  /// below 1 shorten it. `0` collapses the morph into a single frame, so the
-  /// platter simply appears or disappears with no animation.
+  /// `MorphSpeed.normal`, ~319 ms at [MorphSpeed.fast]). Values above 1
+  /// stretch the animation and values below 1 shorten it. `0` collapses the
+  /// morph into a single frame, so the platter simply appears or disappears
+  /// with no animation.
   static double durationScale = 1.0;
 
   /// The base duration of one glass overlay morph — a context menu, a sheet,

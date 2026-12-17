@@ -47,8 +47,14 @@ class VideoPopupMenu extends StatelessWidget {
     // shared GlassMenu, and with the effect off the original PopupMenuButton
     // renders unchanged. Every menu in the app therefore shares one row height,
     // icon size and fitted width.
-    return Obx(
-      () => GlassPopupMenuButton(
+    //
+    // Read the observable inside the Obx closure itself: the item builder now
+    // runs during GlassPopupMenuButton's build, outside Obx's tracking scope,
+    // so letting the child read it threw GetX's "improper use" error and
+    // replaced the three-dot trigger with an error box.
+    return Obx(() {
+      final anonymity = MineController.anonymity.value;
+      return GlassPopupMenuButton(
         tooltip: '更多',
         icon: Icon(
           Icons.more_vert_outlined,
@@ -58,9 +64,9 @@ class VideoPopupMenu extends StatelessWidget {
         padding: EdgeInsets.zero,
         position: PopupMenuPosition.under,
         itemBuilder: (context) =>
-            _buildActions(context).map(_popupItem).toList(),
-      ),
-    );
+            _buildActions(context, anonymity).map(_popupItem).toList(),
+      );
+    });
   }
 
   PopupMenuItem _popupItem(_VideoCustomAction e) {
@@ -77,7 +83,10 @@ class VideoPopupMenu extends StatelessWidget {
     );
   }
 
-  List<_VideoCustomAction> _buildActions(BuildContext context) {
+  List<_VideoCustomAction> _buildActions(
+    BuildContext context,
+    bool anonymity,
+  ) {
     return [
       if (videoItem.bvid?.isNotEmpty == true) ...[
         _VideoCustomAction(
@@ -384,8 +393,8 @@ class VideoPopupMenu extends StatelessWidget {
         ),
       ],
       _VideoCustomAction(
-        "${MineController.anonymity.value ? '退出' : '进入'}无痕模式",
-        MineController.anonymity.value
+        "${anonymity ? '退出' : '进入'}无痕模式",
+        anonymity
             ? const Icon(MdiIcons.incognitoOff, size: 16)
             : const Icon(MdiIcons.incognito, size: 16),
         MineController.onChangeAnonymity,

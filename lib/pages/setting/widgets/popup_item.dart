@@ -207,7 +207,7 @@ class _PopupListTileState<T> extends State<PopupListTile<T>>
           menuWidth: layout.width,
           menuBorderRadius: GlassRadii.platter,
           settings: glassOverlaySettings(context),
-          quality: GlassQuality.standard,
+          quality: GlassEffect.quality,
           morphSpeed: MorphSpeed.fast,
           items: layout.items,
         );

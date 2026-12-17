@@ -125,7 +125,7 @@ Future<void> showAppContextMenu({
     borderRadius: GlassRadii.platter,
     rowBorderRadius: GlassOverlayMetrics.rowRadius,
     settings: glassOverlaySettings(context),
-    quality: GlassQuality.standard,
+    quality: GlassEffect.quality,
     actions: [
       for (final item in items)
         GlassContextMenuAction(

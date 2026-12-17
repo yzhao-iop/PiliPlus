@@ -142,6 +142,9 @@
 - 不把玻璃换成实色.
 - 不减少玻璃面数量.
 - 不切到 premium 档, 不在滚动内容里用纹理捕获.
+  (2026-12-17 更新: 用户明确要求全量 `GlassQuality.premium`, 含底栏与
+  常驻表面, 由 `GlassEffect.quality` 统一控制; 本节此条不再适用, 真机
+  测量与风险见 `docs/motion-plan.md` 第 13 节.)
 - 不启用 `LiquidGlassScope` 的整页捕获.
 - 不给播放器本体加玻璃.
 

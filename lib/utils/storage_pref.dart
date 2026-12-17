@@ -115,8 +115,18 @@ abstract final class Pref {
     defaultValue: 1.0,
   );
 
-  /// Multiplier applied to every glass morph duration, over the package's
-  /// 420 ms baseline; 0 makes overlays appear without a morph.
+  /// Refraction strength of the glass surfaces as a ratio of the preset,
+  /// 0 (no bending) to 1 (the iOS 27 preset). The effective refraction also
+  /// follows [glassOpacity], so a more transparent surface bends less.
+  static double get glassRefraction => _setting.get(
+    SettingBoxKey.glassRefraction,
+    defaultValue: 1.0,
+  );
+
+  /// Multiplier applied to every glass morph duration, relative to the
+  /// reference tempo (1.5); mapped through `MotionClock.packageScaleFor` so
+  /// package morphs and route-based motion share one clock. 0 makes overlays
+  /// appear without a morph.
   static double get glassMotionScale => _setting.get(
     SettingBoxKey.glassMotionScale,
     defaultValue: 1.5,

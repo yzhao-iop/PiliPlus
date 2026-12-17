@@ -22,6 +22,8 @@ import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassBackdropGroup;
 import 'package:material_ui/material_ui.dart' hide Springs;
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 
@@ -370,6 +372,15 @@ class _MainAppState extends PopScopeState<MainApp>
         body: Padding(padding: padding, child: child),
       ),
     );
+    // On the home tab the glass top chrome joins this group so the search
+    // capsule, the tab bar and the floating bottom bar share one backdrop
+    // read and one frost pass instead of three. Other tabs keep their own
+    // glass out of the group: their controls paint before the feed, and a
+    // shared read taken then would hide the feed behind the bottom bar.
+    child = _MainGlassBackdropGroup(
+      controller: _mainController,
+      child: child,
+    );
 
     if (PlatformUtils.isMobile) {
       return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -423,5 +434,26 @@ class _MainAppState extends PopScopeState<MainApp>
         ),
       ],
     );
+  }
+}
+
+class _MainGlassBackdropGroup extends StatelessWidget {
+  const _MainGlassBackdropGroup({
+    required this.controller,
+    required this.child,
+  });
+
+  final MainController controller;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final homeSelected = controller.selectedIndex.value == 0;
+      return GlassBackdropGroup(
+        enabled: GlassEffect.isActive && homeSelected,
+        child: child,
+      );
+    });
   }
 }

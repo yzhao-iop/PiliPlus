@@ -3,21 +3,24 @@ import 'package:PiliPlus/common/widgets/glass_surface.dart'
 import 'package:liquid_glass_widgets/utils/glass_motion.dart'
     show GlassMotion;
 
-/// One duration scale for the app's own motion primitives.
+/// One duration scale for every opening motion in the app.
 ///
 /// PiliPlus has a single user-facing speed setting, `Pref.glassMotionScale`
-/// (the "动画速度" row in the liquid glass settings), which reaches the
-/// package's morphs through [GlassMotion.durationScale]. The shipped default
-/// is `1.5`: the package's 333 ms overlay window then settles in ~500 ms, and
-/// that value is the reference tempo the app is calibrated against.
+/// (the "动画速度" row in the liquid glass settings). Its shipped default,
+/// `1.5`, is the reference tempo: the effective multiplier every motion is
+/// calibrated against is `setting / [referenceScale]`, so the default maps to
+/// `1.0`, `0` collapses every motion to a snap, and other values stretch or
+/// shorten all of them together.
 ///
-/// The primitives in `lib/common/motion` use nominal durations calibrated at
-/// that reference tempo. Dividing [GlassMotion.durationScale] by
-/// [referenceScale] makes the default setting map to `1.0` (nominal
-/// durations), `0` collapse every custom motion to a snap, and other values
-/// stretch or shorten them in step with the glass morphs. While the glass
-/// effect is off the setting is disabled in the UI, so custom motion runs at
-/// `1.0` and the stock Material paths stay untouched.
+/// [packageScaleFor] is that mapping. `main` hands its result to
+/// [GlassMotion.durationScale], which the package's morph controllers read,
+/// and [durationScale] reads the same field for the primitives in
+/// `lib/common/motion`. Both the package morphs (popovers, menus, context
+/// menus) and the app's route-based motion (dialogs, sheets, pages) therefore
+/// run on one clock: at the default setting a fast popover/menu spring
+/// settles in ~319 ms beside a 300 ms dialog or sheet and a 300 ms page push.
+/// While the glass effect is off the setting is disabled in the UI, so custom
+/// motion runs at `1.0` and the stock Material paths stay untouched.
 abstract final class MotionClock {
   /// The shipped value of `Pref.glassMotionScale` and the tempo the nominal
   /// spring durations and curves are calibrated at.
@@ -39,11 +42,27 @@ abstract final class MotionClock {
     );
   }
 
-  /// Current multiplier for the app's motion primitives.
-  static double get durationScale => scaleFor(
-    glassClockScale: GlassMotion.durationScale,
-    glassActive: GlassEffect.isActive,
+  /// Effective duration multiplier handed to the package's morph clock
+  /// (`GlassMotion.durationScale`) for the user's `Pref.glassMotionScale`.
+  ///
+  /// Using the same mapping as [scaleFor] keeps package morphs and route
+  /// motion at the same physical duration; assigning the raw setting instead
+  /// stretched popovers and menus 1.5x longer than dialogs and sheets.
+  static double packageScaleFor(double glassMotionScale) => scaleFor(
+    glassClockScale: glassMotionScale,
+    glassActive: true,
   );
+
+  /// Current multiplier for the app's motion primitives.
+  ///
+  /// `GlassMotion.durationScale` already holds the effective multiplier set
+  /// through [packageScaleFor], so it is read as-is here.
+  static double get durationScale {
+    if (!GlassEffect.isActive) return 1.0;
+    final scale = GlassMotion.durationScale;
+    if (scale <= 0.0) return 0.0;
+    return scale.clamp(0.0, maxClockScale / referenceScale);
+  }
 
   /// Whether custom motion should jump straight to its end state.
   static bool get isInstant => durationScale <= 0.0;

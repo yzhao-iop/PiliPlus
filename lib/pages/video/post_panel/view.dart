@@ -27,7 +27,7 @@ import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
-    show GlassContainer, GlassQuality, LiquidVerticalRoundedSuperellipse;
+    show GlassContainer, LiquidVerticalRoundedSuperellipse;
 import 'package:material_ui/material_ui.dart';
 
 class PostPanel extends CommonSlidePage {
@@ -297,7 +297,7 @@ class _PostPanelState extends State<PostPanel>
       // other sheets, and the bottom edge stays flush with the screen.
       glass: (context) => GlassContainer(
         useOwnLayer: true,
-        quality: GlassQuality.standard,
+        quality: GlassEffect.quality,
         settings: glassOverlaySettings(context),
         shape: const LiquidVerticalRoundedSuperellipse(
           topRadius: GlassRadii.platter,

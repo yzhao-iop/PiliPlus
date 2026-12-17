@@ -625,3 +625,113 @@ Material 路径保持原样.
     首页, 进程存活; 未产生设备临时录屏.
   - 未做: 日期/时间选择器与自定义定时弹窗未在真机逐项点开验证, 仅通过静态
     分析与 analyze; 弹窗折射方案未实施, 见 `docs/glass-popup-refraction-plan.md`.
+
+## 13. 全量 premium、弹层掉帧与统一打开动效 (2026-12-17)
+
+- **用户反馈**:
+  - 首页视频三点菜单消失 (已修: `VideoPopupMenu` 的 `Obx` 闭包内读取
+    `MineController.anonymity.value`, 玻璃菜单不再提前返回空).
+  - 要求所有玻璃面 (含底栏) 统一改用 `GlassQuality.premium`, 折射并入液态
+    玻璃百分比设置.
+  - 切换 premium 后"又开始掉帧": 指动画与卡片展开, 而非滚动/页面切换; 具体
+    指出首页三点菜单打开非常卡、设置页"应用图标"行打开非常卡; 并强调
+    "很多打开过渡并没有统一, 我说的统一动效".
+  - 最后要求先把手机装回稳定版 `856abe617` 以便断连, 之后离线自行修复.
+- **稳定版回装**:
+  - `git archive 856abe617` 解包到 WSL 构建快照 `/home/yzhao/pili-motion`,
+    修正 CRLF 脚本与 PATH 后构建 profile arm64 build 5910
+    (61,615,729 B, 1.1.4-profile), `adb install -r` 成功 (versionCode 5910,
+    包名 `com.example.piliplus`, 启动器别名不变), 存为
+    `C:/Users/jnmjt/AppData/Local/Temp/motion-apk/PiliPlus_1.1.4_stable_856abe617.apk`.
+    随后设备断连 (`adb devices` 为 offline), 手机保持稳定版.
+  - 快照恢复为工作树源码后继续下面的离线修复.
+- **premium 统一与折射设置**:
+  - `GlassEffect.quality = GlassQuality.premium`, 全仓 27 处显式
+    `quality: GlassEffect.quality` (含底栏、弹层、面板), `main.dart`
+    `adaptiveQuality: false` 防止运行时被自适应降回 standard.
+  - `Pref.glassRefraction` (默认 1.0) + `GlassEffect.refraction =
+    opacity * refractionSetting`; `glassOverlaySettings` 的 `_faded` 同时
+    缩放 `frostOpacity`、`glassColor.a` 与 `refractiveIndex` (按超 1.0 的
+    部分缩放, 0 为平面霜化, 1 为预设 1.24), 液态玻璃页新增"折射强度"滑杆
+    (玻璃开启时用 popover 预览, 关闭时回退对话框).
+  - 首页玻璃背景分组: `MainView` 的 `_MainGlassBackdropGroup` +
+    `HomePage` `Column(verticalDirection: up)` 让 feed 先绘制并共享 backdrop
+    读取; 真机滚动 build 5903 frames=1147 raster p50/p90/p99 =
+    3.6/9.0/14.1 ms, over 8.3 ms 14.7% (旧 premium 7.2/17.0/36.3 ms, 43.8%).
+- **弹层打开掉帧分析与无损优化**:
+  - 真机测量 (build 5905-5907, 首页三点菜单打开, 120 Hz 预算 8.3 ms):
+    - 全 premium: 打开期 raster 多次 12-42 ms (29.5/23.2/19.5/15.3/12.6/
+      15.4/12.0/16.5 ms 尖峰), UI 1-6 ms; 仅菜单 overlay 层重绘.
+    - 禁用内容 warp 与关闭模糊后: 打开 16.7→10.0 ms, 稳态 ~11-12 ms;
+      warp+模糊约占打开早期 5-8 ms, 稳态 1-2 ms.
+    - 叠加 composed frost 后: 稳态 ~9-12 ms, 早段 18.7→9.0 ms.
+  - **composed frost** (`liquid_glass_layer.dart`): weighted frost 不论
+    shared 与否统一用 `ImageFilter.compose(outer: blur, inner: weight)` 单个
+    `BackdropFilterLayer` (blendMode src), 去掉额外 `dstIn` weight 层; 每次
+    弹层少一次全屏合成 pass, 约省 1 ms, 像素一致.
+  - **嵌套玻璃修复** (`lib/common/widgets/glass_surface.dart`): 选中态
+    `GlassRadioMark` / `GlassCheckMark` 使用 `GlassSurface`
+    (`GlassContainer(useOwnLayer: true)`), 在 popover / dialog / sheet 内容里
+    又挂一层 premium `LiquidGlassLayer`. 其 `BackdropFilter` 位于父玻璃
+    pass 内部, 且打开动画期还包在内容 `Opacity` saveLayer 中, 每帧触发嵌套
+    子 pass; 设置页"应用图标" popover 恰有一个选中 radio, 因此尤其卡. 现在
+    `GlassSurface` 检测到祖先 `InheritedLiquidGlass.avoidsRefraction == true`
+    时改走 `AdaptiveGlass.vibrancy` (包内为嵌套玻璃准备的染色+边缘高光,
+    无第二次 backdrop 读取, 与包内 `GlassButton`/`GlassEffect` 既有行为一致);
+    标记本身是 88% 不透明主题色圆点, 观感变化极小.
+  - **GlassMenu 内容缓存** (`glass_menu_internal.dart`): 可交互列表的
+    `Column` 加 `RepaintBoundary` (位于 `Opacity` 内层), 对齐 `GlassPopover`
+    的 content cache; 打开/关闭形变每帧只合成缓存纹理, 不再重录整列.
+  - **两形状几何快速路径** (`shaders/liquid_glass_geometry_blended.frag`):
+    弹层打开/关闭时触发鬼影 + 弹体共 2 个形状, 原实现每像素中心 + 4 邻域各
+    调一次 `sceneSDF`, 每次含 2 个 `sdfSquircleGrad` (共 10 次高代价梯度
+    SDF, 多次 `exp2/log2`), 且单形状的 flat interior 提前返回不适用于
+    `numShapes == 2`. 现在先用 2 个普通 SDF 求 `dMin`, 利用平滑并集
+    `sd ∈ [dMin - uBlend/4, dMin]` 与 `|∇sd| <= 1` (与既有单形状提前返回
+    同一假设, 另留 1.1 余量): 深内部与远外部直接输出与既有单形状相同的
+    `encodeGeometryData` 常量 (normal 0 / rimDist=thickness / alpha 1 或 0),
+    仅边缘带与平滑并颈部执行完整 5 次 `sceneSDF`. 弹层面积约 90% 落入
+    快速路径; 视觉逐像素一致 (内部法线本就为 0, 远外部 alpha 本就为 0).
+  - 观测: 10-12 ms 稳态仍来自 frost + shader 两次 backdrop 读取与全屏拷贝,
+    属于 premium 路径固有成本; 未降低模糊/透明度/时长, 未减少玻璃面, 未
+    改用纹理捕获 (会让 `uFrost=0` 改变观感, 明确不做).
+- **统一打开动效**:
+  - 根因: `main.dart` 与液态玻璃设置页把 `Pref.glassMotionScale` (默认 1.5
+    参考节奏) 原样写入 `GlassMotion.durationScale`, 而 `MotionClock` 对应用
+    路由动效又除以 1.5 → 默认档 popover/menu 弹簧被拉长 1.5× (约 480-520
+    ms, 再乘弹层尺寸 stretch 最多 1.45), 而 dialog / bottom sheet / 页面
+    路由是 300 ms, context menu 是 333×1.5=500 ms; 多处打开节奏明显不一致.
+  - 修复: 新增 `MotionClock.packageScaleFor` (与 `scaleFor` 同一映射:
+    `userScale / 1.5`, 0 直接瞬切, 上限 4/1.5), `main.dart` 与设置页写入
+    `GlassMotion.durationScale = MotionClock.packageScaleFor(value)`;
+    `MotionClock.durationScale` 直接读取归一后的值, 不再二次除以 1.5.
+    默认档全部落到同一节奏: popover/menu fast 弹簧 ~319 ms (大弹层因
+    sizeStretch 约 2-8% 更长), dialog / bottom sheet 300 ms, context menu
+    333 ms, 页面 push 300 ms; 任意速度档位按同一倍率同步缩放. 副作用:
+    默认 1.5 档下弹层打开比之前快约 1/3, 与注释设计意图 (~319 ms) 一致,
+    也缩短了掉帧窗口.
+  - 剩余 SmartDialog 弹窗 (检查更新, 存储权限提示) 改走 `showGlassDialog`,
+    与其余玻璃对话框共用同一打开/预测性返回; 无痕模式提示条与播放器手势
+    提示仍是 SmartDialog 的短时 toast 语义, 保留.
+- **测试与静态检查**:
+  - `test/common/motion/springs_test.dart` 新增 `packageScaleFor` 映射
+    (默认 1.5→1.0, 0→0, 0.75→0.5, 2→4/3, 上限 8/3) 与 `scaleFor` 一致性.
+  - 全量 `flutter test --no-pub`: 138 passed / 2 既有失败
+    (`test/utils/accounts/deleted_account_test.dart`, 与基线一致).
+  - `flutter analyze --no-pub`: 96 issues, 0 error/warning (均既有).
+- **提交**: 本地提交 `fix(glass): Smooth premium popup openings and unify
+  motion tempo` (分支 `feat/motion-and-animation-perf`, 未推送; 未加
+  Co-Authored-By).
+- **构建与验证状态**:
+  - WSL profile arm64 build 5911: 61,652,697 B, sha256
+    `0e3cff1c4973cf591b1a3ab02ac7c1a52165d1102495fcb39809f0b9e454b9a1`,
+    已复制到
+    `C:/Users/jnmjt/AppData/Local/Temp/motion-apk/PiliPlus_1.1.4_profile_5911_premium-perf.apk`.
+    构建过程成功编译全部 shader (impellerc).
+  - 设备 `192.168.100.128:42943` 处于 offline, 构建 5911 未安装; 手机仍为
+    稳定版 856abe617 (build 5910).
+  - 待真机验证: 重连后 `adb install -r` 5911, 录屏/`GlassPerfProbe` 复测
+    首页三点菜单与设置页"应用图标"打开期 raster 帧时间; 核对 popover 内
+    选中标记由折射玻璃改为 vibrancy 的观感, 两形状几何快速路径的弹层边缘
+    与并颈截图对比, 以及默认档打开节奏 (弹层约 320 ms 与对话框/页面 300 ms).
+    上述性能收益与像素一致性目前基于代码推导与离线测试, 尚未真机复测.

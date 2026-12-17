@@ -922,6 +922,14 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
           child: GlassSurface(
             borderRadius: GlassRadii.capsule(_kNavigationHeight),
             borderSide: defaults.borderSide,
+            // The press spring grows the bar by _kPillGrowthDp (8dp) inside
+            // a Transform.scale; keep the premium own layer's paint bounds a
+            // little wider than the layout box so the swelled edge is not
+            // hard-clipped (4dp horizontally, 1dp vertically at full press).
+            clipExpansion: const EdgeInsets.symmetric(
+              horizontal: 5,
+              vertical: 2,
+            ),
             fallback: DecoratedBox(
               decoration: ShapeDecoration(
                 color: ElevationOverlay.applySurfaceTint(

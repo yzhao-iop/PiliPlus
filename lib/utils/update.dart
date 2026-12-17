@@ -14,6 +14,7 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 abstract final class Update {
@@ -43,12 +44,19 @@ abstract final class Update {
           SmartDialog.showToast('已是最新版本');
         }
       } else {
-        SmartDialog.show(
-          animationType: SmartAnimationType.centerFade_otherSlide,
+        final context = Get.context;
+        if (context == null || !context.mounted) return;
+        // Same glass dialog route as every other dialog, so the update card
+        // opens on the unified motion clock instead of SmartDialog's fade.
+        showGlassDialog<void>(
+          context: context,
           builder: (context) {
             final colorScheme = ColorScheme.of(context);
             Widget downloadBtn(String text, {String? ext}) => TextButton(
-              onPressed: () => onDownload(data, ext: ext),
+              onPressed: () {
+                Navigator.of(context).pop();
+                onDownload(data, ext: ext);
+              },
               child: Text(text),
             );
             return GlassAlertDialog(
@@ -82,7 +90,7 @@ abstract final class Update {
                 if (isAuto)
                   TextButton(
                     onPressed: () {
-                      SmartDialog.dismiss();
+                      Navigator.of(context).pop();
                       GStorage.setting.put(SettingBoxKey.autoUpdate, false);
                     },
                     child: Text(
@@ -91,7 +99,7 @@ abstract final class Update {
                     ),
                   ),
                 TextButton(
-                  onPressed: SmartDialog.dismiss,
+                  onPressed: () => Navigator.of(context).pop(),
                   child: Text(
                     '取消',
                     style: TextStyle(color: colorScheme.outline),

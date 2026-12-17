@@ -138,7 +138,7 @@ class _GlassPopupMenuButtonState<T> extends State<GlassPopupMenuButton<T>>
           menuWidth: layout.width,
           menuBorderRadius: GlassRadii.platter,
           settings: glassOverlaySettings(context),
-          quality: GlassQuality.standard,
+          quality: GlassEffect.quality,
           morphSpeed: MorphSpeed.fast,
           items: layout.items,
         );

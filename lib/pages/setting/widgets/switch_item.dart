@@ -157,7 +157,7 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
             popoverWidth: GlassOverlayMetrics.popoverWidth,
             popoverBorderRadius: GlassRadii.platter,
             settings: glassOverlaySettings(context),
-            quality: GlassQuality.standard,
+            quality: GlassEffect.quality,
             morphSpeed: MorphSpeed.fast,
             blurRampDuration: Duration.zero,
           );

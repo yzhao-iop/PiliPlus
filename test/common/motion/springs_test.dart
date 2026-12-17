@@ -95,6 +95,23 @@ void main() {
       );
     });
 
+    test('package morph clock uses the same normalized scale as routes', () {
+      expect(MotionClock.packageScaleFor(1.5), 1.0);
+      expect(MotionClock.packageScaleFor(0), 0);
+      expect(MotionClock.packageScaleFor(0.75), .5);
+      expect(MotionClock.packageScaleFor(2), closeTo(2 / 1.5, 1e-9));
+      expect(
+        MotionClock.packageScaleFor(10),
+        closeTo(MotionClock.maxClockScale / MotionClock.referenceScale, 1e-9),
+      );
+      for (final scale in [0.0, 0.5, 0.75, 1.25, 1.5, 2.0]) {
+        expect(
+          MotionClock.packageScaleFor(scale),
+          MotionClock.scaleFor(glassClockScale: scale, glassActive: true),
+        );
+      }
+    });
+
     test('glass off ignores the glass clock setting', () {
       expect(MotionClock.scaleFor(glassClockScale: 0, glassActive: false), 1);
       expect(MotionClock.scaleFor(glassClockScale: 3, glassActive: false), 1);

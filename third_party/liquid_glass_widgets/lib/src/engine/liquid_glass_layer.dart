@@ -1565,7 +1565,7 @@ class RenderLiquidGlassLayer extends LiquidGlassRenderObject
         _cachedSharedFrost = null;
       }
       ImageFilter frostFilter = _cachedFrost!;
-      if (shared && weighted) {
+      if (weighted) {
         frostFilter = _cachedSharedFrost ??= ImageFilter.compose(
           outer: _cachedFrost!,
           inner: _cachedWeight!,
@@ -1576,14 +1576,7 @@ class RenderLiquidGlassLayer extends LiquidGlassRenderObject
         ..blendMode = weighted ? BlendMode.src : BlendMode.srcOver
         ..filter = frostFilter;
 
-      if (weighted && !shared) {
-        (_weightLayerHandle.layer ??= BackdropFilterLayer())
-          ..backdropKey = null
-          ..blendMode = BlendMode.dstIn
-          ..filter = _cachedWeight!;
-      } else {
-        _weightLayerHandle.layer = null;
-      }
+      _weightLayerHandle.layer = null;
 
       _frostClipLayerHandle.layer = pass1Context.pushClipPath(
         needsCompositing,

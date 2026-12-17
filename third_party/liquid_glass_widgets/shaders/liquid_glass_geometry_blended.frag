@@ -47,10 +47,25 @@ layout(location = 115) uniform float uNativeEdge;
 
 layout(location = 0) out vec4 fragColor;
 
+// Distance of the second shape slot without its gradient. Used only to bound
+// the two-shape (trigger ghost + platter) morph, the one shape count every
+// popover and menu plays on open and close. Literal indices keep the SkSL
+// SPIR-V backend happy (see sdf.glsl).
+float sdfSecondShape(vec2 p) {
+    return getShapeSDF(
+        uShapeData[7],
+        p,
+        vec2(uShapeData[8], uShapeData[9]),
+        vec2(uShapeData[10], uShapeData[11]),
+        uShapeData[12],
+        uShapeData[13]
+    );
+}
+
 void main() {
     // Unpacked here rather than at global scope: global non-constant initialisers
     // (e.g. float x = uniform.y) are valid in desktop GLSL 4.6 but rejected by
-    // SkSL / glslang on Windows.
+    // SkSL / glslang on Windows (SPIR-V path).
     float uThickness = uOpticalProps.z;
     float uBlend = uOpticalProps.w;
 
@@ -60,7 +75,6 @@ void main() {
     vec2 fragCoord = FlutterFragCoord().xy;
 
     int numShapes = int(uNumShapes);
-    float sd = sceneSDF(fragCoord, numShapes, uBlend);
 
     float smoothing = 1.5 * max(1.0, uDpr);
     float edgePad = 0.0;
@@ -78,15 +92,45 @@ void main() {
         edgePad = max(1.0, uDpr / 3.0);
     }
 
+    // Two-shape morph fast path. The full sceneSDF below tracks both nearest
+    // shapes with analytical gradients and the gradient is then sampled with
+    // four more sceneSDF calls, so every pixel of a two-shape morph paid ten
+    // gradient SDF evaluations - even the ~90% deep inside the platter that
+    // resolve to a flat normal and full rim distance. Two plain (non-gradient)
+    // shape distances bound the smooth union (it lies in [min - uBlend/4,
+    // min]), so deep interior and far exterior pixels can take the same
+    // encodings the single-shape early-out already uses without evaluating the
+    // scene at all. The interior margin assumes |grad sd| <= 1, the same
+    // assumption the single-shape path makes, with 10% headroom for the
+    // normal-weighted blend radius.
+    bool twoShapeFastIn = false;
+    bool twoShapeFastOut = false;
+    float sd = 0.0;
+    if (numShapes == 2 && uThickness > 0.0) {
+        float dMin = min(sdf0(fragCoord), sdfSecondShape(fragCoord));
+        float blendLift = max(uBlend, 0.0) * 0.25;
+        if (dMin < -(uThickness + 2.0 * edgePad + smoothing) * 1.1) {
+            twoShapeFastIn = true;
+        } else if (dMin - blendLift - edgePad > smoothing + 4.0) {
+            twoShapeFastOut = true;
+        } else {
+            sd = sceneSDF(fragCoord, numShapes, uBlend);
+        }
+    } else {
+        sd = sceneSDF(fragCoord, numShapes, uBlend);
+    }
+
     // For single symmetric non-ellipse shapes (sdfSquircle / sdfRRect), |∇sd| <= 1
     // everywhere, so sd / gradMag <= sd for sd < 0. Skip the 4 finite-difference
     // sceneSDF() evaluations in the deep flat interior (where normal.xy == 0 and
     // rimDist == uThickness) and far exterior (> 2 px outside AA rim).
     bool unitGradBound = (numShapes == 1) && (uShapeData[0] != 2.0) &&
                          (uShapeData[5] == uShapeData[6]);
-    if (unitGradBound && uThickness > 0.0 && sd < -(uThickness + edgePad + smoothing)) {
+    if (twoShapeFastIn ||
+        (unitGradBound && uThickness > 0.0 && sd < -(uThickness + edgePad + smoothing))) {
         fragColor = encodeGeometryData(vec2(0.0), uThickness, uThickness, 1.0);
-    } else if (unitGradBound && sd > (smoothing + edgePad + 2.0)) {
+    } else if (twoShapeFastOut ||
+               (unitGradBound && sd > (smoothing + edgePad + 2.0))) {
         fragColor = encodeGeometryData(vec2(0.0), 0.0, uThickness, 0.0);
     } else {
     // Compute the SDF gradient for surface normal generation.

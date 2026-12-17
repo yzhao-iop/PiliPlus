@@ -32,7 +32,7 @@ class GlassSheetCard extends StatelessWidget {
       // glass, where they stay visible.
       glass: (context) => GlassContainer(
         useOwnLayer: true,
-        quality: GlassQuality.standard,
+        quality: GlassEffect.quality,
         settings: glassOverlaySettings(context),
         shape: const LiquidRoundedSuperellipse(
           borderRadius: GlassRadii.platter,
@@ -82,7 +82,7 @@ class GlassSheetSurface extends StatelessWidget {
           ),
       glass: (context) => GlassContainer(
         useOwnLayer: true,
-        quality: GlassQuality.standard,
+        quality: GlassEffect.quality,
         settings: glassOverlaySettings(context),
         shape: const LiquidVerticalRoundedSuperellipse(
           topRadius: GlassRadii.platter,

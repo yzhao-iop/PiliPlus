@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:PiliPlus/build_config.dart';
 import 'package:PiliPlus/common/constants.dart';
+import 'package:PiliPlus/common/motion/motion_clock.dart';
 import 'package:PiliPlus/common/motion/page_transition.dart';
 import 'package:PiliPlus/common/motion/reduced_motion.dart';
 import 'package:PiliPlus/common/widgets/back_detector.dart';
@@ -234,8 +235,13 @@ void main() async {
     GlassPerfProbe.start();
   }
   // One knob stretches every glass morph; read once here so menus, sheets and
-  // dialogs share it without rebuilding anything.
-  GlassMotion.durationScale = Pref.glassMotionScale;
+  // dialogs share it without rebuilding anything. The stored setting is
+  // relative to the reference tempo (1.5), so map it through MotionClock
+  // before handing it to the package; raw assignment made popovers and menus
+  // run 1.5x longer than the app's dialogs, sheets and page routes.
+  GlassMotion.durationScale = MotionClock.packageScaleFor(
+    Pref.glassMotionScale,
+  );
 
   if (Pref.enableLog) {
     // 异常捕获 logo记录
@@ -308,9 +314,11 @@ Widget _glassApp() => LiquidGlassWidgets.wrap(
   child: const MyApp(),
   brightnessResolver: Theme.maybeBrightnessOf,
   theme: const GlassThemeData.ios27(),
-  // Let the package cap premium quality when the device cannot sustain the
-  // raster budget, so heavy surfaces never turn into sustained jank.
-  adaptiveQuality: true,
+  // Quality is pinned by GlassEffect.quality (premium). The experimental
+  // adaptive ceiling benchmarks raster time and would silently cap premium
+  // back to standard mid-session, breaking the unified optics; non-Impeller
+  // renderers still fall back inside AdaptiveGlass on their own.
+  adaptiveQuality: false,
 );
 
 KeyEventResult _onKeyEvent(KeyEvent event) {

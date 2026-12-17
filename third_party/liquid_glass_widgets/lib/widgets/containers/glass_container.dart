@@ -144,6 +144,7 @@ class GlassContainer extends StatelessWidget {
     this.glowIntensity = 0.0,
     this.platformViewBackdrop = false,
     this.color,
+    this.clipExpansion = EdgeInsets.zero,
   }) : _surfaceStyle = GlassSurfaceStyle.glass;
 
   /// Creates a card-like container with opinionated defaults.
@@ -186,6 +187,7 @@ class GlassContainer extends StatelessWidget {
         allowElevation = false,
         glowIntensity = 0.0,
         platformViewBackdrop = false,
+        clipExpansion = EdgeInsets.zero,
         _surfaceStyle = surfaceStyle;
 
   static const _glassCardShape = LiquidRoundedSuperellipse(borderRadius: 12);
@@ -327,6 +329,15 @@ class GlassContainer extends StatelessWidget {
   /// the underlying [AdaptiveGlass].
   final bool platformViewBackdrop;
 
+  /// Extra space (logical pixels) to inflate the own-layer paint bounds in
+  /// all four directions, forwarded to [AdaptiveGlass.clipExpansion].
+  ///
+  /// Pass this when an ancestor [Transform.scale] can push the glass pixels
+  /// outside the widget's layout bounds (for example the bottom bar's press
+  /// swell), so the premium own layer does not hard-clip at its edge.
+  /// Defaults to [EdgeInsets.zero] — no extra cost at rest.
+  final EdgeInsets clipExpansion;
+
   @override
   Widget build(BuildContext context) {
     // Inherit quality from parent layer if not explicitly set
@@ -399,6 +410,7 @@ class GlassContainer extends StatelessWidget {
       allowElevation: allowElevation, // Configurable elevation behavior
       glowIntensity: glowIntensity,
       platformViewBackdrop: platformViewBackdrop,
+      clipExpansion: clipExpansion,
       child: InheritedGlassSurfaceStyle(
         surfaceStyle: _surfaceStyle,
         child: InheritedLiquidGlass(

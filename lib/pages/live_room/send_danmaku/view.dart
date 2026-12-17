@@ -99,7 +99,7 @@ class _ReplyPageState extends CommonRichTextPubPageState<LiveSendDmPanel>
               constraints: const BoxConstraints(maxWidth: 640),
               child: GlassContainer(
                 useOwnLayer: true,
-                quality: GlassQuality.standard,
+                quality: GlassEffect.quality,
                 settings: glassOverlaySettings(context),
                 shape: const LiquidRoundedSuperellipse(
                   borderRadius: GlassRadii.platter,
