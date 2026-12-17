@@ -74,11 +74,24 @@ Material 路径保持原样.
 
 ### 2.4 底部导航与胶囊指示器
 
-- `FloatingNavigationBar` 改为持有单个 `SpringFollower(spring: Springs.dock)`
-  的贯穿式胶囊: 选中项切换时弹簧移动, 速度驱动宽度拉伸 (最多 +22 px) 与
-  轻微高度收缩, 欠阻尼回弹收束; 所有目标项保留 `FloatingNavigationDestination`
-  选中态动画, 且统一走 `MotionClock`/减弱动效 (禁用时直接跳变, 无 ticker).
-  `_NavigateDestinationBuilder` 的选中动画时长默认 420 ms 纳入时钟缩放.
+- `FloatingNavigationBar` 使用贯穿式玻璃胶囊 (圆角取
+  `GlassRadii.capsule`), 参照当前微信液态玻璃底栏的 "水滴" 选中动效:
+  - 位置由 `SpringFollower(spring: Springs.dock)` 驱动; 速度驱动形变交给独立
+    的 `_stretch` 弹簧 (`Springs.dropletStretch`, 阻尼比 0.5), 胶囊随速度
+    横向拉伸 (最多 +22 px, 高度同步微缩) 并在落位后轻微回弹晃动.
+  - 按下时水滴按 `Springs.dropletPressX` / `dropletPressY` 分别横向 1.07×、
+    纵向 1.06× 膨胀并淡入镜片高光 (线性渐变 + 细描边), 松手后等水滴移动到
+    目标 tab 0.12 槽距内才回缩; 边缘 tab 位置夹取避免溢出玻璃胶囊.
+  - 选中项图标与文字经 `_DropletTabScale` 以 `SpringCurve(Springs.dropletFocus)`
+    弹到 1.1×, 取消选中时反向弹簧回落 (先轻微过冲再收束).
+  - 支持底栏横向拖动切换: 水滴按槽宽跟手移动, 拖动速度驱动拉伸, 松手按最近
+    tab 吸附并保留甩动速度 (`DragEndDetails.velocity`), 通过
+    `onDestinationSelected` 与主控制器 `setIndex` 同步; 点击仍走原
+    `GestureDetector` tap 路径.
+  - 所有目标项保留 `FloatingNavigationDestination` 选中态动画, 统一走
+    `MotionClock` / 减弱动效: 禁用或速度 0 时胶囊直接跳变, 选中项静态
+    1.1×, 不创建按压/形变 ticker. `_NavigateDestinationBuilder` 的选中动画
+    时长默认 420 ms 纳入时钟缩放.
 - `main/view.dart` 底栏显隐由 `AnimatedSlide` 改为 `SpringSlide` (弹簧, 保留
   动量), 减弱动效时静态定位.
 - `GlassTabBar`: 点击切换改用 `SpringCurve.smooth` + `MotionClock` 时长; 拖拽
@@ -279,3 +292,32 @@ Material 路径保持原样.
   1, `sponsor_block_server_test` 2, `sponsor_block_test` 5,
   `sponsor_block_pref_test` 4); 改动文件 `dart analyze` 无新增 error/warning
   (仅余既有 info).
+
+## 9. 第三轮: 微信式水滴底栏 (2026-12-17)
+
+- **实现**: `FloatingNavigationBar` 在既有滑块弹簧基础上补齐微信液态玻璃
+  底栏的 "玻璃滴" 选中动效: 独立形变弹簧 (`Springs.dropletStretch`), 双轴
+  按压膨胀弹簧 (`dropletPressX` / `dropletPressY`) 与镜片高光, 选中项 1.1×
+  回弹缩放 (`dropletFocus` + `SpringCurve`), 横向拖拽跟手/甩动吸附切换;
+  底栏外玻璃面与选中胶囊圆角统一改为 `GlassRadii.capsule`.
+- **测试**: `test/common/motion/floating_navigation_bar_test.dart` 新增 4 项
+  (选中项 1.1× 弹簧缩放, 按压膨胀/镜片高亮并在接近目标后释放, 横向拖动拉伸
+  与最近 tab 吸附, 减弱动效下选中缩放静态且无 ticker), 共 7 项通过;
+  `test/common/motion` 61 项全部通过. `flutter analyze` 改动文件 0 issue.
+  全量 `flutter test`: 118 passed, 2 项既有失败
+  (`test/utils/accounts/deleted_account_test.dart` 的 `GStorage.setting`
+  未初始化, 与本次改动无关).
+- **真机构建与验证** (CPH2653, 正常包 `com.example.piliplus`, profile
+  `1.1.4-profile+5900`, `adb install -r` 原地覆盖, 未清设备日志, 动画缩放
+  1.0):
+  - WSL profile arm64 构建成功, APK sha256
+    `0007eba83e5623c8d5693f55789056fcbee021ab08fb748a1911017319410089`,
+    复制到 `C:/Users/jnmjt/AppData/Local/Temp/motion-apk/PiliPlus_android_1.1.4-profile_arm64-v8a.apk`.
+  - 冷启动首页悬浮底栏正常, 选中项 1.1× 放大; 点击 `动态` / `我的` 切换正常;
+    `input swipe` 从 `首页` 拖到 `动态`: 拖动中页面保持原 tab (水滴跟随并
+    拉伸), 松手后吸附到 `动态`; 按住 `动态` (`input motionevent` DOWN) 截图
+    对比选中胶囊宽度由 86 dp 扩大至 92 dp 并淡入镜片高光.
+  - 截图存 `C:/Users/jnmjt/AppData/Local/Temp/motion-verify/` (`nav_home2.png`,
+    `nav_md.png`, `nav_mid.png`, `nav_afterdrag.png`, `nav_final.png`);
+    `logcat` 最近 800 行无 `E/flutter` / FATAL / AndroidRuntime; 应用最终停留
+    在首页 tab, 进程存活.

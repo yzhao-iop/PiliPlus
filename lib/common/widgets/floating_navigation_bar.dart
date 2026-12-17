@@ -16,10 +16,31 @@ const _kIndicatorHeight = _kNavigationHeight - 2 * _kIndicatorPaddingInt;
 const _kIndicatorWidth = 86.0;
 const _kIndicatorPaddingInt = 4.0;
 const _kIndicatorPadding = EdgeInsets.all(_kIndicatorPaddingInt);
-const _kBorderRadius = BorderRadius.all(.circular(_kNavigationHeight / 2));
-const _kNavigationShape = RoundedSuperellipseBorder(
+final _kBorderRadius = BorderRadius.all(
+  Radius.circular(GlassRadii.capsule(_kNavigationHeight)),
+);
+final _kNavigationShape = RoundedSuperellipseBorder(
   borderRadius: _kBorderRadius,
 );
+final _kIndicatorBorderRadius = BorderRadius.all(
+  Radius.circular(GlassRadii.capsule(_kIndicatorHeight)),
+);
+final _kIndicatorShape = RoundedSuperellipseBorder(
+  borderRadius: _kIndicatorBorderRadius,
+);
+final _kLensShape = RoundedSuperellipseBorder(
+  borderRadius: _kIndicatorBorderRadius,
+  side: const BorderSide(color: Color(0x40FFFFFF), width: 0.8),
+);
+const _kLensGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [Color(0x33FFFFFF), Color(0x0AFFFFFF), Color(0x1AFFFFFF)],
+  stops: [0.0, 0.45, 1.0],
+);
+
+/// WeChat-style focused tab pop (1.0 -> 1.1).
+const double _kFocusScaleDelta = 0.1;
 
 /// ref [NavigationBar]
 class FloatingNavigationBar extends StatefulWidget {
@@ -65,25 +86,94 @@ class FloatingNavigationBar extends StatefulWidget {
 }
 
 class _FloatingNavigationBarState extends State<FloatingNavigationBar>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final SpringFollower _position = SpringFollower(
     vsync: this,
     value: widget.selectedIndex.toDouble(),
     spring: Springs.dock,
   );
+
+  /// Signed travel deformation in logical pixels. It follows the capsule's
+  /// velocity through its own spring, so the droplet stretches while moving
+  /// and wobbles a little after the capsule lands.
+  late final SpringFollower _stretch = SpringFollower(
+    vsync: this,
+    value: 0.0,
+    spring: Springs.dropletStretch,
+  );
+
+  /// Press swell factors (1.0 at rest); horizontal and vertical use separate
+  /// underdamped springs so the droplet feels jelly when held and released.
+  late final SpringFollower _pressX = SpringFollower(
+    vsync: this,
+    value: 1.0,
+    spring: Springs.dropletPressX,
+  );
+  late final SpringFollower _pressY = SpringFollower(
+    vsync: this,
+    value: 1.0,
+    spring: Springs.dropletPressY,
+  );
+
+  late final Listenable _indicatorMotion = Listenable.merge([
+    _position,
+    _stretch,
+    _pressX,
+    _pressY,
+  ]);
+
   bool _motionDisabled = false;
+  int? _activePointer;
+  bool _pressed = false;
+  bool _dragging = false;
+  double _dragPosition = 0.0;
+  double _stretchTarget = 0.0;
+  Duration? _lastDragTime;
+  double _slotWidth = _kIndicatorWidth;
 
   /// Extra width the capsule gains at full travel speed, in logical pixels.
   static const double _maxStretch = 22.0;
+
+  /// Stretch in logical pixels per tab-per-second of travel.
+  static const double _stretchPerSlotVelocity = 1.1;
+
+  /// Swell factors while the droplet is pressed.
+  static const double _pressScaleX = 1.07;
+  static const double _pressScaleY = 1.06;
+
+  /// How close (in tab slots) the droplet must be to its target before the
+  /// press swells back down, matching WeChat's release-then-settle path.
+  static const double _pressReleaseDistance = 0.12;
+
+  bool get _noMotion => _motionDisabled || MotionClock.isInstant;
+
+  @override
+  void initState() {
+    super.initState();
+    _position.addListener(_handlePositionTick);
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final disabled = isMotionDisabled(context);
-    if (disabled && !_motionDisabled) {
-      _position.jumpTo(widget.selectedIndex.toDouble());
-    }
+    final wasDisabled = _motionDisabled;
     _motionDisabled = disabled;
+    if (disabled && !wasDisabled) {
+      _resetMotion();
+    }
+  }
+
+  void _resetMotion() {
+    _activePointer = null;
+    _dragging = false;
+    _pressed = false;
+    _lastDragTime = null;
+    _position.jumpTo(widget.selectedIndex.toDouble());
+    _stretchTarget = 0.0;
+    _stretch.jumpTo(0.0);
+    _pressX.jumpTo(1.0);
+    _pressY.jumpTo(1.0);
   }
 
   @override
@@ -91,9 +181,11 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selectedIndex != widget.selectedIndex) {
       final target = widget.selectedIndex.toDouble();
-      if (_motionDisabled || MotionClock.isInstant) {
+      if (_noMotion) {
         _position.jumpTo(target);
-      } else {
+        _stretchTarget = 0.0;
+        _stretch.jumpTo(0.0);
+      } else if ((_position.value - target).abs() > 0.0005) {
         // Retargeting the follower keeps its velocity, so tapping another tab
         // mid-flight bends the path instead of restarting from rest.
         _position.animateTo(target, spring: Springs.dock);
@@ -103,8 +195,168 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
 
   @override
   void dispose() {
+    _position.removeListener(_handlePositionTick);
     _position.dispose();
+    _stretch.dispose();
+    _pressX.dispose();
+    _pressY.dispose();
     super.dispose();
+  }
+
+  void _handlePositionTick() {
+    if (_motionDisabled) return;
+    if (!_dragging && !MotionClock.isInstant) {
+      _driveStretch(_position.velocity * _stretchPerSlotVelocity);
+    }
+    _maybeReleasePress();
+  }
+
+  void _driveStretch(double target) {
+    var clamped = target.clamp(-_maxStretch, _maxStretch).toDouble();
+    if (clamped.abs() < 0.05) clamped = 0.0;
+    if ((clamped - _stretchTarget).abs() < 0.05) return;
+    _stretchTarget = clamped;
+    _stretch.animateTo(clamped, spring: Springs.dropletStretch);
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    if (_noMotion || _activePointer != null) return;
+    _activePointer = event.pointer;
+    _pressed = true;
+    _pressX.animateTo(_pressScaleX, spring: Springs.dropletPressX);
+    _pressY.animateTo(_pressScaleY, spring: Springs.dropletPressY);
+  }
+
+  void _handlePointerUp(PointerEvent event) {
+    if (event.pointer != _activePointer) return;
+    _activePointer = null;
+    // The tap callback and the parent's new selectedIndex land with the next
+    // frame; keep the droplet swollen until it travels near that target.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _maybeReleasePress();
+    });
+  }
+
+  void _maybeReleasePress() {
+    if (!_pressed || _activePointer != null || _dragging) return;
+    final target = widget.selectedIndex.toDouble();
+    if ((_position.value - target).abs() <= _pressReleaseDistance) {
+      _releasePress();
+    }
+  }
+
+  void _releasePress({bool jump = false}) {
+    if (!_pressed) return;
+    _pressed = false;
+    if (jump || _noMotion) {
+      _pressX.jumpTo(1.0);
+      _pressY.jumpTo(1.0);
+    } else {
+      _pressX.animateTo(1.0, spring: Springs.dropletPressX);
+      _pressY.animateTo(1.0, spring: Springs.dropletPressY);
+    }
+  }
+
+  void _handleDragStart(DragStartDetails details) {
+    _dragging = true;
+    _lastDragTime = null;
+    _dragPosition = _position.value.clamp(
+      0.0,
+      (widget.destinations.length - 1).toDouble(),
+    );
+    _position.jumpTo(_dragPosition);
+    if (!_noMotion) {
+      _driveStretch(0.0);
+    }
+  }
+
+  void _handleDragUpdate(DragUpdateDetails details) {
+    if (!_dragging) return;
+    final dx = details.primaryDelta ?? details.delta.dx;
+    if (dx == 0.0) return;
+    final maxIndex = (widget.destinations.length - 1).toDouble();
+    _dragPosition = (_dragPosition + dx / _slotWidth).clamp(0.0, maxIndex);
+    _position.jumpTo(_dragPosition);
+    if (_noMotion) return;
+    final timestamp = details.sourceTimeStamp;
+    double? velocityPx;
+    final lastTime = _lastDragTime;
+    if (timestamp != null && lastTime != null) {
+      final elapsed = (timestamp - lastTime).inMicroseconds;
+      if (elapsed > 0) {
+        velocityPx = dx / (elapsed / Duration.microsecondsPerSecond);
+      }
+    }
+    if (timestamp != null) _lastDragTime = timestamp;
+    // Synthetic pointer streams without timestamps fall back to a nominal
+    // frame interval so the stretch still responds.
+    velocityPx ??= dx * 60.0;
+    _driveStretch((velocityPx / _slotWidth) * _stretchPerSlotVelocity);
+  }
+
+  void _handleDragEnd(DragEndDetails details) {
+    if (!_dragging) return;
+    _dragging = false;
+    _lastDragTime = null;
+    final current = widget.selectedIndex;
+    final nearest = _dragPosition.round().clamp(
+      0,
+      widget.destinations.length - 1,
+    );
+    if (_noMotion) {
+      final select = nearest != current && widget.onDestinationSelected != null;
+      if (select) {
+        widget.onDestinationSelected!(nearest);
+      }
+      _position.jumpTo(select ? nearest.toDouble() : current.toDouble());
+      _stretchTarget = 0.0;
+      _stretch.jumpTo(0.0);
+      _releasePress(jump: true);
+      return;
+    }
+    // Keep the finger's flick momentum in tab units so a quick swipe carries
+    // the droplet across and lets the dock spring rebound it.
+    final flingVelocity = (details.velocity.pixelsPerSecond.dx / _slotWidth)
+        .clamp(-15.0, 15.0)
+        .toDouble();
+    if (nearest != current && widget.onDestinationSelected != null) {
+      // Snap to the nearest tab; the parent rebuild confirms the same index
+      // in didUpdateWidget.
+      widget.onDestinationSelected!(nearest);
+      _position.animateTo(
+        nearest.toDouble(),
+        spring: Springs.dock,
+        velocity: flingVelocity,
+      );
+    } else {
+      _position.animateTo(
+        current.toDouble(),
+        spring: Springs.dock,
+        velocity: flingVelocity,
+      );
+    }
+    _driveStretch(0.0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _maybeReleasePress();
+    });
+  }
+
+  void _handleDragCancel() {
+    if (!_dragging) return;
+    _dragging = false;
+    _lastDragTime = null;
+    if (_noMotion) {
+      _position.jumpTo(widget.selectedIndex.toDouble());
+      _stretchTarget = 0.0;
+      _stretch.jumpTo(0.0);
+      _releasePress(jump: true);
+      return;
+    }
+    _position.animateTo(widget.selectedIndex.toDouble(), spring: Springs.dock);
+    _driveStretch(0.0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _maybeReleasePress();
+    });
   }
 
   VoidCallback _handleTap(int index) {
@@ -118,37 +370,62 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
     required Color color,
     required double slotWidth,
     required double trackHeight,
+    required double trackWidth,
   }) {
-    return AnimatedBuilder(
-      animation: _position,
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          shape: _kNavigationShape,
-          color: color,
-        ),
+    final lens = DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: _kLensShape,
+        gradient: _kLensGradient,
       ),
-      builder: (context, child) {
+    );
+    return AnimatedBuilder(
+      animation: _indicatorMotion,
+      child: lens,
+      builder: (context, lens) {
         final position = _position.value;
-        // Velocity is in slots per second; stretching the pill symmetrically
-        // while it travels makes the move read as liquid and lets the dock
-        // spring rebound it back to rest.
-        final double stretch = (_position.velocity.abs() * 1.1)
+        // Stretch follows the droplet's velocity through its own spring, so
+        // the capsule briefly overshoots into a liquid wobble as it settles.
+        final double stretch = _stretch.value
+            .abs()
             .clamp(0.0, _maxStretch)
             .toDouble();
-        final width = _kIndicatorWidth + stretch;
-        final height = (trackHeight - stretch * 0.08)
-            .clamp(12.0, trackHeight)
-            .toDouble();
-        final centerX = (position + 0.5) * slotWidth;
+        final double width = (_kIndicatorWidth + stretch) * _pressX.value;
+        final double height =
+            (trackHeight - stretch * 0.08).clamp(12.0, trackHeight).toDouble() *
+            _pressY.value;
+        final double centerX = (position + 0.5) * slotWidth;
+        // Keep the pressed droplet inside the glass capsule at the edge
+        // slots; the content is inset by the indicator padding.
+        const double minLeft = -_kIndicatorPaddingInt;
+        final double maxLeft = trackWidth + _kIndicatorPaddingInt - width;
+        final double left = maxLeft < minLeft
+            ? minLeft
+            : (centerX - width / 2).clamp(minLeft, maxLeft).toDouble();
+        final double lensOpacity =
+            ((_pressX.value - 1.0) / (_pressScaleX - 1.0))
+                .clamp(0.0, 1.0)
+                .toDouble();
         return Stack(
           clipBehavior: Clip.none,
           children: [
             Positioned(
-              left: centerX - width / 2,
+              left: left,
               top: (trackHeight - height) / 2,
               width: width,
               height: height,
-              child: child!,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  DecoratedBox(
+                    decoration: ShapeDecoration(
+                      shape: _kIndicatorShape,
+                      color: color,
+                    ),
+                  ),
+                  if (lensOpacity > 0.001)
+                    Opacity(opacity: lensOpacity, child: lens),
+                ],
+              ),
             ),
           ],
         );
@@ -175,55 +452,70 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
 
     final content = Padding(
       padding: _kIndicatorPadding,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final slotWidth = constraints.maxWidth / count;
-          return Stack(
-            fit: StackFit.expand,
-            clipBehavior: Clip.none,
-            children: <Widget>[
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: _buildIndicator(
-                    context,
-                    color: indicatorColor,
-                    slotWidth: slotWidth,
-                    trackHeight: constraints.maxHeight,
-                  ),
-                ),
-              ),
-              Row(
-                crossAxisAlignment: .stretch,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: _handlePointerDown,
+        onPointerUp: _handlePointerUp,
+        onPointerCancel: _handlePointerUp,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragStart: _handleDragStart,
+          onHorizontalDragUpdate: _handleDragUpdate,
+          onHorizontalDragEnd: _handleDragEnd,
+          onHorizontalDragCancel: _handleDragCancel,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final slotWidth = constraints.maxWidth / count;
+              _slotWidth = slotWidth;
+              return Stack(
+                fit: StackFit.expand,
+                clipBehavior: Clip.none,
                 children: <Widget>[
-                  for (int i = 0; i < count; i++)
-                    Expanded(
-                      child: _SelectableAnimatedBuilder(
-                        duration: widget.animationDuration,
-                        isSelected: i == widget.selectedIndex,
-                        builder: (context, animation) {
-                          return _NavigationDestinationInfo(
-                            index: i,
-                            selectedIndex: widget.selectedIndex,
-                            totalNumberOfDestinations: count,
-                            selectedAnimation: animation,
-                            labelBehavior: effectiveLabelBehavior,
-                            indicatorColor: widget.indicatorColor,
-                            indicatorShape: widget.indicatorShape,
-                            overlayColor: widget.overlayColor,
-                            onTap: _handleTap(i),
-                            labelTextStyle: widget.labelTextStyle,
-                            labelPadding: widget.labelPadding,
-                            showIndicator: false,
-                            child: widget.destinations[i],
-                          );
-                        },
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: _buildIndicator(
+                        context,
+                        color: indicatorColor,
+                        slotWidth: slotWidth,
+                        trackHeight: constraints.maxHeight,
+                        trackWidth: constraints.maxWidth,
                       ),
                     ),
+                  ),
+                  Row(
+                    crossAxisAlignment: .stretch,
+                    children: <Widget>[
+                      for (int i = 0; i < count; i++)
+                        Expanded(
+                          child: _SelectableAnimatedBuilder(
+                            duration: widget.animationDuration,
+                            isSelected: i == widget.selectedIndex,
+                            builder: (context, animation) {
+                              return _NavigationDestinationInfo(
+                                index: i,
+                                selectedIndex: widget.selectedIndex,
+                                totalNumberOfDestinations: count,
+                                selectedAnimation: animation,
+                                labelBehavior: effectiveLabelBehavior,
+                                indicatorColor: widget.indicatorColor,
+                                indicatorShape: widget.indicatorShape,
+                                overlayColor: widget.overlayColor,
+                                onTap: _handleTap(i),
+                                labelTextStyle: widget.labelTextStyle,
+                                labelPadding: widget.labelPadding,
+                                showIndicator: false,
+                                child: widget.destinations[i],
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
                 ],
-              ),
-            ],
-          );
-        },
+              );
+            },
+          ),
+        ),
       ),
     );
 
@@ -238,7 +530,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
         height: _kNavigationHeight,
         width: count * _kIndicatorWidth,
         child: GlassSurface(
-          borderRadius: _kNavigationHeight / 2,
+          borderRadius: GlassRadii.capsule(_kNavigationHeight),
           borderSide: defaults.borderSide,
           fallback: DecoratedBox(
             decoration: ShapeDecoration(
@@ -417,10 +709,13 @@ class _NavigationDestinationBuilderState
     final child = GestureDetector(
       behavior: .opaque,
       onTap: widget.enabled ? info.onTap : null,
-      child: _NavigationBarDestinationLayout(
-        icon: widget.buildIcon(context),
-        iconKey: iconKey,
-        label: widget.buildLabel(context),
+      child: _DropletTabScale(
+        animation: info.selectedAnimation,
+        child: _NavigationBarDestinationLayout(
+          icon: widget.buildIcon(context),
+          iconKey: iconKey,
+          label: widget.buildLabel(context),
+        ),
       ),
     );
     if (info.labelBehavior == .alwaysShow) {
@@ -491,6 +786,7 @@ class _NavigationDestinationInfo extends InheritedWidget {
   @override
   bool updateShouldNotify(_NavigationDestinationInfo oldWidget) {
     return index != oldWidget.index ||
+        selectedIndex != oldWidget.selectedIndex ||
         totalNumberOfDestinations != oldWidget.totalNumberOfDestinations ||
         selectedAnimation != oldWidget.selectedAnimation ||
         labelBehavior != oldWidget.labelBehavior ||
@@ -562,6 +858,41 @@ class NavigationIndicator extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// Springs the focused destination's icon and label to 1.1x, crossing the
+/// selected threshold with the spring curve so it pops and settles like the
+/// WeChat droplet dock. Reduced motion snaps via the underlying controller.
+class _DropletTabScale extends StatelessWidget {
+  const _DropletTabScale({required this.animation, required this.child});
+
+  final Animation<double> animation;
+  final Widget child;
+
+  static final SpringCurve _curve = SpringCurve(spring: Springs.dropletFocus);
+  static final Curve _reverseCurve = _curve.flipped;
+
+  @override
+  Widget build(BuildContext context) {
+    return _CurvedAnimationBuilder(
+      animation: animation,
+      curve: _curve,
+      reverseCurve: _reverseCurve,
+      builder: (context, curved) {
+        return AnimatedBuilder(
+          animation: curved,
+          child: child,
+          builder: (context, child) {
+            return Transform.scale(
+              scale: 1.0 + _kFocusScaleDelta * curved.value,
+              alignment: Alignment.center,
+              child: child,
+            );
+          },
+        );
+      },
     );
   }
 }
