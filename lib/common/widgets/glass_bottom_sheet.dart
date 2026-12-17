@@ -10,7 +10,7 @@ const double _glassSheetTopRadius = GlassRadii.platter;
 
 /// The sheet's slide on the unified motion clock: a spring rise with a
 /// shorter exit, sharing [GlassMotion.durationScale] through [MotionClock].
-const Duration _glassSheetExitDuration = Duration(milliseconds: 300);
+const Duration _glassSheetExitDuration = Duration(milliseconds: 220);
 
 AnimationStyle _glassSheetStyle(BuildContext context) {
   if (isMotionDisabled(context)) {
@@ -154,13 +154,13 @@ Future<T?> showGlassModalBottomSheet<T>({
         return platter;
       }
       return GlassMaterializeTransition(
-          animation: routeAnimation.drive(
-            CurveTween(curve: MotionCurves.sheet),
-          ),
-          scaleFrom: 1.0,
-          contentSigma: 6.0,
-          child: platter,
-        );
+        animation: routeAnimation.drive(
+          CurveTween(curve: MotionCurves.sheet),
+        ),
+        scaleFrom: 1.0,
+        contentSigma: 6.0,
+        child: platter,
+      );
     },
   );
 }

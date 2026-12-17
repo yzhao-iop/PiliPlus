@@ -80,18 +80,24 @@ abstract final class Springs {
   /// Press release; a little softer than [jelly] for buttons and rows.
   static const tap = MotionSpring(Duration(milliseconds: 320), 0.6);
 
-  /// Modal sheets, dialogs and publish pages.
-  static const sheet = MotionSpring(Duration(milliseconds: 420), 0.28);
+  /// Modal sheets, dialogs and publish pages: same 300 ms window tempo as
+  /// page routes so opening a surface never feels slower than stock.
+  static const sheet = MotionSpring(Duration(milliseconds: 300), 0.28);
 
   /// Bottom navigation lens and tab indicator travel.
   static const dock = MotionSpring(Duration(milliseconds: 420), 0.32);
 
-  /// Page push/pop: critically damped so a full-screen surface never bounces
-  /// against the screen edge.
-  static const page = MotionSpring(Duration(milliseconds: 450), 0.0);
+  /// Bottom bar exit: a longer, gentler slide than [dock] so dismissing the
+  /// bar does not feel like it snaps away.
+  static const dockHide = MotionSpring(Duration(milliseconds: 680), 0.18);
 
-  /// Hero flight with a subtle ~3 % rebound.
-  static const hero = MotionSpring(Duration(milliseconds: 420), 0.12);
+  /// Page push/pop: critically damped at the stock 300 ms route tempo so
+  /// switching pages stays as quick as GetX's default transition.
+  static const page = MotionSpring(Duration(milliseconds: 300), 0.0);
+
+  /// Hero flight with a subtle ~3 % rebound, matching the stock 300 ms
+  /// viewer route window.
+  static const hero = MotionSpring(Duration(milliseconds: 300), 0.12);
 
   /// Press release with a visible but controlled rebound.
   static const press = MotionSpring(Duration(milliseconds: 300), 0.5);

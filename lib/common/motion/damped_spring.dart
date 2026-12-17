@@ -18,8 +18,8 @@ class DampedSpring {
        _value = initial,
        _target = initial;
 
-  final double dampingRatio;
-  final double stiffness;
+  double dampingRatio;
+  double stiffness;
   final double _threshold;
 
   double _value;
@@ -34,6 +34,15 @@ class DampedSpring {
   double get target => _target;
 
   bool get isRunning => _running;
+
+  /// Changes the spring constants without touching value or velocity.
+  ///
+  /// Lets a motion press in with the reference stiffness and retract on a
+  /// softer spring, so the release settles gently instead of snapping back.
+  void retune({double? dampingRatio, double? stiffness}) {
+    if (dampingRatio != null) this.dampingRatio = dampingRatio;
+    if (stiffness != null) this.stiffness = stiffness;
+  }
 
   /// Changes the target while keeping the current value and velocity.
   void animateTo(double target) {

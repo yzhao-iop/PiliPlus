@@ -32,6 +32,8 @@ class HeroDialogRoute<T> extends PageRoute<T> {
     return features.disableAnimations || features.reduceMotion;
   }
 
+  static const Duration _popNominal = Duration(milliseconds: 240);
+
   @override
   Duration get transitionDuration {
     if (!GlassEffect.isActive) return const Duration(milliseconds: 300);
@@ -39,6 +41,15 @@ class HeroDialogRoute<T> extends PageRoute<T> {
       return Duration.zero;
     }
     return MotionClock.scale(Springs.hero.duration);
+  }
+
+  @override
+  Duration get reverseTransitionDuration {
+    if (!GlassEffect.isActive) return super.reverseTransitionDuration;
+    if (_platformAnimationsDisabled || MotionClock.isInstant) {
+      return Duration.zero;
+    }
+    return MotionClock.scale(_popNominal);
   }
 
   @override

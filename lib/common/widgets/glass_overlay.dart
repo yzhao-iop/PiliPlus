@@ -129,7 +129,7 @@ class GlassDialogBody extends StatelessWidget {
             const SizedBox(height: 4),
             Row(
               children: [
-                if (leadingAction case final action?) action,
+                ?leadingAction,
                 const Spacer(),
                 if (onCancel case final cancel?)
                   TextButton(
@@ -207,7 +207,9 @@ class _SettingOverlayRowState extends State<SettingOverlayRow> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     // Same washes the package's menu items use.
-    final pressWash = isDark ? const Color(0x26FFFFFF) : const Color(0x14000000);
+    final pressWash = isDark
+        ? const Color(0x26FFFFFF)
+        : const Color(0x14000000);
     final active = widget.enabled && widget.onTap != null;
     return Opacity(
       opacity: widget.enabled ? 1.0 : .4,
@@ -222,9 +224,7 @@ class _SettingOverlayRowState extends State<SettingOverlayRow> {
           duration: GlassOverlayMetrics.pressDuration,
           curve: Curves.easeOutCubic,
           child: AnimatedContainer(
-            duration: _pressed
-                ? Duration.zero
-                : GlassOverlayMetrics.pressDuration,
+            duration: GlassOverlayMetrics.pressDuration,
             curve: Curves.easeOutCubic,
             constraints: const BoxConstraints(
               minHeight: GlassOverlayMetrics.rowHeight,
@@ -232,7 +232,9 @@ class _SettingOverlayRowState extends State<SettingOverlayRow> {
             padding: GlassOverlayMetrics.rowPadding,
             decoration: BoxDecoration(
               color: _pressed ? pressWash : Colors.transparent,
-              borderRadius: BorderRadius.circular(GlassOverlayMetrics.rowRadius),
+              borderRadius: BorderRadius.circular(
+                GlassOverlayMetrics.rowRadius,
+              ),
             ),
             child: Row(
               children: [
@@ -359,12 +361,12 @@ class GlassMenuRow extends StatelessWidget {
                 : Icon(icon, size: 19, color: iconColor),
             title: Text(
               title,
-              style: (theme.textTheme.titleSmall ?? const TextStyle())
-                  .copyWith(color: titleColor),
+              style: (theme.textTheme.titleSmall ?? const TextStyle()).copyWith(
+                color: titleColor,
+              ),
             ),
             subtitle:
-                subtitleWidget ??
-                (subtitle == null ? null : Text(subtitle!)),
+                subtitleWidget ?? (subtitle == null ? null : Text(subtitle!)),
             trailing: trailing,
           );
         }
@@ -598,9 +600,7 @@ Future<String?> showGlassInputDialog({
         onLeadingAction?.call();
       }
 
-      final descriptionWidget = description == null
-          ? null
-          : Text(description);
+      final descriptionWidget = description == null ? null : Text(description);
       return StatefulBuilder(
         onDispose: controller.dispose,
         builder: (context, _) => GlassAdaptive(

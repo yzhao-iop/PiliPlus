@@ -28,7 +28,7 @@ class SimpleScaffold extends StatelessWidget {
         return Material(
           color: backgroundColor ?? (glass ? Colors.transparent : null),
           child: glass && backgroundColor == null
-              // Every page carries the ambient gradient itself, so it stays an
+              // Every page carries the backdrop colour itself, so it stays an
               // opaque surface: route transitions then slide one complete page
               // over another instead of showing the previous page through a
               // transparent one.

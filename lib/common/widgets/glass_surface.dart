@@ -96,17 +96,16 @@ Color glassVividAccent(Color accent) {
       .toColor();
 }
 
-/// The ambient backdrop that makes glass readable *and* visible.
+/// The flat backdrop behind the app while the glass effect is on.
 ///
-/// This follows the reference package's own example composition: a soft
-/// gradient sits behind the whole app, content surfaces stay near the theme
-/// surface colour (so text keeps its contrast), and only the control layer
-/// (bars, switches, dialogs) is refractive glass on top of it.
-///
-/// The gradient is deliberately subtle and concentrated near the top and
-/// bottom edges, which is where the floating chrome lives; the middle of the
-/// screen stays close to `colorScheme.surface` so dense content (feeds,
-/// comments, settings rows) is unaffected.
+/// Page scaffolds and app bars go transparent while the effect is on (see
+/// `ThemeUtils`), so one opaque canvas-coloured layer sits behind the whole
+/// navigator. It used to carry a top-primary to bottom-tertiary gradient to
+/// give the chrome something to refract; on a dark theme that read as a bright
+/// band at the top and bottom with pure black through the middle, and in light
+/// themes it tinted every page. A uniform canvas colour keeps the background
+/// indistinguishable from the non-glass app while the floating glass surfaces
+/// still refract whatever content sits directly under them.
 class GlassAmbientBackground extends StatelessWidget {
   const GlassAmbientBackground({super.key});
 
@@ -119,39 +118,19 @@ class GlassAmbientBackground extends StatelessWidget {
           return const SizedBox.shrink();
         }
         final theme = Theme.of(context);
-        final scheme = theme.colorScheme;
         // `canvasColor` rather than `surface`: it stays pure black under the
-        // pure-black theme, so the gradient never washes it out to grey.
-        final base = theme.canvasColor;
-        final isDark = scheme.brightness == Brightness.dark;
-        Color tint(Color color, double alpha) =>
-            Color.alphaBlend(color.withValues(alpha: alpha), base);
-        // The gradient never changes on its own; isolating it keeps page
-        // repaints (scrolling, list updates) from re-rasterizing it.
+        // pure-black theme, so the backdrop never washes it out to grey.
         return RepaintBoundary(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  tint(scheme.primary, isDark ? .22 : .12),
-                  base,
-                  tint(scheme.tertiary, isDark ? .18 : .10),
-                ],
-                stops: const [0.0, 0.5, 1.0],
-              ),
-            ),
-          ),
+          child: ColoredBox(color: theme.canvasColor),
         );
       },
     );
   }
 }
 
-/// Wraps a page root so the page carries the ambient gradient itself.
+/// Wraps a page root so the page carries the backdrop colour itself.
 ///
-/// A page that paints its own gradient stays opaque, so route transitions
+/// A page that paints its own solid backdrop stays opaque, so route transitions
 /// slide one complete page over another instead of letting the previous
 /// page's content show through a transparent one. Renders [child] unchanged
 /// when the effect is off.

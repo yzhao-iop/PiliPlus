@@ -34,7 +34,9 @@ class _GlassOptionRowState extends State<GlassOptionRow> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     // Same washes the package's menu items use.
-    final pressWash = isDark ? const Color(0x26FFFFFF) : const Color(0x14000000);
+    final pressWash = isDark
+        ? const Color(0x26FFFFFF)
+        : const Color(0x14000000);
     final enabled = widget.onPressed != null;
     return Opacity(
       opacity: enabled ? 1.0 : .4,
@@ -49,9 +51,7 @@ class _GlassOptionRowState extends State<GlassOptionRow> {
           duration: GlassOverlayMetrics.pressDuration,
           curve: Curves.easeOutCubic,
           child: AnimatedContainer(
-            duration: _pressed
-                ? Duration.zero
-                : GlassOverlayMetrics.pressDuration,
+            duration: GlassOverlayMetrics.pressDuration,
             curve: Curves.easeOutCubic,
             constraints: const BoxConstraints(
               minHeight: GlassOverlayMetrics.rowHeight,
@@ -59,7 +59,9 @@ class _GlassOptionRowState extends State<GlassOptionRow> {
             padding: GlassOverlayMetrics.rowPadding,
             decoration: BoxDecoration(
               color: _pressed ? pressWash : Colors.transparent,
-              borderRadius: BorderRadius.circular(GlassOverlayMetrics.rowRadius),
+              borderRadius: BorderRadius.circular(
+                GlassOverlayMetrics.rowRadius,
+              ),
             ),
             child: Align(
               alignment: AlignmentDirectional.centerStart,

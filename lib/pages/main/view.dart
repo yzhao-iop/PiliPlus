@@ -212,12 +212,9 @@ class _MainAppState extends PopScopeState<MainApp>
       if (_mainController.hideBottomBar) {
         if (_mainController.barOffset case final barOffset?) {
           return Obx(
-            () => FractionalTranslation(
-              translation: Offset(
-                0.0,
-                barOffset.value / Style.topBarHeight,
-              ),
-              child: bottomNav,
+            () => SpringFractionalTranslation(
+              target: barOffset.value / Style.topBarHeight,
+              child: bottomNav!,
             ),
           );
         }
@@ -227,6 +224,7 @@ class _MainAppState extends PopScopeState<MainApp>
               visible: showBottomBar.value,
               offset: const Offset(0, 1),
               spring: Springs.dock,
+              hideSpring: Springs.dockHide,
               child: bottomNav!,
             ),
           );

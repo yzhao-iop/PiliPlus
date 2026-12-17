@@ -80,7 +80,10 @@ void main() {
         1.0,
       );
       expect(MotionClock.scaleFor(glassClockScale: 0, glassActive: true), 0);
-      expect(MotionClock.scaleFor(glassClockScale: 0.75, glassActive: true), .5);
+      expect(
+        MotionClock.scaleFor(glassClockScale: 0.75, glassActive: true),
+        .5,
+      );
       expect(
         MotionClock.scaleFor(glassClockScale: 3, glassActive: true),
         2.0,
@@ -122,8 +125,10 @@ void main() {
     test('derives damping ratio and physical description', () {
       expect(Springs.snappy.dampingRatio, 1.0);
       expect(Springs.jelly.dampingRatio, closeTo(.3, 1e-9));
-      expect(const MotionSpring(Duration(milliseconds: 100), .95).dampingRatio,
-          .2);
+      expect(
+        const MotionSpring(Duration(milliseconds: 100), .95).dampingRatio,
+        .2,
+      );
 
       final nominal = Springs.smooth.description();
       final stretched = Springs.smooth.description(scale: 2);
@@ -158,6 +163,21 @@ void main() {
       }
       expect(maxJelly, greaterThan(1.05));
       expect(jelly.x(1.5), closeTo(1, 0.01));
+    });
+
+    test('keeps window transitions at stock tempo, bar hide soft', () {
+      expect(Springs.page.duration, const Duration(milliseconds: 300));
+      expect(Springs.sheet.duration, const Duration(milliseconds: 300));
+      expect(Springs.hero.duration, const Duration(milliseconds: 300));
+      expect(
+        Springs.snappy.duration,
+        lessThanOrEqualTo(const Duration(milliseconds: 300)),
+      );
+      expect(Springs.dockHide.duration, const Duration(milliseconds: 680));
+      expect(
+        Springs.dockHide.duration,
+        greaterThan(Springs.dock.duration),
+      );
     });
   });
 
@@ -231,8 +251,9 @@ void main() {
   });
 
   group('SpringFollower', () {
-    testWidgets('springs to target and keeps momentum on retarget',
-        (tester) async {
+    testWidgets('springs to target and keeps momentum on retarget', (
+      tester,
+    ) async {
       late SpringFollower follower;
       await tester.pumpWidget(
         _FollowerHost(onReady: (f) => follower = f),
@@ -262,8 +283,9 @@ void main() {
       expect(follower.value, closeTo(0, .005));
     });
 
-    testWidgets('jumpTo cancels and settleTo ignores the resting target',
-        (tester) async {
+    testWidgets('jumpTo cancels and settleTo ignores the resting target', (
+      tester,
+    ) async {
       late SpringFollower follower;
       await tester.pumpWidget(
         _FollowerHost(onReady: (f) => follower = f),
@@ -315,9 +337,7 @@ void main() {
       );
       controller.value = 0;
       var completed = false;
-      controller
-          .springTo(1.0, scale: 0)
-          .whenComplete(() => completed = true);
+      controller.springTo(1.0, scale: 0).whenComplete(() => completed = true);
       await tester.pump();
       expect(completed, isTrue);
       expect(controller.value, 1.0);
@@ -330,8 +350,9 @@ void main() {
       expect(controller.value, 1.0);
     });
 
-    testWidgets('springTo animates and settles when scale is positive',
-        (tester) async {
+    testWidgets('springTo animates and settles when scale is positive', (
+      tester,
+    ) async {
       late AnimationController controller;
       await tester.pumpWidget(
         _ControllerHost(onReady: (c) => controller = c),

@@ -28,9 +28,10 @@ Material 路径保持原样.
 
 - 玻璃启用、`Pref.pageTransition` 为默认 `Transition.native` 且非
   iOS/macOS/Fuchsia 时, 入栈页面从右侧滑入 (`MotionCurves.page`, 临界阻尼
-  不撞边), 旧页面向左退让 `28%` 并叠加最多 `18%` 黑色遮罩; 退场弹簧时长
-  380 ms (均受 `MotionClock` 缩放). 其它 `Pref.pageTransition` 选项、玻璃
-  关闭路径、桌面/iOS 路径继续走 GetX 原有 transition 分支.
+  不撞边), 旧页面向左退让 `28%` 并叠加最多 `18%` 黑色遮罩; 入栈时长 300 ms
+  (与 GetX 默认一致), 退场 240 ms (比默认更快, 返回不生硬等待), 均受
+  `MotionClock` 缩放. 其它 `Pref.pageTransition` 选项、玻璃关闭路径、
+  桌面/iOS 路径继续走 GetX 原有 transition 分支.
 - 兼容 GetX: 不修改 GetX 源码. `MyApp.build` 通过 `MotionRouter.install` 把
   `Routes.getPages` 装入 GetX 路由树, `GetMaterialApp` 传入 `getPages: null`
   并接管 `onGenerateRoute` / `onGenerateInitialRoutes`; 内部复用 GetX 的
@@ -41,10 +42,12 @@ Material 路径保持原样.
 - 左侧 24 px 边缘拖拽返回: 自定义
   `HorizontalDragGestureRecognizer` 只在左边缘且路由可 pop 时接收; 拖动直接
   驱动路由 controller, 松手值 < 55% 或右滑速度 > 650 px/s 触发 pop, 否则用
-  `Springs.page` 带速度弹回. 收尾使用会话号避免组件销毁后回调.
-- 模态/发布页/图库 (非 GetX `PageRoute`): `PublishRoute`, `HeroDialogRoute`
-  在玻璃启用时使用 `MotionCurves.sheet`/`MotionCurves.smooth` 与
-  `MotionClock` 时长; 玻璃关闭时保持原时长与曲线.
+  `Springs.page` (300 ms) 带速度弹回. 收尾使用会话号避免组件销毁后回调.
+- 模态/发布页/图库 (非 GetX `PageRoute`): `PublishRoute` (300 ms),
+  `HeroDialogRoute` (进入 300 ms / 返回 240 ms) 在玻璃启用时使用
+  `MotionCurves.sheet`/`MotionCurves.smooth` 与 `MotionClock` 时长; 玻璃关闭
+  时保持原时长与曲线. 窗口类转场统一回到或快于原 stock 节奏, 只有底栏水滴
+  与底栏退场使用较慢的软弹簧.
 - 系统预测性返回 (Android Predictive Back): 清单当前为
   `android:enableOnBackInvokedCallback="false"`. 开启它需要重做全部返回处理
   到 `OnBackInvokedCallback` 并验证平台合成动画, 风险高且不属于本次视觉
@@ -78,11 +81,15 @@ Material 路径保持原样.
   `GlassRadii.capsule`), 按 `liuran001/WeChat-LiquidGlass` 的
   `DropletDragController` / `Spring` / `DropletPanel` / `LiquidGlassPanel`
   逐项移植水滴选中动效:
-  - 引入 `lib/common/motion/damped_spring.dart` (`DampedSpring`), 精确复刻参考
-    的五个独立弹簧: `value` (阻尼比 1.0, 刚度 1000, 阈值 0.001, 单位为 tab
+  - 引入 `lib/common/motion/damped_spring.dart` (`DampedSpring`), 复刻参考的
+    五个独立弹簧: `value` (阻尼比 1.0, 刚度 1000, 阈值 0.001, 单位为 tab
     槽), `velocity` (0.5, 300, 0.01), `press` (1.0, 1000, 0.001), `scaleX`
     (0.6, 250, 0.001) 与 `scaleY` (0.7, 250, 0.001); 半隐式欧拉积分子步
-    ≤ 1/240 s、单帧步长钳制 64 ms, 满足阈值时吸附目标并停表.
+    ≤ 1/240 s、单帧步长钳制 64 ms, 满足阈值时吸附目标并停表. 按压进入沿用参考
+    参数; 收回经 `retune` 改为较软的释放弹簧 (press 刚度 260 / 阻尼比 1.0,
+    scaleX 140 / 0.72, scaleY 160 / 0.76), 保持 value/velocity 连续, 半程
+    收回时间约 120 ms、整体稳定约 650-690 ms (原参考约 80-90 ms / 520-670
+    ms), 避免气泡松手瞬间快速收缩带来的生硬感.
   - 位置速度按参考采样: 仅在真实时间累计 ≥ 8 ms 时由 `value` 变化率采样,
     除以 `max(1, tabCount - 1)` 归一为每 tab 每秒; 形变公式逐字对应参考
     `scaleX = scaleXSpring / (1 - along)`、`scaleY = scaleYSpring *
@@ -92,41 +99,60 @@ Material 路径保持原样.
     按在 droplet 上才起按, 点击其它 tab 时由选中变化触发按压与镜片; 参考的
     host 增长 (`grow = 1 + 8dp * p / barWidth`) 施加于底栏玻璃/真实 tab/
     droplet 整体. 松手仅在 `value` 距目标进入 `max((N - 1) * 0.025, 0.001)`
-    后才把 press/scale 弹回 1/0 (Scale 弹簧欠阻尼收束).
+    后才把 press/scale 弹回 1/0 (释放阶段走较软的弹簧).
   - 横向拖拽用 `animateTo` 让 `value` 弹簧跟随手指, 不再直接 `jumpTo` 或注入
     甩动速度; 松手取 `round(value.target)` 吸附并触发切换, 取消时回到当前选中.
-  - 视觉逐项还原参考: 静息 droplet 为槽宽 × 56 dp 圆角胶囊 (dark 白 10% /
-    light 黑 5%) 随 press 淡出; 按压时在 droplet 内依次合成 4 dp 背景模糊、
-    40% `surfaceContainer` 表面染色 + 3.1% 黑按压染色、清晰 1.1× 放大且以
-    选中图标/文字色绘制的全部 tab 副本 (每个 tab 绕自身中心缩放, 真实 tab 不再
-    缩放), 再经 `shaders/droplet_lens.frag` (`ImageFilter.shader` 绑定
-    `BackdropFilter`) 做圆角矩形 SDF 边缘折射 (band = 10dp * p, 位移
-    -14dp * p) 与 7 点光谱色散 (aberration 0.5) 及 1.5 饱和度; 着色器按
-    Flutter `ImageFilter.shader` 全屏 backdrop 坐标契约 (`u_size` 物理尺寸 /
+  - 视觉由单一 `shaders/droplet_lens.frag` (`ImageFilter.shader` 绑定
+    `BackdropFilter`) 完成全部镜片光学, 不再叠加第二个背景滤镜: 静息 droplet
+    为槽宽 × 56 dp 圆角胶囊 (dark 白 10% / light 黑 5%) 随 press 淡出; 整个
+    droplet 叠加 3.1% 黑按压染色, 绘制 1.1× 放大 (每个 tab 绕自身中心缩放)
+    且按各自真实选中/未选中图标与文字样式着色的 tab 副本 (不再把全部 tab 染成
+    选中色; 副本内容缓存为 AnimatedBuilder child); 镜片对底栏内的玻璃与副本做
+    圆角矩形 SDF 边缘折射 (band = 10dp * p, 位移 -14dp * p) 与 7 点光谱色散
+    (aberration 0.5), 对溢出底栏的页面区域 (胶囊凸出上下的窄条) 用 5 点模糊 +
+    1.5 饱和度 + 40% `surfaceContainer` 染色并只取样一次 (不做色散); 同一着色器
+    内还计算 1 dp 白色高光描边 (12.2% * p) 与内阴影 (半径 8dp * p, 黑 15% * p,
+    二次衰减), 取代原先 `CustomPaint` 的 `MaskFilter.blur` 内阴影. 着色器
+    按 Flutter `ImageFilter.shader` 全屏 backdrop 坐标契约 (`u_size` 物理尺寸 /
     `u_viewLogical` 逻辑尺寸, bar 原点由 `localToGlobal` 传入) 把 droplet 画在
-    屏幕正确位置. 另叠加 1 dp 白色高光描边 (12% * p)、内阴影 (15% * p) 与
-    底栏交互高光 (白色 6% * p 叠加、12% * p 半径 1.2×短边径向 bloom、深色
-    12% / 浅色 18% * p 描边). 无 Impeller shader 时回退到裁剪模糊 + 表面染色 +
-    放大副本.
+    屏幕正确位置. 真实 tab 不再缩放, 且在 droplet 激活时用 even-odd 裁剪路径从
+    droplet 区域裁掉 (`_OutsideCapsuleClipper`, 不再每帧 `Path.combine`), 避免
+    被页面模糊/染色产生图标残影、阴影和颜色突变. 底栏交互层只保留 1.2 dp 白色
+    描边 (深色 12% / 浅色 18% * p), 移除会造成点击瞬间整条底栏泛白的 plus 白色
+    wash 与径向 bloom. 无 Impeller shader 时回退到相同分层但不做折射.
+  - `GlassAmbientBackground` 由顶部 primary → 中部 canvas → 底部 tertiary 的
+    渐变改为纯 `canvasColor` 纯色背景 (全应用生效): 原渐变在暗色模式下呈现
+    "上下亮、中间黑", 亮色模式下也会轻微染整页, 现与非玻璃态背景一致.
+  - 玻璃菜单项 / 设置行 (`GlassOptionRow`, `SettingOverlayRow`) 的按压 wash
+    不再瞬间出现 (`Duration.zero`), 改为与其他状态一致的 150 ms easeOutCubic
+    渐入渐出.
   - 所有目标项保留 `FloatingNavigationDestination` 选中态动画; `Ticker` 在
     弹簧静止且无 pending release/drag 时停止. `MotionClock` 速度设置缩放物理
     步长; 减弱动效/速度 0 时直接跳到选中位置, 无 ticker、无镜片与 host 膨胀,
     拖动改为即时移动到最近 tab. `_NavigateDestinationBuilder` 的选中动画
     时长默认 420 ms 纳入时钟缩放.
 - `main/view.dart` 底栏显隐由 `AnimatedSlide` 改为 `SpringSlide` (弹簧, 保留
-  动量), 减弱动效时静态定位.
-- `GlassTabBar`: 点击切换改用 `SpringCurve.smooth` + `MotionClock` 时长; 拖拽
-  切页仍由 `TabController` 驱动, 指示条拉伸逻辑保留; 减弱动效直接设 index.
+  动量), 减弱动效时静态定位; 出现用 `Springs.dock` (420 ms, bounce 0.32),
+  消失改用新的 `Springs.dockHide` (680 ms, bounce 0.18), 通过 `SpringSlide.hideSpring`
+  传入, 让底栏下滑退场明显更缓. 同步模式 (`barHideType=sync`, 默认) 原先用
+  `FractionalTranslation` 直接线性跟随 `barOffset`, 甩动时约 100 ms 整条底栏
+  即消失; 现改由 `SpringFractionalTranslation` (`lib/common/motion/spring_slide.dart`)
+  用 `SpringFollower` 以弹簧追随 `barOffset / Style.topBarHeight`, 隐藏方向用
+  `Springs.dockHide`、回退方向用 `Springs.dock`, 输出钳制在 `[0, 1]` 避免回弹
+  越过停靠位, 减弱动效时仍直接定位无 ticker.
+- `GlassTabBar`: 点击切换改用 `SpringCurve.smooth` + `Springs.snappy.duration`
+  (220 ms, 快于原 300 ms) 并按 `MotionClock` 缩放; 拖拽切页仍由
+  `TabController` 驱动, 指示条拉伸逻辑保留; 减弱动效直接设 index.
 - `RefreshIndicator_`: 减弱动效时不播收回动画, 初始化时长按 `MotionClock` 缩放.
 
 ### 2.5 弹层 / 对话框 / 底部面板
 
 - `glass_dialog.dart`: 玻璃对话框使用 `MotionCurves.sheet` 与
-  `Springs.sheet.duration` (经 `MotionClock` 缩放), 退场反转曲线; 减弱动效时
+  `Springs.sheet` (300 ms, 经 `MotionClock` 缩放), 退场反转曲线; 减弱动效时
   时长 `0` 且 `_GlassDialogEntrance` 直接输出完整 platter (保留从触点展开的
   `GlassMaterializeTransition` 玻璃材质形变).
-- `glass_bottom_sheet.dart`: 同样统一 `AnimationStyle` (正常进入 `MotionCurves.sheet`,
-  退出 300 ms 缩短), 减弱动效时长 `0` 并跳过材质形变包装.
+- `glass_bottom_sheet.dart`: 同样统一 `AnimationStyle` (正常进入 300 ms
+  `MotionCurves.sheet`, 退出 220 ms 缩短), 减弱动效时长 `0` 并跳过材质形变包装.
 - `GlassProgress`: 减弱动效时给包内无限进度指示传静态 value, 停掉重复动画;
   Material fallback 不变.
 - `ExpandablePanel`: 减弱动效时直接返回展开/收起结果, 不建动画控制器.
@@ -328,14 +354,17 @@ Material 路径保持原样.
     拉伸公式、78/56 = 1.393× 按压膨胀、8 dp / barWidth host 增长、2.5% 范围
     释放阈值、拖拽弹簧跟随与最近 tab 吸附均与参考一致; 真实 tab 保持 1×.
   - 视觉层重写: 静息槽宽胶囊 (dark 10% 白 / light 5% 黑) 随 press 淡出;
-    按压合成 4 dp 模糊 + 40% `surfaceContainer` + 3.1% 按下暗化 + 清晰 1.1×
-    放大且选中着色的全部 tab 副本, 再经新着色器 `shaders/droplet_lens.frag`
-    (SDF 边缘折射 10dp*p / -14dp*p、7 点色散 0.5、饱和度 1.5) 渲染; 叠加
-    1dp 白色高光 12%*p、内阴影 15%*p 与底栏 6%*p 白色 wash + 12%*p 径向
-    bloom + 深浅主题描边. `pubspec.yaml` 注册 shader; 非 Impeller 环境回退
-    为裁剪模糊 + 染色 + 放大副本. 着色器按 Impeller `ImageFilter.shader`
-    的 BackdropFilter 全屏物理坐标契约映射 (`u_size`/`u_viewLogical` +
-    `localToGlobal`), 修复首轮集成时的全屏错位与整屏输出.
+    按压时仅对 droplet 溢出底栏的页面区域做 4 dp 模糊 + 1.5 饱和度与 40%
+    `surfaceContainer` 染色, 底栏内保持原玻璃面; 整个 droplet 叠加 3.1%
+    按压暗化, 再绘制清晰 1.1× 放大且选中着色的全部 tab 副本, 最后经新着色器
+    `shaders/droplet_lens.frag` (仅 SDF 边缘折射 10dp*p / -14dp*p 与 7 点
+    色散 0.5, 不再对图标/副本做饱和度) 渲染; 叠加 1dp 白色高光 12%*p、
+    内阴影 15%*p 与底栏 6%*p 白色 wash + 12%*p 径向 bloom + 深浅主题描边.
+    真实 tab 在 droplet 激活时从 droplet 区域裁剪掉, 消除被模糊的图标残影、
+    阴影和颜色突变. `pubspec.yaml` 注册 shader; 非 Impeller 环境回退为相同
+    分层但不做折射. 着色器按 Impeller `ImageFilter.shader` 的 BackdropFilter
+    全屏物理坐标契约映射 (`u_size`/`u_viewLogical` + `localToGlobal`), 修复
+    首轮集成时的全屏错位与整屏输出.
   - 减弱动效/速度 0 时无 ticker、无镜片、无 host 缩放, 拖动即时吸附; 正常
     路径在弹簧静止且无 pending release/drag 时自动停表.
 - **测试与检查**:
@@ -370,3 +399,96 @@ Material 路径保持原样.
 - **备注**: 用户设备 Hive 设置 `floatingNavBar=true`, `enableMYBar=false`,
   `enableGlassEffect=true`, `glassMotionScale=1.5` (默认参考节奏). 非悬浮底栏
   (MD3 `NavigationBar` / 旧 `BottomNavigationBar`) 未改动, 仍是 Material 原动画.
+
+## 10. 水滴底栏反馈修正与真机验证 (2026-12-17)
+
+针对用户连续反馈 (点击时图标/阴影突变、全应用点击突然变色、暗色模式上下亮中间黑、
+过渡仍略卡顿、气泡收缩过快、底栏消失过快, 以及 "返回窗口也改慢/各种窗口切换都慢了")
+完成第六轮修正, 并将方案重新划分为 "窗口快速切换 + 底栏专属软弹簧":
+
+- **重新划分动效策略 (窗口恢复快速)**: 较慢的软弹簧只保留在底栏水滴释放与底栏退场;
+  上一版把页面/弹层转场整体拉长导致返回与各类窗口切换变慢, 现统一回到 stock
+  节奏或更快: `Springs.page` / `Springs.sheet` / `Springs.hero` 由 450/420/420 ms
+  改为 300 ms; `MotionPageRoute` 入栈 300 ms (GetX 默认), 返回 240 ms (原 380);
+  `HeroDialogRoute` 进入 300 / 返回 240 ms (原 420); `glass_dialog` 与
+  `PublishRoute` 300 ms (原 420); `glass_bottom_sheet` 进入 300 / 退出 220 ms
+  (原 420 / 300); `GlassTabBar` 点击切换 220 ms (`Springs.snappy`, 原 380);
+  边缘拖拽取消弹回 300 ms. 减弱动效与 `MotionClock` 缩放保持不变.
+
+- **背景纯色化**: `GlassAmbientBackground` 去掉顶部 primary → canvas → 底部
+  tertiary 的整页渐变, 改为纯 `canvasColor` 并包 `RepaintBoundary`; 暗色模式不再
+  "上下亮、中间黑", 亮色模式也不再给整页染色. `main.dart` / `glass_surface.dart` /
+  `simple_scaffold.dart` 注释同步.
+- **点击变色与阴影**: `_BarHighlightPainter` 删除造成按下瞬间整条底栏泛白的 plus
+  白色 wash 与径向 bloom, 仅保留 1.2 dp 描边; droplet 高光/内阴影并入
+  `shaders/droplet_lens.frag` 同一次着色器输出, 不再叠加第二层 `CustomPaint`
+  模糊; 镜片内 tab 副本按各 tab 真实选中/未选中样式着色 (不再全部染成选中色),
+  并以缓存的 `AnimatedBuilder` child 每 tab 绕自身中心缩放; 真实 tab 在 droplet
+  激活时用 even-odd 路径 `_OutsideCapsuleClipper` 裁掉. `GlassOptionRow` /
+  `SettingOverlayRow` 按压 wash 由瞬间出现 (`Duration.zero`) 改为与其他状态一致
+  的 150 ms easeOutCubic.
+- **着色器性能**: 底栏外溢区域 (胶囊凸出上下的窄条) 不再使用全屏 BackdropFilter
+  双层滤镜, 合并进单一 `droplet_lens.frag`: 溢出分支仅 5 点十字模糊 (一次采样 +
+  四邻域 × 0.15, 半径 4 dp) + 1.5 饱和度 + 40% `surfaceContainer` 染色; 镜片带
+  内中心 1 采样、边缘 7 点光谱色散; 消除 9 点模糊 × 7 色散约 1.7M 采样/帧的
+  性能回归. 非 Impeller 环境无 shader 时仍回退为相同分层但不做折射.
+- **气泡收缩**: 新增 `DampedSpring.retune` 保留当前值与速度只换弹簧参数;
+  `FloatingNavigationBar` 按压进入沿用参考硬弹簧 (press 1000/1.0, scale 250/0.6,
+  250/0.7), 释放阶段改为较软弹簧 (press 260/1.0, scaleX 140/0.72, scaleY
+  160/0.76), 半程收回 ~117-125 ms (原 ~83-92 ms), 整体稳定 ~650-692 ms (原
+  ~517-667 ms); 释放过程速度连续无跳变.
+- **底栏消失**: 新增 `Springs.dockHide` (680 ms, bounce 0.18); `SpringSlide`
+  新增 `hideSpring` 参数使 `.instant` 模式进入用 `Springs.dock`、退出用
+  `Springs.dockHide`; `.sync` 模式 (用户实际默认) 不再直接线性跟随 `barOffset`,
+  新增 `SpringFractionalTranslation` (`SpringFollower` 驱动): `target =
+  barOffset / Style.topBarHeight`, 隐藏方向用 `dockHide`, 回退用 `dock`, 输出
+  钳制 `[0, 1]`, 减弱动效/速度 0 时直接定位无 ticker.
+
+### 10.1 测试与检查
+
+- `test/common/motion/damped_spring_test.dart` 新增 `retune` 保速度软弹簧测试;
+  `spring_slide_test.dart` 新增 `hideSpring` 显隐速度对比与
+  `SpringFractionalTranslation` 滚动跟随/部分偏移收敛/减弱动效静态定位/中途
+  dispose 测试.
+- `test/common/motion` 72/72 通过 (新增窗口 300 ms 节奏与底栏软退场对比回归测试);
+  全量 `flutter test --no-pub` 129 passed, 2 项既有失败
+  (`test/utils/accounts/deleted_account_test.dart` 的 `GStorage.setting`
+  未初始化, 与本次改动无关); `flutter analyze --no-pub` 改动目录 0 issue; 已恢复
+  被 WSL pub 改动的 `pubspec.lock`.
+
+### 10.2 真机构建与验证
+
+- WSL profile arm64 构建成功: build10 76,523,854 B, sha256
+  `77cf3af711d5b5c1f3fe1b99b819610635a88cc0591f928b24d0e729903df0cd`;
+  build11 (窗口节奏回调) 76,524,339 B, sha256
+  `03008913a8a1d3341544185ed3f49608a0abbb6410f9ce3260f7cdafe46fbccc`;
+  两者均 `adb install -r` 覆盖安装成功; 未清设备日志; 动画缩放 1.0.
+- 暗色模式首页 (cmd uimode night yes): 状态栏/页面背景均为纯 `#1a1b1f` 附近
+  (sample (26, 27, 31)), 无上下亮中间黑; 按住首页 0.6 s 时 droplet 正常膨胀,
+  远离 droplet 的底栏像素与静息一致 (差异 0-10 RGB, 仅 host 1.031× 缩放导致
+  边缘少量位移), 无整条泛白; 松开后干净复位.
+- 亮色模式按住/松开录屏 (1440x3168 120 fps): 按压态 droplet 膨胀并显示清晰
+  1.1× 副本与高光; 松手后变形量 (底栏区域与静息帧差异) 在 +58 ms 约 66%,
+  +117 ms 约 39%, +175 ms 约 20%, +300 ms 约 8%, ~700 ms 回到静息, 收缩平滑
+  无突变; 截图/抽帧在 `C:/Users/jnmjt/AppData/Local/Temp/motion-verify/v8/`
+  (`rest2_bar.png`, `down2_bar.png`, `rel2_sheet.png`).
+- `.sync` 模式底栏隐藏 (首页 `input swipe 720 2500 720 700 90` 快速上滑):
+  逐帧跟踪 首页图标下移 (720 宽缩放坐标): +39 ms 19 px, +64 ms 48 px, +104 ms
+  72 px; 画面约 +200 ms 已大部滑出, +250 ms 仅剩顶缘细条, ~250-300 ms 完全
+  移出 (原线性跟随在扫过 52 dp 阈值后约 40 ms 内即消失), 弹簧约 680 ms 收敛;
+  回滑时底栏以 `Springs.dock` 跟随回到停靠位且不越过上缘; 抽帧见
+  `hide_sheet2.png`. 验证后已恢复设备 night mode 为 `custom_schedule` (亮色),
+  应用停留首页顶部, 进程存活; logcat 最近 1000 行无 `E/flutter` / FATAL /
+  AndroidRuntime / 着色器报错.
+- 窗口切换回归 (build11): 1440x3168 录屏逐帧测量首页卡片→视频页入栈过渡约 257 ms
+  (300 ms 窗口), `KEYCODE_BACK` 返回约 224 ms (240 ms 窗口), 与 GetX 默认
+  300 ms 持平或更快 (调整前约 450 / 380 ms); 录屏抽帧见
+  `C:/Users/jnmjt/AppData/Local/Temp/motion-verify/v8/win_frames/`; 返回后应用
+  停留首页, 进程存活, 设备 night mode 保持 `custom_schedule`.
+- GlassPerfProbe (优化后单着色器版本, 120 Hz): 动态页按压保持/取消循环 28 次
+  raster p50 3.5 / p90 4.3 / p99 5.4 / max 6.7 ms, over8.3 ms 0% (ui 1.5/2.5/
+  3.1 ms), 较移植基线 p50 3.8 / p90 4.9 / p99 5.8 ms 提升约 8-12%; 首页内容
+  较重时按压 ~9.2 ms p50, 与首页滚动基线 (p50 4.5 / p90 8.8 ms, over8.3 14.2%)
+  一致, 属底栏镜片额外背景通道对滚动列表的固有开销, 未进一步降质优化.
+  (`input motionevent CANCEL` 用于按压循环, 避免选中 tab 抬起触发刷新.)
+

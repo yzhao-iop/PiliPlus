@@ -40,19 +40,25 @@ const double _kStretchLimit = 0.2;
 const double _kReleaseFraction = 0.025;
 const double _kPillGrowthDp = 8.0;
 const double _kTabZoom = 0.1;
+// Press-in keeps the reference springs. Retraction runs on softer springs so
+// the droplet settles gently instead of snapping shut the moment release
+// starts; the crisp press-in still carries the reference's tactile swell.
+const double _kPressStiffness = 1000.0;
+const double _kPressDamping = 1.0;
+const double _kScaleStiffness = 250.0;
+const double _kScaleDampingX = 0.6;
+const double _kScaleDampingY = 0.7;
+const double _kReleasePressStiffness = 260.0;
+const double _kReleasePressDamping = 1.0;
+const double _kReleaseScaleStiffnessX = 140.0;
+const double _kReleaseScaleDampingX = 0.72;
+const double _kReleaseScaleStiffnessY = 160.0;
+const double _kReleaseScaleDampingY = 0.76;
 const double _kDropletRefractionBand = 10.0;
 const double _kDropletRefractionRatio = 14.0 / 10.0;
-const double _kDropletSaturation = 1.5;
-const double _kDropletBlurSigma = 4.0;
 const double _kDropletAberration = 0.5;
-const double _kDropletLensPad = 24.0;
+const double _kDropletCapsulePad = 4.0;
 const String _kDropletLensAsset = 'shaders/droplet_lens.frag';
-
-final ui.ImageFilter _kDropletBlurFilter = ui.ImageFilter.blur(
-  sigmaX: _kDropletBlurSigma,
-  sigmaY: _kDropletBlurSigma,
-  tileMode: ui.TileMode.clamp,
-);
 
 /// Five-spring droplet physics, ported from WeChat-LiquidGlass
 /// `DropletDragController` / `Spring`.
@@ -74,19 +80,19 @@ class _DropletMotion extends ChangeNotifier {
          visibilityThreshold: 0.01,
        ),
        _press = DampedSpring(
-         dampingRatio: 1.0,
-         stiffness: 1000.0,
+         dampingRatio: _kPressDamping,
+         stiffness: _kPressStiffness,
          visibilityThreshold: 0.001,
        ),
        _scaleX = DampedSpring(
-         dampingRatio: 0.6,
-         stiffness: 250.0,
+         dampingRatio: _kScaleDampingX,
+         stiffness: _kScaleStiffness,
          visibilityThreshold: 0.001,
          initial: 1.0,
        ),
        _scaleY = DampedSpring(
-         dampingRatio: 0.7,
-         stiffness: 250.0,
+         dampingRatio: _kScaleDampingY,
+         stiffness: _kScaleStiffness,
          visibilityThreshold: 0.001,
          initial: 1.0,
        ) {
@@ -138,8 +144,36 @@ class _DropletMotion extends ChangeNotifier {
     if (_value.target < 0.0) _value.animateTo(0.0);
   }
 
+  void _applyPressOptics() {
+    _press.retune(dampingRatio: _kPressDamping, stiffness: _kPressStiffness);
+    _scaleX.retune(
+      dampingRatio: _kScaleDampingX,
+      stiffness: _kScaleStiffness,
+    );
+    _scaleY.retune(
+      dampingRatio: _kScaleDampingY,
+      stiffness: _kScaleStiffness,
+    );
+  }
+
+  void _applyReleaseOptics() {
+    _press.retune(
+      dampingRatio: _kReleasePressDamping,
+      stiffness: _kReleasePressStiffness,
+    );
+    _scaleX.retune(
+      dampingRatio: _kReleaseScaleDampingX,
+      stiffness: _kReleaseScaleStiffnessX,
+    );
+    _scaleY.retune(
+      dampingRatio: _kReleaseScaleDampingY,
+      stiffness: _kReleaseScaleStiffnessY,
+    );
+  }
+
   void press() {
     _lastSampleMs = null;
+    _applyPressOptics();
     _press.animateTo(1.0);
     _scaleX.animateTo(_kPressedScale);
     _scaleY.animateTo(_kPressedScale);
@@ -281,6 +315,7 @@ class _DropletMotion extends ChangeNotifier {
     final threshold = math.max((_count - 1) * _kReleaseFraction, 0.001);
     if ((_value.value - _value.target).abs() > threshold) return;
     _releasePending = false;
+    _applyReleaseOptics();
     _press.animateTo(0.0);
     _scaleX.animateTo(1.0);
     _scaleY.animateTo(1.0);
@@ -321,26 +356,21 @@ class _DropletGeometry {
     height: visualHeight,
   );
 
-  Path capsulePath({Offset offset = Offset.zero}) {
-    final width = baseHalfW * 2;
-    final height = baseHalfH * 2;
+  RRect capsuleRRect({Offset offset = Offset.zero}) {
     final radius = math.min(baseHalfW, baseHalfH);
-    final base = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: Offset.zero,
-            width: width,
-            height: height,
-          ),
-          Radius.circular(radius),
-        ),
-      );
-    final matrix = Matrix4.identity()
-      ..translateByDouble(centerX + offset.dx, centerY + offset.dy, 0.0, 1.0)
-      ..scaleByDouble(scaleX, scaleY, 1.0, 1.0);
-    return base.transform(matrix.storage);
+    final rx = radius * scaleX.abs();
+    final ry = radius * scaleY.abs();
+    return RRect.fromRectAndCorners(
+      visualRect.shift(offset),
+      topLeft: Radius.elliptical(rx, ry),
+      topRight: Radius.elliptical(rx, ry),
+      bottomLeft: Radius.elliptical(rx, ry),
+      bottomRight: Radius.elliptical(rx, ry),
+    );
   }
+
+  Path capsulePath({Offset offset = Offset.zero}) =>
+      Path()..addRRect(capsuleRRect(offset: offset));
 }
 
 /// ref [NavigationBar]
@@ -597,19 +627,29 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
 
   Widget _buildDropletTabsCopy(
     BuildContext context, {
-    required double zoom,
     required NavigationDestinationLabelBehavior labelBehavior,
   }) {
     final navigationBarTheme = NavigationBarTheme.of(context);
     final defaults = _NavigationBarDefaultsM3(context);
     const selectedState = <WidgetState>{WidgetState.selected};
+    const unselectedState = <WidgetState>{};
+    const disabledState = <WidgetState>{WidgetState.disabled};
     final selectedIconTheme =
         navigationBarTheme.iconTheme?.resolve(selectedState) ??
         defaults.iconTheme!.resolve(selectedState)!;
-    final selectedLabelStyle =
-        widget.labelTextStyle?.resolve(selectedState) ??
-        navigationBarTheme.labelTextStyle?.resolve(selectedState) ??
-        defaults.labelTextStyle!.resolve(selectedState);
+    final unselectedIconTheme =
+        navigationBarTheme.iconTheme?.resolve(unselectedState) ??
+        defaults.iconTheme!.resolve(unselectedState)!;
+    final disabledIconTheme =
+        navigationBarTheme.iconTheme?.resolve(disabledState) ??
+        defaults.iconTheme!.resolve(disabledState)!;
+    TextStyle? resolveLabelStyle(Set<WidgetState> states) =>
+        widget.labelTextStyle?.resolve(states) ??
+        navigationBarTheme.labelTextStyle?.resolve(states) ??
+        defaults.labelTextStyle!.resolve(states);
+    final selectedLabelStyle = resolveLabelStyle(selectedState);
+    final unselectedLabelStyle = resolveLabelStyle(unselectedState);
+    final disabledLabelStyle = resolveLabelStyle(disabledState);
     final labelPadding =
         widget.labelPadding ??
         navigationBarTheme.labelPadding ??
@@ -620,11 +660,18 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
       Widget content;
       if (destination is FloatingNavigationDestination) {
         final selected = i == widget.selectedIndex;
+        final enabled = destination.enabled;
         final showLabel = switch (labelBehavior) {
           NavigationDestinationLabelBehavior.alwaysShow => true,
           NavigationDestinationLabelBehavior.alwaysHide => false,
           NavigationDestinationLabelBehavior.onlyShowSelected => selected,
         };
+        final iconTheme = enabled
+            ? (selected ? selectedIconTheme : unselectedIconTheme)
+            : disabledIconTheme;
+        final labelStyle = enabled
+            ? (selected ? selectedLabelStyle : unselectedLabelStyle)
+            : disabledLabelStyle;
         final icon = selected
             ? (destination.selectedIcon ?? destination.icon)
             : destination.icon;
@@ -633,14 +680,14 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              IconTheme.merge(data: selectedIconTheme, child: icon),
+              IconTheme.merge(data: iconTheme, child: icon),
               Opacity(
                 opacity: showLabel ? 1.0 : 0.0,
                 child: Padding(
                   padding: labelPadding,
                   child: MediaQuery.withClampedTextScaling(
                     maxScaleFactor: _kMaxLabelTextScaleFactor,
-                    child: Text(destination.label, style: selectedLabelStyle),
+                    child: Text(destination.label, style: labelStyle),
                   ),
                 ),
               ),
@@ -652,10 +699,22 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
       }
       children.add(
         Expanded(
-          child: Transform.scale(
-            scale: zoom,
-            alignment: Alignment.center,
+          // Each tab zooms about its own centre. The tab content is built once
+          // and reused as the AnimatedBuilder child, so a droplet frame only
+          // swaps the transform instead of rebuilding icon and label widgets.
+          child: AnimatedBuilder(
+            animation: _motion,
             child: content,
+            builder: (context, child) {
+              final zoom =
+                  1.0 +
+                  _kTabZoom * _motion.pressProgress.clamp(0.0, 1.0).toDouble();
+              return Transform.scale(
+                scale: zoom,
+                alignment: Alignment.center,
+                child: child,
+              );
+            },
           ),
         ),
       );
@@ -672,6 +731,9 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
   ui.ImageFilter _buildLensFilter({
     required _DropletGeometry geometry,
     required double press,
+    required double hostScale,
+    required Size barSize,
+    required Color surfaceTint,
   }) {
     final shader = _lensShader!;
     final band = math.min(
@@ -684,6 +746,9 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
         : Offset.zero;
     final view = View.of(context);
     final viewLogical = view.physicalSize / view.devicePixelRatio;
+    final barHalfW = barSize.width * hostScale / 2;
+    final barHalfH = barSize.height * hostScale / 2;
+    final barRadius = GlassRadii.capsule(_kNavigationHeight) * hostScale;
     shader
       ..setFloat(2, viewLogical.width)
       ..setFloat(3, viewLogical.height)
@@ -695,66 +760,125 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
       ..setFloat(9, geometry.scaleY)
       ..setFloat(10, band * press)
       ..setFloat(11, -band * _kDropletRefractionRatio * press)
-      ..setFloat(12, _kDropletAberration)
-      ..setFloat(13, _kDropletSaturation);
+      ..setFloat(12, surfaceTint.r)
+      ..setFloat(13, surfaceTint.g)
+      ..setFloat(14, surfaceTint.b)
+      ..setFloat(15, surfaceTint.a)
+      ..setFloat(16, barSize.width / 2 - geometry.centerX)
+      ..setFloat(17, barHalfW)
+      ..setFloat(18, barHalfH)
+      ..setFloat(19, barRadius)
+      ..setFloat(20, _kDropletAberration)
+      ..setFloat(21, press);
     return ui.ImageFilter.shader(shader);
   }
 
-  Widget _buildFallbackLensOverlay(
+  Widget _buildLensLayers(
     BuildContext context, {
     required _DropletGeometry geometry,
+    required RRect capsuleRRect,
     required double press,
-    required Size barSize,
-    required Color capsuleTint,
     required double hostScale,
-    required NavigationDestinationLabelBehavior labelBehavior,
+    required Size barSize,
+    required Color surfaceTint,
+    required bool useShader,
+    required Widget copy,
   }) {
-    final overlayRect = geometry.visualRect.inflate(_kDropletLensPad);
-    final copy = _buildDropletTabsCopy(
-      context,
-      zoom: 1.0 + _kTabZoom * press,
-      labelBehavior: labelBehavior,
-    );
-    return Positioned(
-      left: overlayRect.left,
-      top: overlayRect.top,
-      width: overlayRect.width,
-      height: overlayRect.height,
+    final overlayRect = geometry.visualRect.inflate(_kDropletCapsulePad);
+    final offset = -overlayRect.topLeft;
+    final localCapsule = Path()..addRRect(capsuleRRect.shift(offset));
+    final children = <Widget>[];
+    if (!useShader) {
+      final barCenter = Offset(barSize.width / 2, _kNavigationHeight / 2);
+      final scaledBarRect = Rect.fromCenter(
+        center: barCenter,
+        width: barSize.width * hostScale,
+        height: barSize.height * hostScale,
+      );
+      final barPath = Path()
+        ..addRRect(
+          RRect.fromRectAndRadius(
+            scaledBarRect,
+            Radius.circular(
+              GlassRadii.capsule(_kNavigationHeight) * hostScale,
+            ),
+          ),
+        );
+      final overflowLocal = ui.Path.combine(
+        ui.PathOperation.difference,
+        Path()..addRRect(capsuleRRect),
+        barPath,
+      ).shift(offset);
+      children.add(
+        Positioned(
+          left: overlayRect.left,
+          top: overlayRect.top,
+          width: overlayRect.width,
+          height: overlayRect.height,
+          child: ClipPath(
+            clipper: _PathClipper(overflowLocal),
+            child: ColoredBox(
+              color: surfaceTint,
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      );
+    }
+    children.addAll(<Widget>[
+      Positioned(
+        left: overlayRect.left,
+        top: overlayRect.top,
+        width: overlayRect.width,
+        height: overlayRect.height,
+        child: ClipPath(
+          clipper: _PathClipper(localCapsule),
+          child: ColoredBox(
+            color: Colors.black.withValues(alpha: 0.031 * press),
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+      Positioned.fill(
+        child: ExcludeSemantics(
+          child: ClipPath(
+            clipper: _PathClipper(Path()..addRRect(capsuleRRect)),
+            child: Transform.scale(
+              scale: hostScale,
+              alignment: Alignment.center,
+              child: copy,
+            ),
+          ),
+        ),
+      ),
+      if (useShader)
+        Positioned(
+          left: overlayRect.left,
+          top: overlayRect.top,
+          width: overlayRect.width,
+          height: overlayRect.height,
+          child: ClipPath(
+            clipper: _PathClipper(localCapsule),
+            child: BackdropFilter(
+              filter: _buildLensFilter(
+                geometry: geometry,
+                press: press,
+                hostScale: hostScale,
+                barSize: barSize,
+                surfaceTint: surfaceTint,
+              ),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+    ]);
+    return Positioned.fill(
       child: IgnorePointer(
         child: KeyedSubtree(
           key: FloatingNavigationBar.lensKey,
           child: Stack(
-            fit: StackFit.expand,
-            children: [
-              ClipPath(
-                clipper: _PathClipper(
-                  geometry.capsulePath(offset: -overlayRect.topLeft),
-                ),
-                child: BackdropFilter(
-                  filter: _kDropletBlurFilter,
-                  child: ColoredBox(
-                    color: capsuleTint,
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-              ),
-              Positioned(
-                left: -overlayRect.left,
-                top: -overlayRect.top,
-                width: barSize.width,
-                height: barSize.height,
-                child: ClipPath(
-                  clipper: _PathClipper(geometry.capsulePath()),
-                  child: ExcludeSemantics(
-                    child: Transform.scale(
-                      scale: hostScale,
-                      alignment: Alignment.center,
-                      child: copy,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            clipBehavior: Clip.none,
+            children: children,
           ),
         ),
       ),
@@ -868,41 +992,45 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
             ),
           ),
         ),
-        Positioned.fill(
-          child: Padding(
-            padding: _kIndicatorPadding,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                for (int i = 0; i < count; i++)
-                  Expanded(
-                    child: _SelectableAnimatedBuilder(
-                      duration: widget.animationDuration,
-                      isSelected: i == widget.selectedIndex,
-                      builder: (context, animation) {
-                        return _NavigationDestinationInfo(
-                          index: i,
-                          selectedIndex: widget.selectedIndex,
-                          totalNumberOfDestinations: count,
-                          selectedAnimation: animation,
-                          labelBehavior: effectiveLabelBehavior,
-                          indicatorColor: widget.indicatorColor,
-                          indicatorShape: widget.indicatorShape,
-                          overlayColor: widget.overlayColor,
-                          onTap: _handleTap(i),
-                          labelTextStyle: widget.labelTextStyle,
-                          labelPadding: widget.labelPadding,
-                          showIndicator: false,
-                          child: widget.destinations[i],
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
       ],
+    );
+
+    final tabsRow = Padding(
+      padding: _kIndicatorPadding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (int i = 0; i < count; i++)
+            Expanded(
+              child: _SelectableAnimatedBuilder(
+                duration: widget.animationDuration,
+                isSelected: i == widget.selectedIndex,
+                builder: (context, animation) {
+                  return _NavigationDestinationInfo(
+                    index: i,
+                    selectedIndex: widget.selectedIndex,
+                    totalNumberOfDestinations: count,
+                    selectedAnimation: animation,
+                    labelBehavior: effectiveLabelBehavior,
+                    indicatorColor: widget.indicatorColor,
+                    indicatorShape: widget.indicatorShape,
+                    overlayColor: widget.overlayColor,
+                    onTap: _handleTap(i),
+                    labelTextStyle: widget.labelTextStyle,
+                    labelPadding: widget.labelPadding,
+                    showIndicator: false,
+                    child: widget.destinations[i],
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+
+    final tabsCopy = _buildDropletTabsCopy(
+      context,
+      labelBehavior: effectiveLabelBehavior,
     );
 
     final content = SizedBox(
@@ -934,123 +1062,47 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
               final lensActive = press > 0.01;
               final useShader =
                   _lensShader != null && ui.ImageFilter.isShaderFilterSupported;
+              final capsuleRRect = geometry.capsuleRRect();
               final children = <Widget>[
-                Transform.scale(
-                  key: FloatingNavigationBar.hostKey,
-                  scale: hostScale,
-                  alignment: Alignment.center,
-                  child: baseChild!,
+                Positioned.fill(
+                  child: Transform.scale(
+                    key: FloatingNavigationBar.hostKey,
+                    scale: hostScale,
+                    alignment: Alignment.center,
+                    child: baseChild!,
+                  ),
                 ),
               ];
               if (lensActive) {
-                final capsuleTint = Color.alphaBlend(
-                  Colors.black.withValues(alpha: 0.031 * press),
-                  surfaceTint,
-                );
-                final overlayRect = geometry.visualRect.inflate(
-                  _kDropletLensPad,
-                );
-                if (useShader) {
-                  final capsuleOffset = -overlayRect.topLeft;
-                  children
-                    ..add(
-                      Positioned(
-                        left: overlayRect.left,
-                        top: overlayRect.top,
-                        width: overlayRect.width,
-                        height: overlayRect.height,
-                        child: IgnorePointer(
-                          child: ClipPath(
-                            clipper: _PathClipper(
-                              geometry.capsulePath(offset: capsuleOffset),
-                            ),
-                            child: BackdropFilter(
-                              filter: _kDropletBlurFilter,
-                              child: const SizedBox.expand(),
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                    ..add(
-                      Positioned(
-                        left: overlayRect.left,
-                        top: overlayRect.top,
-                        width: overlayRect.width,
-                        height: overlayRect.height,
-                        child: IgnorePointer(
-                          child: ClipPath(
-                            clipper: _PathClipper(
-                              geometry.capsulePath(offset: capsuleOffset),
-                            ),
-                            child: ColoredBox(
-                              color: capsuleTint,
-                              child: const SizedBox.expand(),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  final copy = _buildDropletTabsCopy(
+                children.add(
+                  _buildLensLayers(
                     context,
-                    zoom: 1.0 + _kTabZoom * press,
-                    labelBehavior: effectiveLabelBehavior,
-                  );
-                  children
-                    ..add(
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: ExcludeSemantics(
-                            child: ClipPath(
-                              clipper: _PathClipper(geometry.capsulePath()),
-                              child: Transform.scale(
-                                scale: hostScale,
-                                alignment: Alignment.center,
-                                child: copy,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                    ..add(
-                      Positioned(
-                        left: overlayRect.left,
-                        top: overlayRect.top,
-                        width: overlayRect.width,
-                        height: overlayRect.height,
-                        child: IgnorePointer(
-                          child: KeyedSubtree(
-                            key: FloatingNavigationBar.lensKey,
-                            child: ClipPath(
-                              clipper: _PathClipper(
-                                geometry.capsulePath(offset: capsuleOffset),
-                              ),
-                              child: BackdropFilter(
-                                filter: _buildLensFilter(
-                                  geometry: geometry,
-                                  press: press,
-                                ),
-                                child: const SizedBox.expand(),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                } else {
-                  children.add(
-                    _buildFallbackLensOverlay(
-                      context,
-                      geometry: geometry,
-                      press: press,
-                      barSize: barSize,
-                      capsuleTint: capsuleTint,
-                      hostScale: hostScale,
-                      labelBehavior: effectiveLabelBehavior,
+                    geometry: geometry,
+                    capsuleRRect: capsuleRRect,
+                    press: press,
+                    hostScale: hostScale,
+                    barSize: barSize,
+                    surfaceTint: surfaceTint,
+                    useShader: useShader,
+                    copy: tabsCopy,
+                  ),
+                );
+              }
+              children.add(
+                Positioned.fill(
+                  child: ClipPath(
+                    clipper: _OutsideCapsuleClipper(
+                      lensActive ? capsuleRRect : null,
                     ),
-                  );
-                }
+                    child: Transform.scale(
+                      scale: hostScale,
+                      alignment: Alignment.center,
+                      child: tabsRow,
+                    ),
+                  ),
+                ),
+              );
+              if (lensActive) {
                 final bounds = geometry.visualRect;
                 children.add(
                   Positioned(
@@ -1058,15 +1110,9 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
                     top: bounds.top,
                     width: bounds.width,
                     height: bounds.height,
-                    child: IgnorePointer(
-                      child: CustomPaint(
+                    child: const IgnorePointer(
+                      child: SizedBox.expand(
                         key: FloatingNavigationBar.dropletBoundsKey,
-                        painter: _DropletRimPainter(
-                          path: geometry.capsulePath(
-                            offset: -bounds.topLeft,
-                          ),
-                          press: press,
-                        ),
                       ),
                     ),
                   ),
@@ -1107,6 +1153,32 @@ class _PathClipper extends CustomClipper<Path> {
       oldClipper.path != path;
 }
 
+class _OutsideCapsuleClipper extends CustomClipper<Path> {
+  const _OutsideCapsuleClipper(this.capsule);
+
+  final RRect? capsule;
+
+  @override
+  Path getClip(Size size) {
+    final path = Path()..addRect(Offset.zero & size);
+    final capsule = this.capsule;
+    if (capsule == null) return path;
+    // Even-odd with the capsule inside the bar rect cuts the capsule out
+    // without a Path.combine boolean pass on every frame of the motion.
+    return path
+      ..fillType = PathFillType.evenOdd
+      ..addRRect(capsule);
+  }
+
+  @override
+  bool shouldReclip(covariant _OutsideCapsuleClipper oldClipper) =>
+      oldClipper.capsule != capsule;
+}
+
+/// Press rim highlight: the only whole-bar marker of the press besides the
+/// droplet and host growth. It deliberately adds no additive white wash or
+/// radial bloom over the bar; that plus-blended highlight brightened the whole
+/// bar the instant a tab was pressed (a visible flash in dark mode).
 class _BarHighlightPainter extends CustomPainter {
   _BarHighlightPainter({
     required this.motion,
@@ -1122,40 +1194,7 @@ class _BarHighlightPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final p = motion.pressProgress.clamp(0.0, 1.0).toDouble();
     if (p <= 0.001) return;
-    final rect = Offset.zero & size;
-    final centerX =
-        (_kIndicatorPaddingInt + (motion.position + 0.5) * slotWidth)
-            .clamp(0.0, size.width)
-            .toDouble();
-    final wash = Colors.white.withValues(alpha: 0.06 * p);
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..color = wash
-        ..blendMode = BlendMode.plus,
-    );
-    final radius = size.shortestSide * 1.2;
-    final baseAlpha = 0.12 * p;
-    final bloom = ui.Gradient.radial(
-      Offset(centerX, size.height / 2),
-      radius,
-      <Color>[
-        Colors.white.withValues(alpha: baseAlpha),
-        Colors.white.withValues(alpha: baseAlpha),
-        Colors.white.withValues(alpha: baseAlpha * 0.844),
-        Colors.white.withValues(alpha: baseAlpha * 0.5),
-        Colors.white.withValues(alpha: baseAlpha * 0.156),
-        Colors.white.withValues(alpha: 0.0),
-      ],
-      const <double>[0.0, 0.5, 0.625, 0.75, 0.875, 1.0],
-    );
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..blendMode = BlendMode.plus
-        ..shader = bloom,
-    );
-    final rimRect = rect.deflate(1.0);
+    final rimRect = (Offset.zero & size).deflate(1.0);
     final rimPath = Path()
       ..addRRect(
         RRect.fromRectAndRadius(
@@ -1179,39 +1218,6 @@ class _BarHighlightPainter extends CustomPainter {
       oldDelegate.motion != motion ||
       oldDelegate.slotWidth != slotWidth ||
       oldDelegate.dark != dark;
-}
-
-class _DropletRimPainter extends CustomPainter {
-  const _DropletRimPainter({required this.path, required this.press});
-
-  final Path path;
-  final double press;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (press <= 0.001) return;
-    canvas
-      ..drawPath(
-        path,
-        Paint()
-          ..color = Colors.black.withValues(alpha: 0.15 * press)
-          ..maskFilter = ui.MaskFilter.blur(
-            ui.BlurStyle.inner,
-            math.max(0.1, 4.0 * press),
-          ),
-      )
-      ..drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.15
-          ..color = Colors.white.withValues(alpha: 0.12 * press),
-      );
-  }
-
-  @override
-  bool shouldRepaint(covariant _DropletRimPainter oldDelegate) =>
-      oldDelegate.press != press || oldDelegate.path != path;
 }
 
 class FloatingNavigationDestination extends StatelessWidget {

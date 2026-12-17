@@ -77,7 +77,8 @@ void _preWarmGlassShadersWhenIdle() {
   void poll() {
     ticks++;
     final binding = WidgetsBinding.instance;
-    final isIdle = binding.schedulerPhase == SchedulerPhase.idle &&
+    final isIdle =
+        binding.schedulerPhase == SchedulerPhase.idle &&
         !binding.hasScheduledFrame;
     idleTicks = isIdle ? idleTicks + 1 : 0;
     if (idleTicks >= requiredIdleTicks || ticks >= deadlineTicks) {
@@ -445,9 +446,9 @@ class MyApp extends StatelessWidget {
       type: MaterialType.transparency,
       child: child,
     );
-    // Ambient backdrop for the glass layer. Page scaffolds and app bars are
-    // transparent while the effect is on (see `ThemeUtils`), so the gradient
-    // shows through and the floating chrome has something to refract.
+    // Solid backdrop for the glass layer. Page scaffolds and app bars are
+    // transparent while the effect is on (see `ThemeUtils`), so the flat
+    // canvas colour shows through without tinting every page.
     child = Stack(
       fit: StackFit.expand,
       children: [

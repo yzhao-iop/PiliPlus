@@ -33,7 +33,7 @@ class MotionPageRoute<T> extends GetPageRoute<T> {
     super.middlewares,
   });
 
-  static const Duration _popNominal = Duration(milliseconds: 380);
+  static const Duration _popNominal = Duration(milliseconds: 240);
 
   bool _popGestureActive = false;
 
@@ -188,8 +188,7 @@ class GlassSpringPageTransition extends StatefulWidget {
       _GlassSpringPageTransitionState();
 }
 
-class _GlassSpringPageTransitionState
-    extends State<GlassSpringPageTransition> {
+class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition> {
   static final Curve _curve = MotionCurves.page;
 
   late final Listenable _animations = Listenable.merge([
@@ -356,12 +355,12 @@ abstract final class MotionRouter {
 
   /// Adds [pages] to GetX's route tree once per list instance.
   static void install(List<GetPage<dynamic>> pages) {
-    if (identical(_installedPages, pages) &&
-        Get.routeTree.routes.isNotEmpty) {
+    if (identical(_installedPages, pages) && Get.routeTree.routes.isNotEmpty) {
       return;
     }
-    Get..clearRouteTree()
-       ..addPages(pages);
+    Get
+      ..clearRouteTree()
+      ..addPages(pages);
     _installedPages = pages;
   }
 
@@ -371,7 +370,10 @@ abstract final class MotionRouter {
     RouteSettings settings, {
     GetPage<dynamic>? unknownRoute,
   }) {
-    final redirect = PageRedirect(settings: settings, unknownRoute: unknownRoute);
+    final redirect = PageRedirect(
+      settings: settings,
+      unknownRoute: unknownRoute,
+    );
     while (redirect.needRecheck()) {}
     final page = redirect.isUnknown ? unknownRoute : redirect.route;
     if (page == null) {

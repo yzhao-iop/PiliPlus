@@ -103,10 +103,11 @@ class _GlassTabBarState extends State<GlassTabBar> {
     } else {
       // Critically damped spring: the thumb stretches through the middle of
       // the travel (sin(pi * t)) and settles without overshooting the label
-      // row, matching the page slide behind it.
+      // row. Keep the duration at or below the stock 300 ms tab switch so
+      // moving between tab pages stays crisp.
       widget.controller.animateTo(
         index,
-        duration: MotionClock.scale(Springs.smooth.duration),
+        duration: MotionClock.scale(Springs.snappy.duration),
         curve: MotionCurves.smooth,
       );
     }
@@ -214,8 +215,7 @@ class _GlassTabBarState extends State<GlassTabBar> {
                   animation: listenable,
                   builder: (context, _) {
                     final value =
-                        (animation?.value ??
-                                widget.controller.index.toDouble())
+                        (animation?.value ?? widget.controller.index.toDouble())
                             .clamp(0.0, (widths.length - 1).toDouble());
                     final last = math.max(widths.length - 2, 0);
                     final from = math.min(value.floor(), last);
