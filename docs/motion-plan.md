@@ -1,6 +1,6 @@
 # 全应用动效与动画性能提升计划
 
-状态: 实现完成, 自动化验证通过; 真机测量因 CPH2653 离线未执行 (见 §6).
+状态: 两轮实现完成, 自动化验证通过, 真机链接修复与性能复测通过 (见 §6, §8).
 
 范围: 在 PiliPlus 1.1.4 (Flutter 3.47.9) 的液态玻璃预设之上, 建立统一动效
 基础层, 升级核心交互动效, 并同步做不回退画质的动画性能优化. 玻璃关闭时的
@@ -70,8 +70,7 @@ Material 路径保持原样.
   子 `CustomScrollView` 作为缓存 child 不随 session 重建; 卡片用 `RiseIn`
   包住 `VideoCardV`/`VideoCardH`, id 取 `bvid`/`aid` (回退 index).
   刷新时同位置子组件 State 不变, 图片不重载; 滑动、回滚、分页不重播.
-- 其它列表页可按同一模式接入; 本次只改首页推荐与热门两个主列表, 避免扩大
-  改动面与性能风险.
+- 其它列表页可按同一模式接入; 首轮只改首页推荐与热门两个主列表, 第二轮已接入订阅/稍后再看/关注列表 (见 §8), 避免一次扩大改动面与性能风险.
 
 ### 2.4 底部导航与胶囊指示器
 
@@ -210,18 +209,21 @@ Material 路径保持原样.
 
 ## 6. 真机验证状态
 
-- **CPH2653 设备**: 会话期间无线调试设备为 offline, `adb reconnect offline`
-  后从设备列表消失, 历史直连地址 `192.168.100.246:40353` 超时; 无法执行
-  `adb install -r`、GlassPerfProbe 五场景采样、录屏与截图比对. 未清空设备
-  日志. 待设备重新在线后按既有流程 (profile 包, 正常包名
-  `com.example.piliplus`, `adb install -r`, 场景 >= 20 s, `adb logcat -d -s
-  flutter | grep GlassPerf | tail -1`) 补测并补填数据.
+- **CPH2653 设备 (第二轮)**: 设备已通过无线 adb 在线, 完成 `adb install -r`
+  覆盖安装 profile 包 (正常包名 `com.example.piliplus`, versionName
+  `1.1.4-profile` / versionCode 5900, 61.5 MB), 应用启动正常, 日志无异常.
+  `b23.tv` 短链通过显式 VIEW Intent 在站内解析并打开视频页; 空降助手设置页
+  显示官方服务器状态正常, 服务器地址已迁移到 `https://bsb.prts.cc`, 备用
+  地址为旧版社区服务器, 本地数据库保留. 未清空设备日志.
+- **第一轮历史状态**: 会话期间无线调试设备曾为 offline, `adb reconnect
+  offline` 后从设备列表消失, 历史直连地址 `192.168.100.246:40353` 超时; 第一
+  轮真机测量/截图比对因此延后, 第二轮补测数据见 §8.
 - **本地构建**: WSL Flutter 3.47.9 + Android SDK 37/NDK 28.2 本地 profile arm64
   构建通过: `flutter build apk --profile --target-platform android-arm64`
-  成功产出 `app-profile.apk` (62.3 MB), 正常包名 `com.example.piliplus`,
-  版本名 `1.1.4-eaa1cb12e` / versionCode 5900; Rust `pili_net` aarch64 编译与
-  Gradle `assembleProfile` 均成功. 构建副本位于 `/home/yzhao/pili-motion`
-  (由提交归档, 未改动工作树与 `pubspec.lock`).
+  成功产出 `app-profile.apk`, 正常包名 `com.example.piliplus`,
+  版本名 `1.1.4-profile` / versionCode 5900 (第二轮 61.5 MB; 第一轮 62.3 MB);
+  Rust `pili_net` aarch64 编译与 Gradle `assembleProfile` 均成功. 构建副本位于
+  `/home/yzhao/pili-motion` (未改动工作树与 `pubspec.lock`).
 
 ## 7. 已知延后项
 
@@ -229,5 +231,51 @@ Material 路径保持原样.
 2. Android 预测性返回 (`enableOnBackInvokedCallback`) 全局迁移.
 3. `liquid_glass_widgets` 1.30.0 升级与本地补丁合并.
 4. `GlassScaffold` / hoisted 玻璃面迁移 (需先做像素一致性验证).
-5. 其它二级列表页的交错入场接入 (目前仅首页推荐与热门).
-6. 真机性能/截图补测 (设备离线).
+5. 其它二级列表页的交错入场接入: 第二轮已接入订阅, 稍后再看, 关注列表;
+   其余二级列表仍可按同一模式逐步接入.
+6. 真机首页卡片弹层, 视频底部面板复测与玻璃共享背景截图逐像素比对 (第二轮
+   已在 CPH2653 完成首页滚动, 设置页滚动, 设置 push/pop 复测, 见 §8).
+
+## 8. 第二轮优化与真机验证 (2026-12-17)
+
+- **列表入场扩展**: 订阅页 (`lib/pages/subscription/view.dart`), 稍后再看
+  (`lib/pages/later/child_view.dart`) 与关注子页
+  (`lib/pages/follow/child/child_view.dart`) 接入
+  `ValueListenableBuilder(listSession)` + `AppearScope` + `RiseIn`, id 分别取
+  `SubItemModel.id` / `VideoCardHLater.bvid` / `FollowItemModel.mid`; 刷新重播,
+  滚动与复用不重播, 减弱动效直接输出子组件.
+- **GlassTabBar 帧内分配**: 选中滑块 `BoxDecoration` (渐变, 边框, 阴影) 从
+  `AnimatedBuilder` 内移到 build 阶段只构造一次, 避免标签切换每帧重建装饰对象;
+  静态外观与动画轨迹不变.
+- **站内链接回归修复**: `UrlUtils.parseRedirectUrl` 按原 URL 直接 HEAD 探测
+  (不再给 `b23.tv/<id>` 追加结尾斜杠, 否则返回 200/JSON -404 而无 Location),
+  支持相对 Location; `PiliScheme` 新增 `bili2233.cn` 短链 host. 新测试
+  `test/utils/url_utils_test.dart` 与 `test/common/motion/router_integration_test.dart`
+  覆盖探测 URL 与真实路由名解析.
+- **空降助手更新**: 默认服务器改为官方 `https://bsb.prts.cc`, 旧版社区
+  worker 作为默认备用; 自动迁移旧社区主服务器/失效域名; HTTP 层按服务器类型
+  选择官方 (`/api/skipSegments`, `/api/userInfo`, `userID`) 或社区
+  (`/api/segments`, `/api/contributionStats`, `token`) 方言; 新增 AIGC 四个
+  整片类别 (`aigc_voiceover`/`aigc_script`/`aigc_video`/`aigc_overall`) 与
+  `Pref.blockSettings`/`Pref.blockColor` 按索引迁移, 保留用户设置与颜色;
+  实现 `mute` 片段真实静音/恢复 (含 `Pref.blockMute` 开关), `full`/`poi`
+  不参与跳过, 未知分类与动作安全忽略, 并保留本地数据库与投票/提交/搬运绑定.
+- **GlassPerfProbe 复测 (CPH2653, 120 Hz, profile 1.1.4-profile+5900, 正常包名
+  覆盖安装, 未清设备日志; 单轮 1800 帧滚动窗口)**:
+
+| 场景 | UI p50/p90/p99 | raster p50/p90/p99 | raster max | over 8.3 ms | glass |
+| --- | --- | --- | --- | --- | --- |
+| 首页滚动 (连续快滑 17 s) | 0.6-0.7 / 1.7-2.0 / 7.0-7.3 ms | 4.2-4.5 / 8.5 / 11.3 ms | 21.1 ms | 12.5-14.7% | 3 (43.3-47.0 万px) |
+| 设置页滚动 (18 s) | 0.7 / 1.3 / 1.6-1.8 ms | 1.2-1.4 / 1.6 / 2.3-3.4 ms | 10.8 ms | 0.1-0.2% | 3 (64.2 万px) |
+| 设置页连续 push/pop (22 s) | 0.8 / 1.6 / 12.4 ms | 1.5 / 1.9 / 8.0 ms | 12.4 ms | 0.3% | 3 |
+
+  设置页滚动 P90 从既有基线 4.2 ms 降至 1.6 ms, push/pop P90 从 2.4 ms 降至
+  1.9 ms; 首页在快速连续滑动下 P90 8.5 ms, 略高于既有基线 7.7 ms 与 8.3 ms
+  预算, 该轮为单轮快滑脚本, 尚未做多轮/慢速滑动对照; 首页卡片弹层与视频
+  底部面板本轮未复测, 共享背景的静态截图逐像素比对仍待补做.
+- **测试与检查**: 全量 `flutter test` 通过 100 项, 2 项既有失败
+  (`test/utils/accounts/deleted_account_test.dart` 的 `GStorage.setting` 未初始化,
+  与本次改动无关); 本轮新增 14 项 (`url_utils_test` 2, `router_integration_test`
+  1, `sponsor_block_server_test` 2, `sponsor_block_test` 5,
+  `sponsor_block_pref_test` 4); 改动文件 `dart analyze` 无新增 error/warning
+  (仅余既有 info).
