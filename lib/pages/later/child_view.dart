@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/appear_in.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -44,20 +45,25 @@ class _LaterViewChildPageState extends State<LaterViewChildPage>
     super.build(context);
     return refreshIndicator(
       onRefresh: _laterController.onRefresh,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        controller: _laterController.scrollController,
-        slivers: [
-          SliverPadding(
-            padding: EdgeInsets.only(
-              top: 7,
-              bottom: MediaQuery.viewPaddingOf(context).bottom + 85,
+      child: ValueListenableBuilder<int>(
+        valueListenable: _laterController.listSession,
+        builder: (context, session, child) =>
+            AppearScope(session: session, child: child!),
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          controller: _laterController.scrollController,
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.only(
+                top: 7,
+                bottom: MediaQuery.viewPaddingOf(context).bottom + 85,
+              ),
+              sliver: Obx(
+                () => _buildBody(_laterController.loadingState.value),
+              ),
             ),
-            sliver: Obx(
-              () => _buildBody(_laterController.loadingState.value),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -74,29 +80,33 @@ class _LaterViewChildPageState extends State<LaterViewChildPage>
                     _laterController.onLoadMore();
                   }
                   final videoItem = response[index];
-                  return VideoCardHLater(
+                  return RiseIn(
+                    id: videoItem.bvid ?? index,
                     index: index,
-                    videoItem: videoItem,
-                    ctr: _laterController,
-                    onViewLater: (cid) => PageUtils.toVideoPage(
-                      bvid: videoItem.bvid,
-                      cid: cid,
-                      cover: videoItem.pic,
-                      title: videoItem.title,
-                      dimension: videoItem.dimension,
-                      extraArguments: _baseCtr.isPlayAll.value
-                          ? {
-                              'oid': videoItem.aid,
-                              'sourceType': SourceType.watchLater,
-                              'count': _laterController
-                                  .baseCtr
-                                  .counts[LaterViewType.all.index],
-                              'favTitle': '稍后再看',
-                              'mediaId': _laterController.mid,
-                              'desc': _laterController.asc.value,
-                              'isContinuePlaying': index != 0,
-                            }
-                          : const {'viewLater': true},
+                    child: VideoCardHLater(
+                      index: index,
+                      videoItem: videoItem,
+                      ctr: _laterController,
+                      onViewLater: (cid) => PageUtils.toVideoPage(
+                        bvid: videoItem.bvid,
+                        cid: cid,
+                        cover: videoItem.pic,
+                        title: videoItem.title,
+                        dimension: videoItem.dimension,
+                        extraArguments: _baseCtr.isPlayAll.value
+                            ? {
+                                'oid': videoItem.aid,
+                                'sourceType': SourceType.watchLater,
+                                'count': _laterController
+                                    .baseCtr
+                                    .counts[LaterViewType.all.index],
+                                'favTitle': '稍后再看',
+                                'mediaId': _laterController.mid,
+                                'desc': _laterController.asc.value,
+                                'isContinuePlaying': index != 0,
+                              }
+                            : const {'viewLater': true},
+                      ),
                     ),
                   );
                 },

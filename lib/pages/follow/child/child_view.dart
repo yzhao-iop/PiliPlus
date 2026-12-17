@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:PiliPlus/common/motion/appear_in.dart';
 import 'package:PiliPlus/common/skeleton/msg_feed_top.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/widgets/button/more_btn.dart';
@@ -81,24 +82,29 @@ class _FollowChildPageState extends State<FollowChildPage>
       padding: EdgeInsets.only(left: padding.left, right: padding.right),
       child: refreshIndicator(
         onRefresh: _followController.onRefresh,
-        child: CustomScrollView(
-          controller: _followController.scrollController,
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            if (_followController.loadSameFollow)
-              Obx(
-                () => _buildSameFollowing(
-                  colorScheme,
-                  _followController.sameState.value,
+        child: ValueListenableBuilder<int>(
+          valueListenable: _followController.listSession,
+          builder: (context, session, child) =>
+              AppearScope(session: session, child: child!),
+          child: CustomScrollView(
+            controller: _followController.scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              if (_followController.loadSameFollow)
+                Obx(
+                  () => _buildSameFollowing(
+                    colorScheme,
+                    _followController.sameState.value,
+                  ),
+                ),
+              SliverPadding(
+                padding: EdgeInsets.only(bottom: padding.bottom + 100),
+                sliver: Obx(
+                  () => _buildBody(_followController.loadingState.value),
                 ),
               ),
-            SliverPadding(
-              padding: EdgeInsets.only(bottom: padding.bottom + 100),
-              sliver: Obx(
-                () => _buildBody(_followController.loadingState.value),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -122,14 +128,18 @@ class _FollowChildPageState extends State<FollowChildPage>
                     _followController.onLoadMore();
                   }
                   final item = response[index];
-                  return FollowItem(
-                    item: item,
-                    isOwner: widget.controller?.isOwner,
-                    onSelect: widget.onSelect,
-                    afterMod: (attr) {
-                      item.attribute = attr == 0 ? -1 : 0;
-                      _followController.loadingState.refresh();
-                    },
+                  return RiseIn(
+                    id: item.mid,
+                    index: index,
+                    child: FollowItem(
+                      item: item,
+                      isOwner: widget.controller?.isOwner,
+                      onSelect: widget.onSelect,
+                      afterMod: (attr) {
+                        item.attribute = attr == 0 ? -1 : 0;
+                        _followController.loadingState.refresh();
+                      },
+                    ),
                   );
                 },
               )

@@ -177,6 +177,7 @@ class _GlassTabBarState extends State<GlassTabBar> {
       for (final label in widget.labels)
         _measure(label, labelStyle, textScaler, locale) + _tabPadding * 2,
     ];
+    final thumbDecoration = _thumbDecoration(isDark);
 
     final track = LayoutBuilder(
       builder: (context, constraints) {
@@ -240,7 +241,7 @@ class _GlassTabBarState extends State<GlassTabBar> {
                           width: thumbWidth,
                           height: _thumbHeight,
                           child: DecoratedBox(
-                            decoration: _thumbDecoration(isDark),
+                            decoration: thumbDecoration,
                           ),
                         ),
                         Positioned(

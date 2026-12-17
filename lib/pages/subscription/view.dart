@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/motion/appear_in.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -26,15 +27,20 @@ class _SubPageState extends State<SubPage> with GridMixin {
       appBar: AppBar(title: const Text('我的订阅')),
       body: refreshIndicator(
         onRefresh: _subController.onRefresh,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            ViewSliverSafeArea(
-              sliver: Obx(
-                () => _buildBody(_subController.loadingState.value),
+        child: ValueListenableBuilder<int>(
+          valueListenable: _subController.listSession,
+          builder: (context, session, child) =>
+              AppearScope(session: session, child: child!),
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              ViewSliverSafeArea(
+                sliver: Obx(
+                  () => _buildBody(_subController.loadingState.value),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -52,9 +58,13 @@ class _SubPageState extends State<SubPage> with GridMixin {
                     _subController.onLoadMore();
                   }
                   final item = response[index];
-                  return SubItem(
-                    item: item,
-                    cancelSub: () => _subController.cancelSub(item),
+                  return RiseIn(
+                    id: item.id ?? index,
+                    index: index,
+                    child: SubItem(
+                      item: item,
+                      cancelSub: () => _subController.cancelSub(item),
+                    ),
                   );
                 },
                 itemCount: response.length,
