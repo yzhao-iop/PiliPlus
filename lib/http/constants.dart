@@ -1,3 +1,5 @@
+import 'package:PiliPlus/http/sponsor_block_api.dart';
+
 abstract final class HttpString {
   static const String baseUrl = 'https://www.bilibili.com';
   static const String apiBaseUrl = 'https://api.bilibili.com';
@@ -14,14 +16,13 @@ abstract final class HttpString {
   static const String accountBaseUrl = 'https://account.bilibili.com';
   static const String mallBaseUrl = 'https://mall.bilibili.com';
 
-  static const String sponsorBlockBaseUrl =
-      'https://bili-community-segments-pilot-20261205.young-heart-7bbd.workers.dev/community';
+  static const String sponsorBlockBaseUrl = SponsorBlockApi.server;
 
-  /// A second deployment of the same community server, tried when the first
-  /// one cannot be reached or answers a server error.
+  /// The previous community deployment, tried when the primary server cannot
+  /// be reached or answers a server error.
   ///
-  /// Taken from PiliPlusX, whose client ships it as its main server. Only reads
-  /// fall back: a submission that may already have landed is never replayed
-  /// against another server.
-  static const String sponsorBlockFallbackBaseUrl = 'https://bsb.prts.cc';
+  /// Only reads fall back: a submission that may already have landed is never
+  /// replayed against another server.
+  static const String sponsorBlockFallbackBaseUrl =
+      SponsorBlockApi.communityServer;
 }

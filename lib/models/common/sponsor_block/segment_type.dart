@@ -4,6 +4,10 @@ import 'dart:ui';
 
 import 'package:PiliPlus/models/common/sponsor_block/action_type.dart';
 
+const _aigcColor = Color(0xFF7c4dff);
+const _aigcDescription =
+    '仅用于对整个视频进行标记。适用于配音、文案或画面由 AI 生成的视频，不用于标记视频中的片段。';
+
 enum SegmentType {
   sponsor(
     '赞助/恰饭',
@@ -112,9 +116,37 @@ enum SegmentType {
     Color(0xFFe53935),
     [ActionType.mute],
   ),
+  aigc_voiceover(
+    'AIGC内容 · 配音',
+    'AIGC · 配音',
+    _aigcDescription,
+    _aigcColor,
+    [ActionType.full],
+  ),
+  aigc_script(
+    'AIGC内容 · 文案',
+    'AIGC · 文案',
+    _aigcDescription,
+    _aigcColor,
+    [ActionType.full],
+  ),
+  aigc_video(
+    'AIGC内容 · 视频',
+    'AIGC · 视频',
+    _aigcDescription,
+    _aigcColor,
+    [ActionType.full],
+  ),
+  aigc_overall(
+    'AIGC内容 · 整体',
+    'AIGC · 整体',
+    _aigcDescription,
+    _aigcColor,
+    [ActionType.full],
+  ),
   ;
 
-  /// from https://github.com/yingluom/BilibiliSponsorBlock/blob/master/public/_locales/zh_CN/messages.json
+  /// from https://github.com/BilibiliSponsorBlock/plugin
   final String title;
   final String shortTitle;
   final String description;
@@ -128,6 +160,8 @@ enum SegmentType {
     this.color,
     this.toActionType,
   );
+
+  static SegmentType? tryParse(String name) => values.asNameMap()[name];
 }
 
 // List<SegmentType> _actionType2SegmentType(ActionType actionType) {

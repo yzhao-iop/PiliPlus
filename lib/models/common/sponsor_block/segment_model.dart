@@ -20,11 +20,17 @@ class SegmentModel implements Comparable<SegmentModel> {
   final ActionType actionType;
   bool hasSkipped = false;
 
+  /// 运行时此片段是否正处于静音状态（由拦截器维护）
+  bool isMuted = false;
+
   factory SegmentModel.fromItemModel(
     SegmentItemModel model,
     BlockConfigMixin? config,
   ) {
-    final segmentType = SegmentType.values.byName(model.category);
+    final segmentType = SegmentType.tryParse(model.category);
+    if (segmentType == null) {
+      throw FormatException('Unknown sponsorblock category: ${model.category}');
+    }
     final segment = (model.segment[0], model.segment[1]);
     SkipType skipType;
     if (config != null) {

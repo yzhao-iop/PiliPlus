@@ -1,4 +1,12 @@
-/// The 空降助手's community servers, as the settings page and the request
+enum SponsorBlockApiStyle {
+  /// The official BilibiliSponsorBlock API (`/api/skipSegments`, `/api/userInfo`).
+  official,
+
+  /// The previous community API (`/api/segments`, `/api/contributionStats`).
+  community,
+}
+
+/// The 空降助手's sponsor-block servers, as the settings page and the request
 /// layer need to read them.
 ///
 /// Two addresses are configured: the server every request goes to, and a
@@ -36,5 +44,22 @@ abstract final class SponsorBlockServer {
       return false;
     }
     return uri.userInfo.isEmpty && !uri.hasQuery && !uri.hasFragment;
+  }
+
+  /// Which API dialect [server] speaks.
+  ///
+  /// The community deployment lives under `/community` or on a workers.dev
+  /// host; every other address is treated as the official server, whose API
+  /// is the one shipped by the plugin.
+  static SponsorBlockApiStyle styleOf(String server) {
+    final value = normalize(server).toLowerCase();
+    final uri = Uri.tryParse(value);
+    if (uri == null) {
+      return SponsorBlockApiStyle.official;
+    }
+    if (uri.path.contains('/community') || uri.host.contains('workers.dev')) {
+      return SponsorBlockApiStyle.community;
+    }
+    return SponsorBlockApiStyle.official;
   }
 }

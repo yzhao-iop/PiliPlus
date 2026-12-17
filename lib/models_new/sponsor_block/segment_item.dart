@@ -22,15 +22,16 @@ class SegmentItemModel {
     this.votes,
   });
 
+  /// 官方接口：时间为秒，返回 videoDuration（秒）与 votes
   factory SegmentItemModel.fromJson(Map<String, dynamic> json) =>
       SegmentItemModel(
-        cid: json["cid"],
+        cid: json["cid"]?.toString(),
         category: json["category"],
-        actionType: json["actionType"],
+        actionType: json["actionType"] ?? ActionType.skip.name,
         segment: (json["segment"] as List)
             .map((e) => ((e as num) * 1000).round())
             .toList(),
-        uuid: json["UUID"],
+        uuid: json["UUID"] ?? '',
         videoDuration: json["videoDuration"] == null
             ? null
             : (json["videoDuration"] as num) * 1000,
@@ -40,6 +41,7 @@ class SegmentItemModel {
   /// 社区版接口：时间为秒，且不返回 videoDuration
   factory SegmentItemModel.fromCommunityJson(Map<String, dynamic> json) =>
       SegmentItemModel(
+        cid: json["cid"]?.toString(),
         category: json["category"],
         actionType: json["actionType"] ?? ActionType.skip.name,
         segment: [

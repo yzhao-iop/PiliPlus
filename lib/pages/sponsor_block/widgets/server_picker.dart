@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
-import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/init.dart';
+import 'package:PiliPlus/http/sponsor_block_api.dart';
 import 'package:PiliPlus/utils/sponsor_block_server.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -72,12 +72,12 @@ class _Preset {
   final String url;
 }
 
-/// Deployments that speak the community API. The first is the address the app
-/// ships with, so a user who never opens this dialog keeps the old behaviour.
+/// Known deployments, probed when the dialog opens. The official server is
+/// the default; the previous community deployment is kept as a choice.
 const List<_Preset> _presets = [
-  _Preset('默认', HttpString.sponsorBlockBaseUrl),
-  _Preset('PiliPlusX', 'https://bsb.prts.cc'),
-  _Preset('PiliPlusX 备用', 'https://bsb.mugendaimewtype.com'),
+  _Preset('官方（默认）', SponsorBlockApi.server),
+  _Preset('官方备用', SponsorBlockApi.officialBackupServer),
+  _Preset('旧版社区', SponsorBlockApi.communityServer),
 ];
 
 enum _ProbeStatus { testing, ok, fail }
@@ -178,8 +178,9 @@ class _ServerPickerDialogState extends State<_ServerPickerDialog> {
       );
       stopwatch.stop();
       final data = res.data;
+      // 官方服务器返回 200 纯文本 OK，社区服务器返回 {"ready": true}
       final ready =
-          res.statusCode == 200 && data is Map && data['ready'] == true;
+          res.statusCode == 200 && (data is! Map || data['ready'] == true);
       return ready
           ? _Probe(_ProbeStatus.ok, stopwatch.elapsedMilliseconds)
           : const _Probe(_ProbeStatus.fail);

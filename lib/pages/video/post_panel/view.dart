@@ -496,14 +496,15 @@ class _PostPanelState extends State<PostPanel>
                               value: item.segment.first,
                             );
                             break;
-                          case SegmentType.exclusive_access:
-                            PostPanel.updateSegment(
-                              isFirst: true,
-                              item: item,
-                              value: 0,
-                            );
-                            break;
                           default:
+                            // 整个视频标签（含 AIGC 子类别）的起止时间固定为 0
+                            if (item.actionType == ActionType.full) {
+                              PostPanel.updateSegment(
+                                isFirst: true,
+                                item: item,
+                                value: 0,
+                              );
+                            }
                         }
                         if (flag) {
                           (context as Element).markNeedsBuild();

@@ -8,6 +8,7 @@ import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/sponsor_block.dart';
+import 'package:PiliPlus/http/sponsor_block_api.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
 import 'package:PiliPlus/models_new/sponsor_block/user_info.dart';
@@ -39,12 +40,13 @@ class SponsorBlockPage extends StatefulWidget {
 }
 
 class _SponsorBlockPageState extends State<SponsorBlockPage> {
-  final _url = 'https://github.com/yingluom/BilibiliSponsorBlock';
+  final _url = SponsorBlockApi.bsbUrl;
   double _blockLimit = Pref.blockLimit;
   final _blockSettings = Pref.blockSettings;
   final List<Color> _blockColor = Pref.blockColor;
   String _userId = Pref.blockUserID;
   bool _blockToast = Pref.blockToast;
+  bool _blockMute = Pref.blockMute;
   String _blockServer = Pref.blockServer;
   String _blockFallbackServer = Pref.blockFallbackServer;
   bool _blockTrack = Pref.blockTrack;
@@ -332,6 +334,34 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
       );
     },
   );
+
+  Widget _blockMuteItem(TextStyle titleStyle, TextStyle subTitleStyle) =>
+      Builder(
+        builder: (context) {
+          void update() {
+            _blockMute = !_blockMute;
+            setting.put(SettingBoxKey.blockMute, _blockMute);
+            (context as Element).markNeedsBuild();
+          }
+
+          return ListTile(
+            dense: true,
+            onTap: update,
+            title: Text(
+              '静音片段',
+              style: titleStyle,
+            ),
+            subtitle: Text(
+              '对标记为静音的片段自动静音，而不是跳过',
+              style: subTitleStyle,
+            ),
+            trailing: GlassToggleSwitch(
+              value: _blockMute,
+              onChanged: (val) => update(),
+            ),
+          );
+        },
+      );
 
   Widget _blockTrackItem(
     TextStyle titleStyle,
@@ -775,6 +805,10 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
           ),
           sliverDivider,
           SliverToBoxAdapter(child: _blockToastItem(titleStyle)),
+          sliverDivider,
+          SliverToBoxAdapter(
+            child: _blockMuteItem(titleStyle, subTitleStyle),
+          ),
           sliverDivider,
           SliverToBoxAdapter(child: _blockTrackItem(titleStyle, subTitleStyle)),
           sliverDivider,

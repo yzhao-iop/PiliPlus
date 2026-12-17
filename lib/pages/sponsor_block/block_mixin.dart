@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, Timer;
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
@@ -8,6 +8,7 @@ import 'package:PiliPlus/common/widgets/glass_overlay.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/segment_progress_bar.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/sponsor_block.dart';
+import 'package:PiliPlus/models/common/sponsor_block/action_type.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_model.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models/common/sponsor_block/skip_type.dart';
@@ -30,6 +31,7 @@ mixin BlockConfigMixin {
   late final blockColor = Pref.blockColor;
   late final blockLimit = Pref.blockLimit * 1000;
   late final blockSettings = Pref.blockSettings;
+  late final enableMute = Pref.blockMute;
   late final enableList = blockSettings
       .where((item) => item.second != SkipType.disable)
       .map((item) => item.first.name)
@@ -49,6 +51,8 @@ mixin BlockMixin on GetxController {
   Timer? _skipTimer;
   late final listKey = GlobalKey<AnimatedListState>();
   late final List<Object> listData = [];
+  bool _isBlockMuted = false;
+  double? _volumeBeforeBlockMute;
 
   RxString? get videoLabel => null;
   Player? get player;
@@ -98,15 +102,15 @@ mixin BlockMixin on GetxController {
   }
 
   void _onPosChanged(Duration position) {
+    final msPos = position.inMilliseconds;
+    _updateBlockMute(msPos);
     final currentPos = position.inSeconds;
     if (currentPos != _lastBlockPos) {
       _lastBlockPos = currentPos;
-      final msPos = position.inMilliseconds;
       for (SegmentModel item in _segmentList) {
-        // if (kDebugMode) {
-        //   debugPrint(
-        //       '${position.inSeconds},,${item.segment.first},,${item.segment.second},,${item.skipType.name},,${item.hasSkipped}');
-        // }
+        if (item.actionType != ActionType.skip) {
+          continue;
+        }
         if (msPos >= item.segment.$1 && msPos < item.segment.$2) {
           switch (item.skipType) {
             case SkipType.alwaysSkip:
@@ -139,6 +143,109 @@ mixin BlockMixin on GetxController {
     }
   }
 
+  /// 根据当前位置更新静音类片段的状态，并在需要时静音/恢复播放器音量。
+  void _updateBlockMute(int msPos) {
+    if (!blockConfig.enableMute) {
+      if (_isBlockMuted) {
+        for (final item in _segmentList) {
+          item.isMuted = false;
+        }
+        unawaited(_syncBlockMute());
+      }
+      return;
+    }
+    for (final item in _segmentList) {
+      if (item.actionType != ActionType.mute) {
+        continue;
+      }
+      final inside = msPos >= item.segment.$1 && msPos < item.segment.$2;
+      if (!inside) {
+        if (item.isMuted) {
+          item.isMuted = false;
+        }
+        if (item.skipType == SkipType.skipManually && item.hasSkipped) {
+          item.hasSkipped = false;
+        }
+        continue;
+      }
+      switch (item.skipType) {
+        case SkipType.alwaysSkip:
+          if (!item.isMuted) {
+            item.isMuted = true;
+            _muteToast(item);
+          }
+          break;
+        case SkipType.skipOnce:
+          if (!item.hasSkipped) {
+            item
+              ..hasSkipped = true
+              ..isMuted = true;
+            _muteToast(item);
+          }
+          break;
+        case SkipType.skipManually:
+          if (!item.hasSkipped) {
+            item.hasSkipped = true;
+            onAddItem(item);
+          }
+          break;
+        case SkipType.showOnly:
+        case SkipType.disable:
+          break;
+      }
+    }
+    final shouldMute = _segmentList.any(
+      (item) => item.actionType == ActionType.mute && item.isMuted,
+    );
+    if (shouldMute != _isBlockMuted) {
+      unawaited(_syncBlockMute());
+    }
+  }
+
+  Future<void> _syncBlockMute() async {
+    final shouldMute =
+        blockConfig.enableMute &&
+        _segmentList.any(
+          (item) => item.actionType == ActionType.mute && item.isMuted,
+        );
+    if (shouldMute == _isBlockMuted) {
+      return;
+    }
+    final p = player;
+    if (p == null) {
+      if (!shouldMute) {
+        _isBlockMuted = false;
+        _volumeBeforeBlockMute = null;
+      }
+      return;
+    }
+    if (shouldMute) {
+      _volumeBeforeBlockMute ??= p.state.volume;
+      _isBlockMuted = true;
+      try {
+        await p.setVolume(0);
+      } catch (_) {}
+    } else {
+      _isBlockMuted = false;
+      final volume = _volumeBeforeBlockMute;
+      _volumeBeforeBlockMute = null;
+      if (volume != null) {
+        try {
+          await p.setVolume(volume);
+        } catch (_) {}
+      }
+    }
+  }
+
+  void _clearBlockMuteFlags() {
+    for (final item in _segmentList) {
+      item.isMuted = false;
+    }
+    if (_isBlockMuted) {
+      unawaited(_syncBlockMute());
+    }
+  }
+
   void handleSBData(List<SegmentItemModel> list, {num? duration}) {
     if (isClosed) return;
 
@@ -148,28 +255,39 @@ mixin BlockMixin on GetxController {
           duration ?? list.first.videoDuration,
         );
         // segmentList
-        _segmentList.addAll(
-          list
-              .where(
-                (item) =>
-                    blockConfig.enableList.contains(item.category) &&
-                    item.segment[1] >= item.segment[0],
-              )
-              .map(
-                (item) {
-                  final segmentModel = SegmentModel.fromItemModel(
-                    item,
-                    isBlock ? blockConfig : null,
-                  );
-                  if (segmentModel.segment == const (0, 0)) {
-                    videoLabel?.value +=
-                        '${videoLabel!.value.isNotEmpty ? '/' : ''}${segmentModel.segmentType.title}';
-                  }
-
-                  return segmentModel;
-                },
-              ),
-        );
+        final segments = <SegmentModel>[];
+        for (final item in list) {
+          if (!blockConfig.enableList.contains(item.category) ||
+              item.segment.length < 2 ||
+              item.segment[1] < item.segment[0] ||
+              SegmentType.tryParse(item.category) == null) {
+            continue;
+          }
+          if (item.actionType case final action?) {
+            if (!ActionType.values.any((e) => e.name == action)) {
+              continue;
+            }
+          }
+          try {
+            final segmentModel = SegmentModel.fromItemModel(
+              item,
+              isBlock ? blockConfig : null,
+            );
+            if (segmentModel.actionType == ActionType.full ||
+                segmentModel.segment == const (0, 0)) {
+              if (videoLabel case final label?) {
+                label.value +=
+                    '${label.value.isNotEmpty ? '/' : ''}${segmentModel.segmentType.title}';
+              }
+            }
+            segments.add(segmentModel);
+          } catch (e) {
+            if (kDebugMode) {
+              debugPrint('failed to parse sponsorblock segment: $e');
+            }
+          }
+        }
+        _segmentList.addAll(segments);
 
         // _segmentProgressList
         _updateSegmentProgress(totalDuration);
@@ -202,15 +320,22 @@ mixin BlockMixin on GetxController {
     final totalDuration = _resolveDuration(duration);
     if (totalDuration == null || totalDuration <= 0) return;
     segmentProgressList.assignAll(
-      _segmentList.map((e) {
-        double start = (e.segment.$1 / totalDuration).clamp(0.0, 1.0);
-        double end = (e.segment.$2 / totalDuration).clamp(0.0, 1.0);
-        return Segment(
-          start: start,
-          end: end,
-          color: blockConfig._getColor(e.segmentType),
-        );
-      }),
+      _segmentList
+          .where(
+            (e) =>
+                (e.actionType == ActionType.skip ||
+                    e.actionType == ActionType.mute) &&
+                !e.segment.isEq,
+          )
+          .map((e) {
+            double start = (e.segment.$1 / totalDuration).clamp(0.0, 1.0);
+            double end = (e.segment.$2 / totalDuration).clamp(0.0, 1.0);
+            return Segment(
+              start: start,
+              end: end,
+              color: blockConfig._getColor(e.segmentType),
+            );
+          }),
     );
   }
 
@@ -265,7 +390,27 @@ mixin BlockMixin on GetxController {
     }
   }
 
+  void _muteToast(SegmentModel item) {
+    if (autoPlay && Pref.blockToast) {
+      _showBlockToast('已静音${item.segmentType.shortTitle}片段');
+    }
+    if (isBlock && Pref.blockTrack && item.uuid.isNotEmpty) {
+      SponsorBlock.viewedVideoSponsorTime(item.uuid);
+    }
+  }
+
   Future<void> onSkip(SegmentModel item, {bool isSkip = true}) async {
+    if (item.actionType == ActionType.mute && isSkip) {
+      if (!blockConfig.enableMute) {
+        return;
+      }
+      item
+        ..hasSkipped = true
+        ..isMuted = true;
+      _muteToast(item);
+      await _syncBlockMute();
+      return;
+    }
     try {
       await seekTo(Duration(milliseconds: item.segment.$2));
       if (isSkip) {
@@ -496,7 +641,12 @@ mixin BlockMixin on GetxController {
                             width: 36,
                             height: 36,
                             child: IconButton(
-                              tooltip: item.skipType == SkipType.showOnly
+                              tooltip:
+                                  item.actionType == ActionType.mute &&
+                                      item.skipType != SkipType.showOnly &&
+                                      blockConfig.enableMute
+                                  ? '静音此片段'
+                                  : item.skipType == SkipType.showOnly
                                   ? '跳至此片段'
                                   : '跳过此片段',
                               onPressed: () {
@@ -511,7 +661,11 @@ mixin BlockMixin on GetxController {
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
                               icon: Icon(
-                                item.skipType == SkipType.showOnly
+                                item.actionType == ActionType.mute &&
+                                        item.skipType != SkipType.showOnly &&
+                                        blockConfig.enableMute
+                                    ? Icons.volume_off
+                                    : item.skipType == SkipType.showOnly
                                     ? Icons.my_location
                                     : MdiIcons.debugStepOver,
                                 size: 18,
@@ -567,7 +721,12 @@ mixin BlockMixin on GetxController {
                             width: 36,
                             height: 36,
                             child: IconButton(
-                              tooltip: item.skipType == SkipType.showOnly
+                              tooltip:
+                                  item.actionType == ActionType.mute &&
+                                      item.skipType != SkipType.showOnly &&
+                                      blockConfig.enableMute
+                                  ? '静音此片段'
+                                  : item.skipType == SkipType.showOnly
                                   ? '跳至此片段'
                                   : '跳过此片段',
                               onPressed: () {
@@ -582,7 +741,11 @@ mixin BlockMixin on GetxController {
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
                               icon: Icon(
-                                item.skipType == SkipType.showOnly
+                                item.actionType == ActionType.mute &&
+                                        item.skipType != SkipType.showOnly &&
+                                        blockConfig.enableMute
+                                    ? Icons.volume_off
+                                    : item.skipType == SkipType.showOnly
                                     ? Icons.my_location
                                     : MdiIcons.debugStepOver,
                                 size: 18,
@@ -610,6 +773,7 @@ mixin BlockMixin on GetxController {
       _blockListener!.cancel();
       _blockListener = null;
     }
+    _clearBlockMuteFlags();
   }
 
   void resetBlock() {
@@ -622,6 +786,9 @@ mixin BlockMixin on GetxController {
 
   Duration? getFirstSegment([int pos = 0]) {
     for (var i in _segmentList..sort()) {
+      if (i.actionType != ActionType.skip) {
+        continue;
+      }
       final (start, end) = i.segment;
       if (start == end) {
         continue;

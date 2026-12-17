@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recogniz
     show deviceTouchSlop;
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/http/constants.dart';
+import 'package:PiliPlus/http/sponsor_block_api.dart';
 import 'package:PiliPlus/models/common/bar_hide_type.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamic_badge_mode.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
@@ -38,6 +39,7 @@ import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/global_data.dart';
 import 'package:PiliPlus/utils/login_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/sponsor_block_server.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:flex_seed_scheme/flex_seed_scheme.dart' show FlexSchemeVariant;
@@ -143,28 +145,37 @@ abstract final class Pref {
     }
     return SegmentType.values
         .map(
-          (item) => Pair<SegmentType, SkipType>(
-            first: item,
-            second: item.index < list.length
-                ? .values[list[item.index]]
-                : .skipOnce,
-          ),
+          (item) {
+            // 新增类别沿用默认行为，已有类别的设置按索引保留
+            var skipType = SkipType.skipOnce;
+            if (item.index < list.length) {
+              final index = list[item.index];
+              if (index is int &&
+                  index >= 0 &&
+                  index < SkipType.values.length) {
+                skipType = SkipType.values[index];
+              }
+            }
+            return Pair<SegmentType, SkipType>(first: item, second: skipType);
+          },
         )
         .toList();
   }
 
   static List<Color> get blockColor {
     final list = _setting.get(SettingBoxKey.blockColor) as List?;
-    if (list == null || list.length != SegmentType.values.length) {
-      return SegmentType.values.map((i) => i.color).toList();
-    }
-    return SegmentType.values.map(
-      (item) {
-        final String e = list[item.index];
-        final color = e.isNotEmpty ? int.tryParse('FF$e', radix: 16) : null;
-        return color != null ? Color(color) : item.color;
-      },
-    ).toList();
+    return SegmentType.values.map((item) {
+      if (list != null && item.index < list.length) {
+        final e = list[item.index];
+        if (e is String && e.isNotEmpty) {
+          final color = int.tryParse('FF$e', radix: 16);
+          if (color != null) {
+            return Color(color);
+          }
+        }
+      }
+      return item.color;
+    }).toList();
   }
 
   static bool get feedBackEnable =>
@@ -372,6 +383,9 @@ abstract final class Pref {
   static bool get blockToast =>
       _setting.get(SettingBoxKey.blockToast, defaultValue: true);
 
+  static bool get blockMute =>
+      _setting.get(SettingBoxKey.blockMute, defaultValue: true);
+
   static const _deadBlockServers = {
     'bsbsb.top',
     'www.bsbsb.top',
@@ -380,17 +394,31 @@ abstract final class Pref {
   };
 
   static String get blockServer {
-    final String server = _setting.get(
+    final String stored = _setting.get(
       SettingBoxKey.blockServer,
-      defaultValue: HttpString.sponsorBlockBaseUrl,
+      defaultValue: SponsorBlockApi.server,
     );
-    // 迁移已失效的旧版服务器
+    final server = SponsorBlockServer.normalize(stored);
     final host = Uri.tryParse(server)?.host.toLowerCase();
-    if (host != null && _deadBlockServers.contains(host)) {
-      _setting.put(SettingBoxKey.blockServer, HttpString.sponsorBlockBaseUrl);
-      return HttpString.sponsorBlockBaseUrl;
+    final isLegacyCommunity =
+        (host != null && _deadBlockServers.contains(host)) ||
+        server == SponsorBlockServer.normalize(SponsorBlockApi.communityServer);
+    if (!isLegacyCommunity) {
+      return stored;
     }
-    return server;
+    // 迁移已失效或旧版社区服务器：官方服务器成为默认，旧社区服务器转为备用
+    _setting.put(SettingBoxKey.blockServer, SponsorBlockApi.server);
+    final storedFallback =
+        _setting.get(SettingBoxKey.blockFallbackServer) as String?;
+    if (storedFallback == null ||
+        SponsorBlockServer.normalize(storedFallback) ==
+            SponsorBlockServer.normalize(SponsorBlockApi.server)) {
+      _setting.put(
+        SettingBoxKey.blockFallbackServer,
+        SponsorBlockApi.communityServer,
+      );
+    }
+    return SponsorBlockApi.server;
   }
 
   /// The second server tried when [blockServer] cannot answer. A blank value

@@ -13,9 +13,9 @@ class UserInfo {
   });
 
   factory UserInfo.fromJson(Map<String, dynamic> json) => UserInfo(
-    viewCount: json['viewCount'],
-    minutesSaved: (json['minutesSaved'] as num).toDouble(),
-    segmentCount: json['segmentCount'],
+    viewCount: (json['viewCount'] as num?)?.toInt() ?? 0,
+    minutesSaved: (json['minutesSaved'] as num?)?.toDouble() ?? 0,
+    segmentCount: (json['segmentCount'] as num?)?.toInt() ?? 0,
   );
 
   /// 社区版 contributionStats 接口

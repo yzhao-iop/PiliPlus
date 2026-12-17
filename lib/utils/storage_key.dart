@@ -213,6 +213,7 @@ abstract final class SettingBoxKey {
       blockColor = 'blockColor',
       blockUserID = 'blockUserID',
       blockToast = 'blockToast',
+      blockMute = 'blockMute',
       blockServer = 'blockServer',
       blockFallbackServer = 'blockFallbackServer',
       blockTrack = 'blockTrack';
