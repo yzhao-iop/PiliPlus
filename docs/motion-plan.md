@@ -810,3 +810,80 @@ Material 路径保持原样.
   已 `adb install -r` 到设备 (`versionCode=5921`, 包名 `com.example.piliplus`).
 - **未验证/待办**: 设置页三项滑杆在真机 UI 上的实际拖动预览 (仅代码审查 +
   单元测试); 深色模式下的雾面/折射观感与 0% 清晰路径真机性能; 提交与推送.
+
+## 15. 返回曲线修正、动效放慢与大窗口性能诊断 (2026-12-18)
+
+- **用户反馈**: 弹出速度稍微有点快且大窗口也偏快; 大框弹出比较卡顿; 返回
+  上一级的动画比较卡、有顿挫感.
+- **动效节奏放慢** (保留各档统一缩放与减弱动效路径):
+  - 小弹层/菜单 (`GlassMorphController` `MorphSpeed.fast`): 打开频率由
+    `1.35x` 降为 `1.15x` (打开弹簧 `stiffness 382.2, damping 29.67`, 原
+    `527/34.8`), 关闭仍为 `1.35x` (`590/41.9`); 稳定时间约 `360 ms` (原
+    `~319 ms`). `GlassConfirmationDialog` 的 fast 倍率同步为 `1.15`.
+  - `GlassMotion.morphDuration` 333 → 380 ms; `menuCloseDuration` 保持
+    356 ms; `bottomRiseDuration` / `dialogRiseDuration` 360 ms.
+  - `Springs.sheet` 300 → 360 ms (`bounce 0.28` 不变), `MotionCurves.sheet` /
+    `dialog` 随之放慢; 对话框与发布页沿用该时钟.
+  - 视频详情页内嵌 `MiniScaffold.showBottomSheet` (合集/简介等大窗口) 在
+    玻璃开启时默认套用 `glassSheetAnimationStyle(context)` (360 ms /
+    返回 220 ms, 曲线与反向翻转曲线), 与全局底部面板同一节奏.
+- **返回上一级顿挫根因与修复**:
+  - `GlassSpringPageTransition` 此前直接把 `MotionCurves.page` 这个临界阻尼
+    弹簧曲线作用在路由原始进度上. 弹簧曲线前快后慢, 反向 pop 时原始进度
+    从 1 → 0, 等价于把曲线倒放: 前 150 ms 只移动约 14 % (前 50 ms 约
+    2 %), 最后约 50 ms 内猛冲 32 % 以上并戛然而止, 即使帧率足够也呈明显
+    卡顿与顿挫. 预测性返回/边缘拖拽走线性路径, 未受此影响.
+  - 修复: 主/次 `Animation` 改为在 State 中持有的 `CurvedAnimation`
+    (`curve: MotionCurves.page`, `reverseCurve: MotionCurves.page.flipped`);
+    pop 时出栈页与下层揭示页都按运动方向 ease-out, 起始即响应、末尾平滑
+    减速. 手势期间仍读原始值线性跟手.
+  - 同类反向曲线问题一并修复: `PublishRoute` (底部/右侧发布与视频简介面板)、
+    `HeroDialogRoute` 淡入淡出、`showGlassModalBottomSheet` 内部
+    `GlassMaterializeTransition` (`_SheetMaterialize` 持有翻转 `CurvedAnimation`).
+  - `MotionHero` / `fromHero`: 弹簧缓动从 `SpringRectTween` 移到 `Hero` 的
+    `curve: MotionCurves.hero` / `reverseCurve: MotionCurves.hero.flipped`,
+    `createEndRectTween` 改回普通 `RectTween` (保留居中裁切), 修复 Hero 飞行
+    返回时同样倒放弹簧的问题. `SpringRectTween` 类保留供既有测试/复用.
+  - 测试: `page_transition_test.dart` 新增 pop 主页面与次页面按翻转曲线
+    运动两项用例 (共 15 项通过).
+- **设置滑杆预览与分体通知**:
+  - `GlassEffect` 拆分 `revision` (光学参数) 与 `activeRevision` (仅总开关;
+    `notifyActiveChanged()` 同时递增两者); 仅依赖开关状态的组件改用
+    `activeRevision`, 光学组件包 `GlassOpticsBuilder` 并在当前路由非顶层时
+    跳过预览帧. 修复设置页拖动透明度/雾面/折射滑杆时整页重绘卡顿: 真机
+    5929 UI 帧 p50/p90/p99 由 10.2/11.3/15.7 ms 降至 2.0/3.4/4.3 ms,
+    raster 3.4/7.1/11.8 ms, 超标 5.2 %, 实时预览与取消回滚保持.
+- **大窗口 (收藏夹底部面板) 打开卡顿诊断** (确定性暂停视频态, 15 轮开合,
+  120 Hz, `GlassPerfProbe`):
+  - 干净基线 5929: raster p50/p90/p99 = 12.0/30.9/59.9 ms, 超 8.3 ms
+    72.2 %; 放慢节奏后的 5935: 10.3/29.4/58.4 ms, 58.4 % (帧数增多).
+  - 诊断构建 (仅快照临时改动, 未保留在代码中): 关闭全部玻璃 backdrop pass
+    (`noshader+nofrost`) 降至 4.3/16.7/39.3 ms; 仅关闭 shader 10.2/25.6/
+    47.0; 仅关闭 frost blur 9.4/21.9/43.8; 关闭内容 materialize blur
+    (sigma=0) 无改善; 关闭 `FrostRows` 行裁剪改整块 frost 无改善.
+  - 结论: 大面板打开时 raster 主要受两块整面板 backdrop pass (frost blur
+    sigma 8 逻辑像素 + ghost 16-tap 折射着色器) 的 GPU 填充成本限制, 静态
+    缓存/图层顺序调整无法带来可测收益. 在"不降模糊/不降透明度/不缩短动效"
+    的硬约束下本次未找到无损修复; 保留 `_buildContent` 把每帧可见度
+    `Opacity` 移到 materialize `RepaintBoundary` 外层的图层卫生改动
+    (语义等价, 实测中性).
+  - 两形状几何快速路径
+    (`shaders/liquid_glass_geometry_blended.frag` `sceneSDFTwo`): 当
+    `k <= 0` 或 `|d0 - d1| >= k` 时两形状 blend 退化为 `min(d0, d1)`,
+    与完整 `sceneSDF` 数学等价, 复用为四个渐变采样点, 减少非并颈区域的
+    重复 SDF 计算.
+- **真机验证 build 5937** (CPH2653, 正常包名, profile arm64):
+  - 视频详情页合集行 (原 `MiniScaffold.showBottomSheet` 面板): 点击后
+    `GlassSheetSurface` 面板正常弹出、可关闭, 无视觉异常.
+  - 返回动画路由帧诊断 (快照临时 `[RouteTiming]` 日志, 4 轮 首页 ↔ 视频
+    详情): push raster p50/p90/p99 = 12.2/17.8/24.6 ms, pop =
+    11.6/25.7/39.3 ms; 动画期间稳定在约 11-12 ms/帧 (受 8.3 ms 预算限制,
+    实际约 60 fps), 起始 1-3 帧另有 UI 10-21 ms 与 raster 25-47 ms 尖峰
+    (下层主页面玻璃首次显露 + 页面切换状态更新). 曲线修复后位移在整个
+    300 ms 内平滑减速分布, 不再先停滞再猛冲; 进一步提升到 120 Hz 需要
+    降低转场期间双页玻璃填充成本或接受视觉取舍, 本次未改动玻璃效果.
+- **测试与静态检查**: `flutter test --no-pub`: 142 passed / 2 既有失败
+  (`deleted_account_test.dart`); `flutter analyze --no-pub`: 96 issues,
+  0 error/warning.
+- **设备状态**: 已重新安装干净 build 5937 (`PiliPlus_1.1.5_profile_5937_motion.apk`),
+  诊断构建仅短暂验证后覆盖, 未留在设备; 系统屏幕亮度/自动亮度设置未改动.
