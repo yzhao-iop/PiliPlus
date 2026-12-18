@@ -230,14 +230,15 @@ class LiquidGlass extends StatelessWidget {
         clipBehavior: clipBehavior,
         // [LOCAL PATCH]: the materialize content channel — a lagged fade and
         // gaussian blur so the icon sharpens after the glass has resolved.
-        // The visibility Opacity below it already tracks the glass channel,
-        // because `settings` comes from the (possibly transformed) scope.
-        child: GlassMaterializeScope.wrapContent(
-          context,
-          Opacity(
-            opacity: settings.visibility.clamp(0, 1),
-            child: child,
-          ),
+        // Keep the visibility fade outside `wrapContent` so it sits above
+        // (not inside) that helper's RepaintBoundary: visibility changes on
+        // every materialize frame, and inside the boundary it dirtied the
+        // cached content and re-recorded the whole subtree each frame. Fade
+        // and blur commute (a gaussian blur is linear over premultiplied
+        // alpha), so the picture is unchanged while the content stays cached.
+        child: Opacity(
+          opacity: settings.visibility.clamp(0, 1),
+          child: GlassMaterializeScope.wrapContent(context, child),
         ),
       ),
     );

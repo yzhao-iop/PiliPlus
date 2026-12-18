@@ -62,6 +62,16 @@ float sdfSecondShape(vec2 p) {
     );
 }
 
+// Smooth-union distance of the two-shape morph from the two plain shape
+// distances [d0] / [d1]. Once the shapes differ by at least the blend radius
+// the normal-weighted blend adds nothing (e = 0), so min(d0, d1) is identical
+// to sceneSDF and the two gradient SDFs are skipped; only the narrow band
+// where the shapes merge falls back to the full evaluation.
+float sceneSDFTwo(vec2 p, float k, float d0, float d1) {
+    if (k <= 0.0 || abs(d0 - d1) >= k) return min(d0, d1);
+    return sceneSDF(p, 2, k);
+}
+
 void main() {
     // Unpacked here rather than at global scope: global non-constant initialisers
     // (e.g. float x = uniform.y) are valid in desktop GLSL 4.6 but rejected by
@@ -105,16 +115,21 @@ void main() {
     // normal-weighted blend radius.
     bool twoShapeFastIn = false;
     bool twoShapeFastOut = false;
+    bool twoShapePath = numShapes == 2 && uThickness > 0.0;
+    float twoD0 = 0.0;
+    float twoD1 = 0.0;
     float sd = 0.0;
-    if (numShapes == 2 && uThickness > 0.0) {
-        float dMin = min(sdf0(fragCoord), sdfSecondShape(fragCoord));
+    if (twoShapePath) {
+        twoD0 = sdf0(fragCoord);
+        twoD1 = sdfSecondShape(fragCoord);
+        float dMin = min(twoD0, twoD1);
         float blendLift = max(uBlend, 0.0) * 0.25;
         if (dMin < -(uThickness + 2.0 * edgePad + smoothing) * 1.1) {
             twoShapeFastIn = true;
         } else if (dMin - blendLift - edgePad > smoothing + 4.0) {
             twoShapeFastOut = true;
         } else {
-            sd = sceneSDF(fragCoord, numShapes, uBlend);
+            sd = sceneSDFTwo(fragCoord, uBlend, twoD0, twoD1);
         }
     } else {
         sd = sceneSDF(fragCoord, numShapes, uBlend);
@@ -141,10 +156,25 @@ void main() {
     // done on a 3x Retina display with a 1.0px tap, the universal tap step
     // is (uDpr / 3.0).
     float stepDist = uDpr / 3.0;
-    float sdPX = sceneSDF(fragCoord + vec2(stepDist, 0.0), numShapes, uBlend);
-    float sdMX = sceneSDF(fragCoord - vec2(stepDist, 0.0), numShapes, uBlend);
-    float sdPY = sceneSDF(fragCoord + vec2(0.0, stepDist), numShapes, uBlend);
-    float sdMY = sceneSDF(fragCoord - vec2(0.0, stepDist), numShapes, uBlend);
+    float sdPX;
+    float sdMX;
+    float sdPY;
+    float sdMY;
+    if (twoShapePath) {
+        vec2 pPX = fragCoord + vec2(stepDist, 0.0);
+        vec2 pMX = fragCoord - vec2(stepDist, 0.0);
+        vec2 pPY = fragCoord + vec2(0.0, stepDist);
+        vec2 pMY = fragCoord - vec2(0.0, stepDist);
+        sdPX = sceneSDFTwo(pPX, uBlend, sdf0(pPX), sdfSecondShape(pPX));
+        sdMX = sceneSDFTwo(pMX, uBlend, sdf0(pMX), sdfSecondShape(pMX));
+        sdPY = sceneSDFTwo(pPY, uBlend, sdf0(pPY), sdfSecondShape(pPY));
+        sdMY = sceneSDFTwo(pMY, uBlend, sdf0(pMY), sdfSecondShape(pMY));
+    } else {
+        sdPX = sceneSDF(fragCoord + vec2(stepDist, 0.0), numShapes, uBlend);
+        sdMX = sceneSDF(fragCoord - vec2(stepDist, 0.0), numShapes, uBlend);
+        sdPY = sceneSDF(fragCoord + vec2(0.0, stepDist), numShapes, uBlend);
+        sdMY = sceneSDF(fragCoord - vec2(0.0, stepDist), numShapes, uBlend);
+    }
 
     // Span is 2.0 * stepDist, so divide by it for the unit gradient.
     float dx = (sdPX - sdMX) / (2.0 * stepDist);
