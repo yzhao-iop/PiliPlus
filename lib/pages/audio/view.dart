@@ -857,7 +857,7 @@ class _AudioPageState extends State<AudioPage> {
   /// three children stack exactly as they did before, so MD3 is untouched.
   Widget _buildPlayerDeck(ColorScheme colorScheme) {
     return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
+      valueListenable: GlassEffect.activeRevision,
       builder: (context, _, _) {
         final glass = GlassEffect.isActive;
         final deck = Column(

@@ -59,9 +59,8 @@ class GlassSliderControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final safeValue = value.clamp(min, max).toDouble();
-    return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
-      builder: (context, _, _) {
+    return GlassOpticsBuilder(
+      builder: (context) {
         if (!GlassEffect.isActive) {
           return Slider(
             value: safeValue,
@@ -232,7 +231,7 @@ class _GlassMark extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final accent = glassVividAccent(scheme.primary);
     final mark = ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
+      valueListenable: GlassEffect.activeRevision,
       builder: (context, _, _) {
         if (!value) {
           return Container(
@@ -306,9 +305,8 @@ class GlassProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
-      builder: (context, _, _) {
+    return GlassOpticsBuilder(
+      builder: (context) {
         if (!GlassEffect.isActive) {
           return SizedBox.square(
             dimension: size,

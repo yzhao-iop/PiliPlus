@@ -325,7 +325,7 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
                     setKey: SettingBoxKey.enableGlassEffect,
                     defaultVal: true,
                     onChanged: (_) {
-                      GlassEffect.notifyChanged();
+                      GlassEffect.notifyActiveChanged();
                       Get.updateMyAppTheme();
                       setState(() {});
                     },

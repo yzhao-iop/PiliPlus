@@ -12,9 +12,16 @@ import 'package:material_ui/material_ui.dart';
 /// premium quality). Only floating chrome should be glass; page content
 /// stays opaque so reading is not affected.
 abstract final class GlassEffect {
-  /// Bumped whenever the user toggles the effect, so every glass surface
-  /// rebuilds and picks the new state up immediately.
+  /// Bumped whenever the glass optics change: a committed setting or a live
+  /// preview tick while a settings slider is dragged. Glass surfaces listen
+  /// here (through [GlassOpticsBuilder]) so they pick up the new looks.
   static final ValueNotifier<int> revision = ValueNotifier<int>(0);
+
+  /// Bumped only when [isActive] is toggled on or off. Widgets that merely
+  /// choose between the glass and Material branches listen here, so a live
+  /// preview tick does not rebuild the static settings page around the
+  /// slider.
+  static final ValueNotifier<int> activeRevision = ValueNotifier<int>(0);
 
   /// Set once [LiquidGlassWidgets.initialize] succeeds in `main`.
   static bool initialized = false;
@@ -57,7 +64,68 @@ abstract final class GlassEffect {
   /// shader inside `AdaptiveGlass`.
   static const GlassQuality quality = GlassQuality.premium;
 
+  /// Call after the optics ([opacity], [frost], [refraction] or their live
+  /// previews) change. Surfaces update; branch-only widgets stay untouched.
   static void notifyChanged() => revision.value++;
+
+  /// Call after toggling [isActive]. Both notifiers fire so the branch
+  /// widgets and every glass surface rebuild together.
+  static void notifyActiveChanged() {
+    activeRevision.value++;
+    revision.value++;
+  }
+}
+
+/// Rebuilds [builder] whenever the glass optics change, but skips preview
+/// ticks while another route covers this page.
+///
+/// A page kept alive under the pushed settings route still listens to
+/// [GlassEffect.revision]; without this guard every drag event of a preview
+/// slider would rebuild its popovers and glass controls although they cannot
+/// be seen. The [ModalRoute] dependency makes the widget rebuild as soon as
+/// it becomes current again, so it picks up the final settings without
+/// missing a commit.
+class GlassOpticsBuilder extends StatefulWidget {
+  const GlassOpticsBuilder({super.key, required this.builder});
+
+  final WidgetBuilder builder;
+
+  @override
+  State<GlassOpticsBuilder> createState() => _GlassOpticsBuilderState();
+}
+
+class _GlassOpticsBuilderState extends State<GlassOpticsBuilder> {
+  ModalRoute<dynamic>? _route;
+
+  @override
+  void initState() {
+    super.initState();
+    GlassEffect.revision.addListener(_onOpticsChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+  }
+
+  @override
+  void dispose() {
+    GlassEffect.revision.removeListener(_onOpticsChanged);
+    super.dispose();
+  }
+
+  void _onOpticsChanged() {
+    if (!mounted) return;
+    // Overlay children (popover platters, dialog bodies) sit outside a route
+    // and are always visible; a route below another one is covered.
+    final route = _route;
+    if (route != null && !route.isCurrent) return;
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context);
 }
 
 /// Optics for floating surfaces that carry text over live content.
@@ -196,7 +264,7 @@ class GlassAmbientBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
+      valueListenable: GlassEffect.activeRevision,
       builder: (context, _, _) {
         if (!GlassEffect.isActive) {
           return const SizedBox.shrink();
@@ -226,7 +294,7 @@ class GlassPageBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
+      valueListenable: GlassEffect.activeRevision,
       builder: (context, _, child) {
         if (!GlassEffect.isActive) return child!;
         return Stack(
@@ -265,7 +333,7 @@ class GlassAppBarBacking extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
+      valueListenable: GlassEffect.activeRevision,
       builder: (context, _, _) {
         if (!GlassEffect.isActive) return const SizedBox.shrink();
         final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -475,11 +543,10 @@ class GlassSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
-      builder: (context, _, child) {
+    return GlassOpticsBuilder(
+      builder: (context) {
         if (!GlassEffect.isActive) {
-          return fallback ?? child!;
+          return fallback ?? child;
         }
         final shape = LiquidRoundedSuperellipse(
           borderRadius: borderRadius,
@@ -504,7 +571,7 @@ class GlassSurface extends StatelessWidget {
             shape: shape,
             settings: optics,
             child: padding == null
-                ? child!
+                ? child
                 : Padding(padding: padding!, child: child),
           );
         }
@@ -519,7 +586,6 @@ class GlassSurface extends StatelessWidget {
           child: child,
         );
       },
-      child: child,
     );
   }
 }

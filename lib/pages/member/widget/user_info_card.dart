@@ -468,7 +468,7 @@ class UserInfoCard extends StatelessWidget {
         children: [
           if (!isOwner)
             ValueListenableBuilder<int>(
-              valueListenable: GlassEffect.revision,
+              valueListenable: GlassEffect.activeRevision,
               builder: (context, _, _) {
                 final onPressed = () {
                   if (Accounts.main.isLogin) {

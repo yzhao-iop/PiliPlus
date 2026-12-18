@@ -159,7 +159,7 @@ class _PopupListTileState<T> extends State<PopupListTile<T>>
         trailing = desc;
     }
     return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
+      valueListenable: GlassEffect.activeRevision,
       builder: (context, _, _) {
         final active = GlassEffect.isActive;
         if (!active && !canPopNotifier.value) {
@@ -186,30 +186,36 @@ class _PopupListTileState<T> extends State<PopupListTile<T>>
         if (!active) {
           return tile;
         }
-        final layout = buildGlassMenu<T>(
-          context,
-          widget.itemBuilder(context),
-          initialValue: value,
-          onSelected: (newValue) => _select(newValue, value),
-        );
-        return GlassMenu(
-          trigger: tile,
-          controller: _menuController,
-          onOpen: () {
-            if (mounted) canPopNotifier.value = false;
+        // Only the menu follows the optics; the row stays static, so a
+        // preview tick does not rebuild every settings row's menu.
+        return GlassOpticsBuilder(
+          builder: (context) {
+            final layout = buildGlassMenu<T>(
+              context,
+              widget.itemBuilder(context),
+              initialValue: value,
+              onSelected: (newValue) => _select(newValue, value),
+            );
+            return GlassMenu(
+              trigger: tile,
+              controller: _menuController,
+              onOpen: () {
+                if (mounted) canPopNotifier.value = false;
+              },
+              onClose: () {
+                if (mounted) canPopNotifier.value = true;
+              },
+              semanticLabel: _titleOf(widget.title) ?? '选项',
+              autoAdjustToScreen: true,
+              menuPadding: GlassOverlayMetrics.platterPadding,
+              menuWidth: layout.width,
+              menuBorderRadius: GlassRadii.platter,
+              settings: glassOverlaySettings(context),
+              quality: GlassEffect.quality,
+              morphSpeed: MorphSpeed.fast,
+              items: layout.items,
+            );
           },
-          onClose: () {
-            if (mounted) canPopNotifier.value = true;
-          },
-          semanticLabel: _titleOf(widget.title) ?? '选项',
-          autoAdjustToScreen: true,
-          menuPadding: GlassOverlayMetrics.platterPadding,
-          menuWidth: layout.width,
-          menuBorderRadius: GlassRadii.platter,
-          settings: glassOverlaySettings(context),
-          quality: GlassEffect.quality,
-          morphSpeed: MorphSpeed.fast,
-          items: layout.items,
         );
       },
     );

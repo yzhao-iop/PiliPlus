@@ -175,7 +175,7 @@ class _MemberPageState extends State<MemberPage> {
       },
     );
     return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
+      valueListenable: GlassEffect.activeRevision,
       builder: (context, _, _) {
         final glass = GlassEffect.isActive;
         return Material(

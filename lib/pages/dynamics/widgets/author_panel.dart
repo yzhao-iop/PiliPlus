@@ -152,7 +152,7 @@ class AuthorPanel extends StatelessWidget {
     Widget? moreBtn = isSave
         ? null
         : ValueListenableBuilder<int>(
-            valueListenable: GlassEffect.revision,
+            valueListenable: GlassEffect.activeRevision,
             builder: (_, _, _) {
               if (!GlassEffect.isActive) {
                 return SizedBox(
@@ -808,22 +808,24 @@ class _AuthorGlassMenuState extends State<_AuthorGlassMenu>
 
   @override
   Widget build(BuildContext context) {
-    return GlassMenu(
-      trigger: widget.trigger,
-      controller: _menuController,
-      onOpen: () {
-        if (mounted) canPopNotifier.value = false;
-      },
-      onClose: () {
-        if (mounted) canPopNotifier.value = true;
-      },
-      semanticLabel: '更多',
-      autoAdjustToScreen: true,
-      menuPadding: const EdgeInsets.all(12),
-      settings: glassOverlaySettings(context),
-      quality: GlassEffect.quality,
-      morphSpeed: MorphSpeed.fast,
-      items: widget.items,
+    return GlassOpticsBuilder(
+      builder: (context) => GlassMenu(
+        trigger: widget.trigger,
+        controller: _menuController,
+        onOpen: () {
+          if (mounted) canPopNotifier.value = false;
+        },
+        onClose: () {
+          if (mounted) canPopNotifier.value = true;
+        },
+        semanticLabel: '更多',
+        autoAdjustToScreen: true,
+        menuPadding: const EdgeInsets.all(12),
+        settings: glassOverlaySettings(context),
+        quality: GlassEffect.quality,
+        morphSpeed: MorphSpeed.fast,
+        items: widget.items,
+      ),
     );
   }
 }

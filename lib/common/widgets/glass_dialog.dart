@@ -163,9 +163,8 @@ class GlassAlertDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
-      builder: (context, _, _) {
+    return GlassOpticsBuilder(
+      builder: (context) {
         if (!GlassEffect.isActive) {
           return _buildMaterial();
         }
@@ -406,9 +405,8 @@ class GlassSimpleDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
-      builder: (context, _, _) {
+    return GlassOpticsBuilder(
+      builder: (context) {
         if (!GlassEffect.isActive) {
           return _buildMaterial(context);
         }

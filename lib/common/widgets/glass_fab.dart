@@ -24,9 +24,8 @@ class GlassFab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
-      builder: (context, _, _) {
+    return GlassOpticsBuilder(
+      builder: (context) {
         if (!GlassEffect.isActive) {
           return FloatingActionButton(
             heroTag: null,

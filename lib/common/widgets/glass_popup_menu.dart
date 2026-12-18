@@ -87,9 +87,8 @@ class _GlassPopupMenuButtonState<T> extends State<GlassPopupMenuButton<T>>
   @override
   Widget build(BuildContext context) {
     final widget = this.widget;
-    return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
-      builder: (context, _, _) {
+    return GlassOpticsBuilder(
+      builder: (context) {
         if (!GlassEffect.isActive) {
           if (!canPopNotifier.value) {
             WidgetsBinding.instance.addPostFrameCallback((_) {

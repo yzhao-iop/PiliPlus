@@ -126,33 +126,38 @@ class _NormalItemState extends State<NormalItem>
     // A row that picks a value expands its control out of itself, so the
     // slider and multi-select pickers open with the same morph as the menus.
     return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
+      valueListenable: GlassEffect.activeRevision,
       builder: (context, _, _) {
         final active = GlassEffect.isActive;
         final tile = _buildTile(context, popover: active);
         if (!active) {
           return tile;
         }
-        return GlassPopover(
-          trigger: tile,
-          controller: _popoverController,
-          contentBuilder: (context, close) => builder(context, close, refresh),
-          onOpen: () {
-            if (mounted) canPopNotifier.value = false;
-          },
-          onClose: () {
-            if (mounted) canPopNotifier.value = true;
-            widget.popoverOnClose?.call();
-          },
-          popoverWidth: GlassOverlayMetrics.popoverWidth,
-          popoverBorderRadius: GlassRadii.platter,
-          settings: glassOverlaySettings(context),
-          quality: GlassEffect.quality,
-          morphSpeed: MorphSpeed.fast,
-          // GlassMenu frosts on the first frame; the popover's default 260ms
-          // blur ramp made the same morph read as softer and slower. Opting
-          // out puts both overlays on one opening beat.
-          blurRampDuration: Duration.zero,
+        // Only the popover itself follows the optics; the row around it is
+        // static, so a preview tick does not rebuild the settings list.
+        return GlassOpticsBuilder(
+          builder: (context) => GlassPopover(
+            trigger: tile,
+            controller: _popoverController,
+            contentBuilder: (context, close) =>
+                builder(context, close, refresh),
+            onOpen: () {
+              if (mounted) canPopNotifier.value = false;
+            },
+            onClose: () {
+              if (mounted) canPopNotifier.value = true;
+              widget.popoverOnClose?.call();
+            },
+            popoverWidth: GlassOverlayMetrics.popoverWidth,
+            popoverBorderRadius: GlassRadii.platter,
+            settings: glassOverlaySettings(context),
+            quality: GlassEffect.quality,
+            morphSpeed: MorphSpeed.fast,
+            // GlassMenu frosts on the first frame; the popover's default 260ms
+            // blur ramp made the same morph read as softer and slower. Opting
+            // out puts both overlays on one opening beat.
+            blurRampDuration: Duration.zero,
+          ),
         );
       },
     );

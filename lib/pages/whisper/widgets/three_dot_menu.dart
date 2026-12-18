@@ -49,7 +49,7 @@ class _WhisperThreeDotMenuState extends State<WhisperThreeDotMenu>
     widget.controller.onOpenSettings = _openSettings;
     // Turning the effect off drops the card without a close callback, so the
     // guard is released here or it would keep swallowing back taps.
-    GlassEffect.revision.addListener(_onGlassChanged);
+    GlassEffect.activeRevision.addListener(_onGlassChanged);
   }
 
   @override
@@ -89,7 +89,7 @@ class _WhisperThreeDotMenuState extends State<WhisperThreeDotMenu>
 
   @override
   void dispose() {
-    GlassEffect.revision.removeListener(_onGlassChanged);
+    GlassEffect.activeRevision.removeListener(_onGlassChanged);
     _route?.unregisterPopEntry(this);
     canPopNotifier.dispose();
     widget.controller.onOpenSettings = null;
@@ -131,31 +131,33 @@ class _WhisperThreeDotMenuState extends State<WhisperThreeDotMenu>
       },
     );
     return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
+      valueListenable: GlassEffect.activeRevision,
       builder: (context, _, _) {
         if (!GlassEffect.isActive) {
           return menu;
         }
-        return GlassPopover(
-          controller: _popover,
-          triggerBuilder: (context, _) => menu,
-          contentBuilder: (context, close) =>
-              WhisperSettingsPopover(close: close),
-          popoverWidth: math.min(
-            GlassOverlayMetrics.popoverWidth,
-            MediaQuery.sizeOf(context).width - 24,
+        return GlassOpticsBuilder(
+          builder: (context) => GlassPopover(
+            controller: _popover,
+            triggerBuilder: (context, _) => menu,
+            contentBuilder: (context, close) =>
+                WhisperSettingsPopover(close: close),
+            popoverWidth: math.min(
+              GlassOverlayMetrics.popoverWidth,
+              MediaQuery.sizeOf(context).width - 24,
+            ),
+            popoverBorderRadius: GlassRadii.platter,
+            settings: glassOverlaySettings(context),
+            quality: GlassEffect.quality,
+            morphSpeed: MorphSpeed.fast,
+            blurRampDuration: Duration.zero,
+            onOpen: () {
+              if (mounted) canPopNotifier.value = false;
+            },
+            onClose: () {
+              if (mounted) canPopNotifier.value = true;
+            },
           ),
-          popoverBorderRadius: GlassRadii.platter,
-          settings: glassOverlaySettings(context),
-          quality: GlassEffect.quality,
-          morphSpeed: MorphSpeed.fast,
-          blurRampDuration: Duration.zero,
-          onOpen: () {
-            if (mounted) canPopNotifier.value = false;
-          },
-          onClose: () {
-            if (mounted) canPopNotifier.value = true;
-          },
         );
       },
     );

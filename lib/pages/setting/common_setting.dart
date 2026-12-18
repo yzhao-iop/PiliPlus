@@ -53,7 +53,7 @@ class _CommonSettingState extends State<CommonSetting> {
     return SimpleScaffold(
       appBar: showAppBar ? AppBar(title: Text(widget.settingType.title)) : null,
       body: ValueListenableBuilder<int>(
-        valueListenable: GlassEffect.revision,
+        valueListenable: GlassEffect.activeRevision,
         builder: (context, _, _) {
           if (!GlassEffect.isActive || settings.isEmpty) {
             return ListView.builder(

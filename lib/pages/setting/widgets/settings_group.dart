@@ -38,7 +38,7 @@ class SettingsGroup extends StatelessWidget {
       children: children,
     );
     return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
+      valueListenable: GlassEffect.activeRevision,
       builder: (context, _, _) {
         if (!GlassEffect.isActive) {
           return fallback ?? Padding(padding: padding, child: column);

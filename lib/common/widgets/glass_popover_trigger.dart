@@ -108,9 +108,8 @@ class _GlassPopoverTriggerState extends State<GlassPopoverTrigger>
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
-      builder: (context, _, _) {
+    return GlassOpticsBuilder(
+      builder: (context) {
         final active = GlassEffect.isActive;
         final onPressed = widget.onPressed;
         final trigger = widget.builder(

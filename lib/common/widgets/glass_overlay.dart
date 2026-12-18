@@ -18,9 +18,8 @@ class GlassAdaptive extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
-      builder: (context, _, _) =>
+    return GlassOpticsBuilder(
+      builder: (context) =>
           GlassEffect.isActive ? glass(context) : material(context),
     );
   }
@@ -344,7 +343,7 @@ class GlassMenuRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
+      valueListenable: GlassEffect.activeRevision,
       builder: (context, _, _) {
         if (!GlassEffect.isActive) {
           final theme = Theme.of(context);

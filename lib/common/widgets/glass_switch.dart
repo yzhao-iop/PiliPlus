@@ -33,7 +33,7 @@ class GlassToggleSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
-      valueListenable: GlassEffect.revision,
+      valueListenable: GlassEffect.activeRevision,
       builder: (context, _, _) {
         if (!GlassEffect.isActive) {
           return Switch(value: value, onChanged: onChanged);

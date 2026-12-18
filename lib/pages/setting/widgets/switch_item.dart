@@ -176,30 +176,34 @@ class _SetSwitchItemState extends State<SetSwitchItem>
         return tileBuilder(popover: false);
       }
       return ValueListenableBuilder<int>(
-        valueListenable: GlassEffect.revision,
+        valueListenable: GlassEffect.activeRevision,
         builder: (context, _, _) {
           final active = GlassEffect.isActive;
           final tile = tileBuilder(popover: active);
           if (!active) {
             return tile;
           }
-          return GlassPopover(
-            trigger: tile,
-            controller: _popoverController,
-            contentBuilder: (context, close) =>
-                popoverBuilder(context, close, refresh),
-            onOpen: () {
-              if (mounted) canPopNotifier.value = false;
-            },
-            onClose: () {
-              if (mounted) canPopNotifier.value = true;
-            },
-            popoverWidth: GlassOverlayMetrics.popoverWidth,
-            popoverBorderRadius: GlassRadii.platter,
-            settings: glassOverlaySettings(context),
-            quality: GlassEffect.quality,
-            morphSpeed: MorphSpeed.fast,
-            blurRampDuration: Duration.zero,
+          // Only the popover follows the optics; the row stays static, so a
+          // preview tick does not rebuild the settings list.
+          return GlassOpticsBuilder(
+            builder: (context) => GlassPopover(
+              trigger: tile,
+              controller: _popoverController,
+              contentBuilder: (context, close) =>
+                  popoverBuilder(context, close, refresh),
+              onOpen: () {
+                if (mounted) canPopNotifier.value = false;
+              },
+              onClose: () {
+                if (mounted) canPopNotifier.value = true;
+              },
+              popoverWidth: GlassOverlayMetrics.popoverWidth,
+              popoverBorderRadius: GlassRadii.platter,
+              settings: glassOverlaySettings(context),
+              quality: GlassEffect.quality,
+              morphSpeed: MorphSpeed.fast,
+              blurRampDuration: Duration.zero,
+            ),
           );
         },
       );
