@@ -200,6 +200,30 @@ void main() {
   });
 
   group('GlassSpringPageTransition', () {
+    testWidgets('gives its page one stable BackdropGroup key', (tester) async {
+      final keys = <BackdropKey?>[];
+      Widget build(double value) => _transition(
+        initialValue: value,
+        child: (c, secondary) => GlassSpringPageTransition(
+          primaryAnimation: c,
+          secondaryAnimation: secondary,
+          child: Builder(
+            builder: (context) {
+              keys.add(BackdropGroup.of(context)?.backdropKey);
+              return const SizedBox.expand(key: ValueKey('page'));
+            },
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(build(0.5));
+      final first = keys.last;
+      expect(first, isNotNull);
+
+      await tester.pumpWidget(build(1.0));
+      expect(keys.last, same(first));
+    });
+
     testWidgets('translates on the spring curve and draws the scrim', (
       tester,
     ) async {

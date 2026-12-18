@@ -887,3 +887,68 @@ Material 路径保持原样.
   0 error/warning.
 - **设备状态**: 已重新安装干净 build 5937 (`PiliPlus_1.1.5_profile_5937_motion.apk`),
   诊断构建仅短暂验证后覆盖, 未留在设备; 系统屏幕亮度/自动亮度设置未改动.
+
+## 16. 视频页进入/返回卡顿诊断与封面角标 backdrop 合并 (2026-12-18)
+
+- **用户反馈**: 进入视频播放页与返回都非常卡顿; 上一节的返回曲线修复只改善了
+  位移节奏, 未解决帧率问题.
+- **路由转场帧诊断** (CPH2653 120 Hz, 1440x3168, profile build 5937-5949,
+  `[RouteTiming]` 按进程 PID 过滤统计, 首页卡片与视频详情页往返):
+  - 干净基线: push raster p50/p90 约 11.7-11.8/19-25 ms, pop 约
+    10.9-11.1/21-26 ms, 大量帧超过 8.3 ms (约 45-85 %), 起始 2-4 帧可达
+    20-40 ms; ui/build p50 仅 1-2 ms, 瓶颈在 raster/GPU.
+  - 同机设置页 push/pop raster p50 约 5.4/3.2 ms, 说明卡顿集中在视频详情
+    页往返经过首页的双页玻璃合成, 而非路由位移本身.
+  - 关闭全部玻璃但保留同一弹簧转场 (`glassoff springonly`): push 4.4 ms,
+    pop 2.2 ms, GlassPerf raster p50/p90 1.7/4.4 ms; 即纯页面位移与视频内容
+    很轻, 约 9 ms/帧来自玻璃路径.
+- **逐项隔离** (诊断 build 5945-5949, 仅快照临时开关):
+  - 跳过 Pass 1 blur/frost (`nopass1`): push 9.3 / pop 8.6 ms; 跳过 Pass 2
+    折射着色器 (`nopass2`): 11.2 / 9.6 ms; 去阴影 (`noshadow`): 12.5 / 11.8
+    ms; 关闭 frost (`nofrost`): 11.4 / 10.2 ms; 关闭折射 (`norefr`): 12.2 /
+    11.4 ms.
+  - `nopass1+nopass2+noshadow` 仍为 push 8.3 / pop 7.5 ms, 相比 `glassoff`
+    仍余约 5 ms/帧; `surfaceless` (GlassSurface 直接渲染 fallback) pop 7.7 ms;
+    `opaque_pages` (页面不透明、去掉 Ambient) 11.4 / 10.3 ms; `nopill` 无稳定
+    收益. 说明 LiquidGlassLayer 的 frost/shader pass 之外还有主导成本.
+  - 首页 hoist 实验: 在首页信息流 `Stack` 与玻璃 chrome 之间插入
+    `GlassBackdropHoistSlot`, 日志确认搜索胶囊与底栏 2 个成员加入同一
+    `GlassBackdropGroup`、`hoisted=2`、Pass 2 共享 (`share=true count=2`);
+    仅 hoist 时 raster 仍约 11 ms, 主导成本在别处, 但保留该无损共享层.
+  - 源码排查发现首页 2 列信息流一屏可见 8-10 个 `GlassCoverBadge`
+    (`lib/common/widgets/badge.dart`), 每个都是原始 `BackdropFilter`
+    (`sigma 8`), 不在 `LiquidGlassLayer` pass 内, 因此之前的 `nopass` /
+    `surfaceless` / `nopill` 开关都绕不过它; 只有 `glassoff` 时它才退回纯色
+    `PBadge`. Impeller 下每个 `BackdropFilter` 即使只覆盖小角标也会打断
+    render pass 并复制整屏 backdrop, 一屏约 10 个即约 10 次整屏复制, 与剩余
+    约 5 ms/帧吻合.
+- **无损修复 (候选)**:
+  - `GlassCoverBadge` 改用 `BackdropFilter.grouped(filter: _coverBadgeBlur)`,
+    并继续复用顶层同一 `ui.ImageFilter` 实例 (引擎合并要求 filter 相同);
+    封面角标在网格/列表中互不重叠, 符合 `BackdropGroup` 使用条件.
+  - `GlassSpringPageTransition` 的 State 为每个路由持有一个 `BackdropKey`,
+    在 `AnimatedBuilder.child` 外以 `BackdropGroup(backdropKey: ...)` 包住
+    页面子树: 同一页的角标共享一次 backdrop 读取与模糊; 转场期间同时可见的
+    两页使用不同 key, 不会把重叠区域合并成同一结果; 玻璃关闭、非原生转场或
+    减弱动效不走该分支时 `.grouped` 找不到 group, 自动退回未分组模糊, 与原
+    行为一致.
+  - 首页保留 `GlassBackdropHoistSlot` 并导出 `GlassBackdropHoistSlot`:
+    搜索胶囊与底栏共享同一 `GlassBackdropGroup`, 将 Pass 1 blur/frost 收进
+    共享层并共享 Pass 2 key, 设计上把两个浮层玻璃的整屏复制由 4 次减为 2 次.
+  - 测试: 新增 `test/common/widgets/glass_cover_badge_test.dart` (角标继承
+    外层 BackdropGroup key 且共享同一 filter; 无 group 时 key 为 null);
+    `test/common/motion/page_transition_test.dart` 新增路由 BackdropGroup
+    key 稳定用例.
+- **构建与设备状态**:
+  - 干净候选 build 5951 (profile arm64):
+    `C:/Users/jnmjt/AppData/Local/Temp/motion-apk/candidate_5951.apk`.
+  - 含上述修复与诊断开关的 build 5952:
+    `C:/Users/jnmjt/AppData/Local/Temp/motion-apk/diag_group_5952.apk`.
+  - 设备在验证 5950/5951 前离线 (`adb devices` 无设备, 无线调试地址
+    `192.168.100.124:34947` 连接超时), 手机当前仍为诊断包 5949; 下次连机
+    需先覆盖安装干净候选 5951 并做短时 PID 过滤复测, 验证角标合组后的
+    push/pop raster 是否降到 8.3 ms 预算内, 然后清除诊断开关文件; 候选修复
+    尚未真机复测.
+- **测试与静态检查**: `flutter test --no-pub`: 145 passed / 2 既有失败
+  (`deleted_account_test.dart`); `flutter analyze --no-pub`: 96 issues (均为
+  既有 info), 0 error/warning.

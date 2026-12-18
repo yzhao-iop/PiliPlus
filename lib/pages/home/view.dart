@@ -5,7 +5,7 @@ import 'package:PiliPlus/common/widgets/glass_tab_bar.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
-    show GlassBackdropGroup;
+    show GlassBackdropGroup, GlassBackdropHoistSlot;
 import 'package:PiliPlus/pages/common/common_page.dart';
 import 'package:PiliPlus/pages/home/controller.dart';
 import 'package:PiliPlus/pages/main/controller.dart';
@@ -91,11 +91,25 @@ class _HomePageState extends CommonPageState<HomePage>
       verticalDirection: VerticalDirection.up,
       children: [
         Expanded(
-          child: onBuild(
-            tabBarView(
-              controller: _homeController.tabController,
-              children: _homeController.tabs.map((e) => e.page).toList(),
-            ),
+          child: Stack(
+            fit: StackFit.passthrough,
+            children: [
+              onBuild(
+                tabBarView(
+                  controller: _homeController.tabController,
+                  children: _homeController.tabs.map((e) => e.page).toList(),
+                ),
+              ),
+              // Painted after the feed and before the glass chrome, the hoist
+              // slot collects the Pass-1 blur/frost of the search capsule and
+              // the floating bottom bar into one shared layer while both
+              // share this screen's backdrop group. That cuts a page
+              // transition over Home from one full-screen copy per surface
+              // plus one shared refraction read to two copies in total.
+              const Positioned.fill(
+                child: IgnorePointer(child: GlassBackdropHoistSlot()),
+              ),
+            ],
           ),
         ),
         GlassBackdropGroup(

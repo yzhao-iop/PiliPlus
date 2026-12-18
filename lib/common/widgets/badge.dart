@@ -182,9 +182,13 @@ class GlassCoverBadge extends StatelessWidget {
           );
         }
         final radius = BorderRadius.circular(GlassRadii.chip);
+        // Cover badges never overlap each other on a grid, so they share one
+        // backdrop blur per frame through the enclosing route's BackdropGroup
+        // instead of running a full-screen backdrop copy each. The filter
+        // instance is shared too, which is what lets the engine merge them.
         final content = ClipRRect(
           borderRadius: radius,
-          child: BackdropFilter(
+          child: BackdropFilter.grouped(
             filter: _coverBadgeBlur,
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
