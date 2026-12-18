@@ -5,10 +5,14 @@ import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/video_popup_menu.dart';
 import 'package:PiliPlus/models/model_video.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
+import 'package:PiliPlus/pages/setting/widgets/normal_item.dart';
+import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassOverlayPresence;
 import 'package:material_ui/material_ui.dart';
 
 class _FakeOwner extends BaseOwner {
@@ -164,6 +168,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('测试'), findsOneWidget);
+      expect(GlassOverlayPresence.hasOverlay, isTrue);
 
       await tester.binding.handlePopRoute();
       await tester.pump();
@@ -171,6 +176,90 @@ void main() {
 
       expect(find.text('测试'), findsNothing);
       expect(find.byType(Scaffold), findsOneWidget);
+      expect(GlassOverlayPresence.hasOverlay, isFalse);
+    });
+  });
+
+  group('settings row popovers', () {
+    Future<void> pushPopoverPage(WidgetTester tester, Widget body) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => Scaffold(body: body),
+                    ),
+                  ),
+                  child: const Text('open page'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open page'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    testWidgets('system back closes a NormalItem popover, not the page', (
+      tester,
+    ) async {
+      await pushPopoverPage(
+        tester,
+        NormalItem(
+          title: '行设置',
+          leading: const Icon(Icons.tune),
+          popoverBuilder: (context, close, setState) =>
+              const Text('行弹层内容'),
+        ),
+      );
+      expect(find.text('行设置'), findsOneWidget);
+
+      await tester.tap(find.text('行设置'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.text('行弹层内容'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+
+      expect(find.text('行弹层内容'), findsNothing);
+      expect(find.text('行设置'), findsOneWidget);
+    });
+
+    testWidgets('system back closes a SetSwitchItem popover, not the page', (
+      tester,
+    ) async {
+      await pushPopoverPage(
+        tester,
+        SetSwitchItem(
+          title: '开关设置',
+          setKey: 'glassPopoverBackTest',
+          onTap: (_) {},
+          popoverBuilder: (context, close, setState) =>
+              const Text('开关弹层内容'),
+        ),
+      );
+      expect(find.text('开关设置'), findsOneWidget);
+
+      await tester.tap(find.text('开关设置'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.text('开关弹层内容'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+
+      expect(find.text('开关弹层内容'), findsNothing);
+      expect(find.text('开关设置'), findsOneWidget);
     });
   });
 }

@@ -23,7 +23,7 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
-    show GlassBackdropGroup;
+    show GlassBackdropGroup, GlassOverlayPresence;
 import 'package:material_ui/material_ui.dart' hide Springs;
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
 
@@ -138,6 +138,11 @@ class _MainAppState extends PopScopeState<MainApp>
 
   @override
   void onPopInvokedWithResult(bool didPop, Object? result) {
+    // The shell always blocks the root pop, so it hears every vetoed back
+    // press on its route. When a glass menu or popover is open it is the one
+    // handling that back press (closing itself); switching tabs or leaving
+    // the app here would double-handle it.
+    if (!didPop && GlassOverlayPresence.hasOverlay) return;
     if (_mainController.directExitOnBack) {
       _onBack();
     } else {

@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/scheduler.dart';
 import '../../src/utils/glass_localizations.dart';
 import '../../utils/glass_morph_controller.dart';
+import '../../utils/glass_overlay_presence.dart';
 import '../../utils/liquid_morph_physics.dart';
 import '../../src/renderer/glass_backdrop_group.dart';
 import '../../src/renderer/liquid_glass_renderer.dart';

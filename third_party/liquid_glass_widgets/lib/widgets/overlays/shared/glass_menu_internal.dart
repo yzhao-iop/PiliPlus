@@ -627,7 +627,9 @@ class _GlassMenuState extends State<GlassMenu> with TickerProviderStateMixin {
 
         return OverlayPortal(
           controller: _overlayController,
-          overlayChildBuilder: _buildMorphingOverlay,
+          overlayChildBuilder: (context) => GlassOverlayPresenceScope(
+            child: _buildMorphingOverlay(context),
+          ),
           overlayLocation: widget.useRootOverlay
               ? OverlayChildLocation.rootOverlay
               : OverlayChildLocation.nearestOverlay,

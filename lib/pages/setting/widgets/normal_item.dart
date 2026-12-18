@@ -49,8 +49,42 @@ class NormalItem extends StatefulWidget {
   State<NormalItem> createState() => _NormalItemState();
 }
 
-class _NormalItemState extends State<NormalItem> {
+class _NormalItemState extends State<NormalItem>
+    implements PopEntry<Object> {
   final _popoverController = GlassPopoverController();
+  ModalRoute<dynamic>? _route;
+
+  @override
+  late final ValueNotifier<bool> canPopNotifier = ValueNotifier<bool>(true);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Let system back close an open popover instead of popping the settings
+    // page underneath it, matching every glass menu in the app.
+    final route = ModalRoute.of(context);
+    if (!identical(route, _route)) {
+      _route?.unregisterPopEntry(this);
+      _route = route?..registerPopEntry(this);
+    }
+  }
+
+  @override
+  void onPopInvoked(bool didPop) {
+    if (!didPop) _popoverController.close();
+  }
+
+  @override
+  void onPopInvokedWithResult(bool didPop, Object? result) {
+    if (!didPop) _popoverController.close();
+  }
+
+  @override
+  void dispose() {
+    _route?.unregisterPopEntry(this);
+    canPopNotifier.dispose();
+    super.dispose();
+  }
 
   Widget _buildTile(BuildContext context, {required bool popover}) {
     final theme = Theme.of(context);
@@ -103,7 +137,13 @@ class _NormalItemState extends State<NormalItem> {
           trigger: tile,
           controller: _popoverController,
           contentBuilder: (context, close) => builder(context, close, refresh),
-          onClose: widget.popoverOnClose,
+          onOpen: () {
+            if (mounted) canPopNotifier.value = false;
+          },
+          onClose: () {
+            if (mounted) canPopNotifier.value = true;
+            widget.popoverOnClose?.call();
+          },
           popoverWidth: GlassOverlayMetrics.popoverWidth,
           popoverBorderRadius: GlassRadii.platter,
           settings: glassOverlaySettings(context),

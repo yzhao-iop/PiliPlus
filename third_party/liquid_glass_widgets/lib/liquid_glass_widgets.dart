@@ -74,6 +74,7 @@ export 'utils/glass_morph_controller.dart'
         LiquidMorphState,
         MorphPhase;
 export 'utils/glass_motion.dart';
+export 'utils/glass_overlay_presence.dart' show GlassOverlayPresence;
 export 'utils/glass_spring.dart';
 export 'utils/indicator_jelly.dart' show IndicatorJelly, IndicatorJellyPhysics;
 export 'utils/indicator_lens.dart' show IndicatorLensOptics;

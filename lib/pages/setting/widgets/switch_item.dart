@@ -52,9 +52,43 @@ class SetSwitchItem extends StatefulWidget {
   State<SetSwitchItem> createState() => _SetSwitchItemState();
 }
 
-class _SetSwitchItemState extends State<SetSwitchItem> {
+class _SetSwitchItemState extends State<SetSwitchItem>
+    implements PopEntry<Object> {
   final _popoverController = GlassPopoverController();
+  ModalRoute<dynamic>? _route;
   late bool val;
+
+  @override
+  late final ValueNotifier<bool> canPopNotifier = ValueNotifier<bool>(true);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Let system back close an open popover instead of popping the settings
+    // page underneath it, matching every glass menu in the app.
+    final route = ModalRoute.of(context);
+    if (!identical(route, _route)) {
+      _route?.unregisterPopEntry(this);
+      _route = route?..registerPopEntry(this);
+    }
+  }
+
+  @override
+  void onPopInvoked(bool didPop) {
+    if (!didPop) _popoverController.close();
+  }
+
+  @override
+  void onPopInvokedWithResult(bool didPop, Object? result) {
+    if (!didPop) _popoverController.close();
+  }
+
+  @override
+  void dispose() {
+    _route?.unregisterPopEntry(this);
+    canPopNotifier.dispose();
+    super.dispose();
+  }
 
   void _setVal() {
     val = GStorage.setting.get(widget.setKey, defaultValue: widget.defaultVal);
@@ -154,6 +188,12 @@ class _SetSwitchItemState extends State<SetSwitchItem> {
             controller: _popoverController,
             contentBuilder: (context, close) =>
                 popoverBuilder(context, close, refresh),
+            onOpen: () {
+              if (mounted) canPopNotifier.value = false;
+            },
+            onClose: () {
+              if (mounted) canPopNotifier.value = true;
+            },
             popoverWidth: GlassOverlayMetrics.popoverWidth,
             popoverBorderRadius: GlassRadii.platter,
             settings: glassOverlaySettings(context),

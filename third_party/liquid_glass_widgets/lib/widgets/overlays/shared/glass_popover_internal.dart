@@ -527,7 +527,9 @@ class _GlassPopoverState extends State<GlassPopover>
             OverlayPortal(
               controller: _overlayController,
               overlayLocation: OverlayChildLocation.nearestOverlay,
-              overlayChildBuilder: _buildMorphingOverlay,
+              overlayChildBuilder: (context) => GlassOverlayPresenceScope(
+                child: _buildMorphingOverlay(context),
+              ),
             ),
           ],
         );
