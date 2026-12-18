@@ -182,9 +182,9 @@ void main() {
       expect(jelly.x(1.5), closeTo(1, 0.01));
     });
 
-    test('keeps window transitions at stock tempo, bar hide soft', () {
+    test('keeps page transitions at stock tempo, windows softer', () {
       expect(Springs.page.duration, const Duration(milliseconds: 300));
-      expect(Springs.sheet.duration, const Duration(milliseconds: 300));
+      expect(Springs.sheet.duration, const Duration(milliseconds: 360));
       expect(Springs.hero.duration, const Duration(milliseconds: 300));
       expect(
         Springs.snappy.duration,

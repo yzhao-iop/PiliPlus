@@ -376,7 +376,7 @@ class _GlassConfirmationPopoverRoute<T> extends PopupRoute<T> {
   double get _speedMultiplier => switch (morphSpeed) {
         MorphSpeed.slow => 0.65,
         MorphSpeed.normal => 1.0,
-        MorphSpeed.fast => 1.35,
+        MorphSpeed.fast => 1.15,
         MorphSpeed.instant => 2.5,
       };
 

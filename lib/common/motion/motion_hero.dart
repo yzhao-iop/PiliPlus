@@ -3,8 +3,12 @@ import 'package:PiliPlus/common/motion/springs.dart';
 import 'package:flutter/widgets.dart';
 
 /// Shared engine rect tween for Hero flights: crops the source rect around its
-/// centre to the destination's aspect ratio (the existing PiliPlus behaviour)
-/// and lets the edges settle on [Springs.hero] instead of stopping linearly.
+/// centre to the destination's aspect ratio (the existing PiliPlus behaviour).
+///
+/// The spring easing lives on the [Hero]'s `curve` / `reverseCurve` instead of
+/// inside the tween: a tween only sees the raw route animation value, so on a
+/// pop it would replay the spring curve backwards (hanging near the start,
+/// then rushing into its target). [Hero] flips its reverse curve for us.
 RectTween createEndRectTween(Rect? begin, Rect? end) {
   if (begin != null && end != null) {
     final endWidth = end.width;
@@ -16,18 +20,19 @@ RectTween createEndRectTween(Rect? begin, Rect? end) {
       endWidth,
       endHeight,
     );
-    return SpringRectTween(begin: beginRect, end: end);
+    return RectTween(begin: beginRect, end: end);
   }
-  return SpringRectTween(begin: begin, end: end);
+  return RectTween(begin: begin, end: end);
 }
 
-/// Existing call-site helper: a [Hero] using the spring rect tween.
+/// Existing call-site helper: a [Hero] using the spring hero curve in both
+/// directions and the cropped rect tween above.
 Widget fromHero({required Object tag, required Widget child}) {
   return Hero(
     tag: tag,
     createRectTween: createEndRectTween,
-    curve: Curves.linear,
-    reverseCurve: Curves.linear,
+    curve: MotionCurves.hero,
+    reverseCurve: MotionCurves.hero.flipped,
     child: child,
   );
 }
@@ -60,8 +65,8 @@ class MotionHero extends StatelessWidget {
     return Hero(
       tag: tag,
       createRectTween: createEndRectTween,
-      curve: Curves.linear,
-      reverseCurve: Curves.linear,
+      curve: MotionCurves.hero,
+      reverseCurve: MotionCurves.hero.flipped,
       flightShuttleBuilder: _motionHeroShuttleBuilder,
       child: _MotionHeroMeta(
         borderRadius: borderRadius,

@@ -13,7 +13,9 @@ const double _glassSheetTopRadius = GlassRadii.platter;
 /// shorter exit, sharing [GlassMotion.durationScale] through [MotionClock].
 const Duration _glassSheetExitDuration = Duration(milliseconds: 220);
 
-AnimationStyle _glassSheetStyle(BuildContext context) {
+/// The sheet rise on the unified motion clock, shared with the video page's
+/// in-place bottom sheets so every large window opens at the same tempo.
+AnimationStyle glassSheetAnimationStyle(BuildContext context) {
   if (isMotionDisabled(context)) {
     return const AnimationStyle(
       duration: Duration.zero,
@@ -119,7 +121,7 @@ Future<T?> showGlassModalBottomSheet<T>({
     useSafeArea: useSafeArea,
     routeSettings: routeSettings,
     transitionAnimationController: transitionAnimationController,
-    sheetAnimationStyle: sheetAnimationStyle ?? _glassSheetStyle(context),
+    sheetAnimationStyle: sheetAnimationStyle ?? glassSheetAnimationStyle(context),
     anchorPoint: anchorPoint,
     requestFocus: requestFocus,
     builder: (context) {
@@ -152,16 +154,68 @@ Future<T?> showGlassModalBottomSheet<T>({
       if (routeAnimation == null || isMotionDisabled(context)) {
         content = platter;
       } else {
-        content = GlassMaterializeTransition(
-          animation: routeAnimation.drive(
-            CurveTween(curve: MotionCurves.sheet),
-          ),
-          scaleFrom: 1.0,
-          contentSigma: 6.0,
+        content = _SheetMaterialize(
+          animation: routeAnimation,
           child: platter,
         );
       }
       return _withPredictiveBack(context, content);
     },
   );
+}
+
+/// Condenses the sheet platter on the route's own animation, using the slide
+/// curve going up and its flipped form while closing so the materialize
+/// choreography stays in step with the sheet in both directions.
+class _SheetMaterialize extends StatefulWidget {
+  const _SheetMaterialize({required this.animation, required this.child});
+
+  final Animation<double> animation;
+  final Widget child;
+
+  @override
+  State<_SheetMaterialize> createState() => _SheetMaterializeState();
+}
+
+class _SheetMaterializeState extends State<_SheetMaterialize> {
+  late CurvedAnimation _curved;
+
+  @override
+  void initState() {
+    super.initState();
+    _curved = _createCurve(widget.animation);
+  }
+
+  CurvedAnimation _createCurve(Animation<double> animation) {
+    return CurvedAnimation(
+      parent: animation,
+      curve: MotionCurves.sheet,
+      reverseCurve: MotionCurves.sheet.flipped,
+    );
+  }
+
+  @override
+  void didUpdateWidget(_SheetMaterialize oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animation != widget.animation) {
+      _curved.dispose();
+      _curved = _createCurve(widget.animation);
+    }
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassMaterializeTransition(
+      animation: _curved,
+      scaleFrom: 1.0,
+      contentSigma: 6.0,
+      child: widget.child,
+    );
+  }
 }

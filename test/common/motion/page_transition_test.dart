@@ -240,6 +240,41 @@ void main() {
       );
     });
 
+    testWidgets('pop follows the flipped curve so it moves off the press', (
+      tester,
+    ) async {
+      late AnimationController controller;
+      await tester.pumpWidget(
+        _transition(
+          initialValue: 1,
+          child: (c, secondary) {
+            controller = c;
+            return GlassSpringPageTransition(
+              primaryAnimation: c,
+              secondaryAnimation: secondary,
+              controller: c,
+              canStartEdgePop: () => true,
+              child: const SizedBox.expand(key: ValueKey('page')),
+            );
+          },
+        ),
+      );
+      controller.reverse();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      final raw = controller.value;
+      final expected = 1 - MotionCurves.page.flipped.transform(raw);
+      final dx = tester
+          .widget<FractionalTranslation>(find.byType(FractionalTranslation))
+          .translation
+          .dx;
+      expect(raw, closeTo(1 - 50 / 300, 1e-3));
+      expect(dx, closeTo(expected, 1e-6));
+      // A spring curve evaluated un-flipped on reverse would still be within
+      // a couple of percent of the start here.
+      expect(dx, greaterThan(.25));
+    });
+
     testWidgets('outgoing page recedes and dims from secondary animation', (
       tester,
     ) async {
@@ -266,6 +301,39 @@ void main() {
         tester.widget<ColoredBox>(find.byType(ColoredBox)).color.a,
         closeTo((.18 * curved).clamp(0, .18), 1e-5),
       );
+    });
+
+    testWidgets('receding page returns on the flipped curve during pop', (
+      tester,
+    ) async {
+      late AnimationController secondary;
+      await tester.pumpWidget(
+        _transition(
+          initialValue: 1,
+          secondaryValue: 1,
+          child: (c, s) {
+            secondary = s as AnimationController;
+            return GlassSpringPageTransition(
+              primaryAnimation: c,
+              secondaryAnimation: s,
+              child: const SizedBox.expand(key: ValueKey('page')),
+            );
+          },
+        ),
+      );
+      secondary
+        ..duration = const Duration(milliseconds: 300)
+        ..reverse();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      final raw = secondary.value;
+      final expected = MotionCurves.page.flipped.transform(raw);
+      final dx = tester
+          .widget<FractionalTranslation>(find.byType(FractionalTranslation))
+          .translation
+          .dx;
+      expect(dx, closeTo(-.28 * expected, 1e-6));
+      expect(dx, greaterThan(-.28));
     });
 
     testWidgets('edge drag past threshold pops and rejects inner starts', (

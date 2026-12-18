@@ -21,7 +21,11 @@ enum MorphSpeed {
   /// Default iOS 27 native-parity speed (`1.0×` frequency).
   normal,
 
-  /// Fast, snappy morph (`1.35×` frequency) for high-frequency interactions.
+  /// Snappy morph for high-frequency interactions.
+  ///
+  /// Opening runs at `1.15×` the normal frequency (settling around 360 ms
+  /// instead of the original 319 ms) so popovers and menus do not pop open;
+  /// closing keeps the brisk `1.35×` profile.
   fast,
 
   /// Near-instant transition (`2.5×` frequency). Used for Reduce Motion or tests.
@@ -144,7 +148,9 @@ class GlassMorphController extends ChangeNotifier {
     final base = switch (_speed) {
       MorphSpeed.slow => 0.65,
       MorphSpeed.normal => 1.0,
-      MorphSpeed.fast => 1.35,
+      // Opening eased back from 1.35×: a slightly later, softer arrival for
+      // popovers and menus; closing stays brisk.
+      MorphSpeed.fast => _isClosing ? 1.35 : 1.15,
       MorphSpeed.instant => 2.5,
     };
     final scale = _durationScale;
@@ -416,7 +422,8 @@ class GlassMorphController extends ChangeNotifier {
             ? LiquidMorphPhysics.closeSpring
             : LiquidMorphPhysics.openSpring;
       case MorphSpeed.fast:
-        // 1.35× frequency scaling of normal open/close profiles
+        // Closing keeps 1.35× frequency; opening is 1.15× of normal (382.2
+        // stiffness / 29.67 damping) so the platter arrives a touch later.
         return _isClosing
             ? const SpringDescription(
                 mass: 1.0,
@@ -425,8 +432,8 @@ class GlassMorphController extends ChangeNotifier {
               )
             : const SpringDescription(
                 mass: 1.0,
-                stiffness: 527.0,
-                damping: 34.8,
+                stiffness: 382.2,
+                damping: 29.67,
               );
       case MorphSpeed.instant:
         return const SpringDescription(

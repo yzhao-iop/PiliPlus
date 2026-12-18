@@ -18,6 +18,15 @@ class HeroDialogRoute<T> extends PageRoute<T> {
 
   final RoutePageBuilder pageBuilder;
 
+  CurvedAnimation? _glassFade;
+
+  @override
+  void dispose() {
+    _glassFade?.dispose();
+    _glassFade = null;
+    super.dispose();
+  }
+
   @override
   bool get opaque => false;
 
@@ -68,10 +77,19 @@ class HeroDialogRoute<T> extends PageRoute<T> {
       if (_platformAnimationsDisabled || isMotionDisabled(context)) {
         return child;
       }
-      return FadeTransition(
-        opacity: animation.drive(CurveTween(curve: MotionCurves.smooth)),
-        child: child,
-      );
+      final existing = _glassFade;
+      final Animation<double> opacity;
+      if (existing != null && identical(existing.parent, animation)) {
+        opacity = existing;
+      } else {
+        existing?.dispose();
+        opacity = _glassFade = CurvedAnimation(
+          parent: animation,
+          curve: MotionCurves.smooth,
+          reverseCurve: MotionCurves.smooth.flipped,
+        );
+      }
+      return FadeTransition(opacity: opacity, child: child);
     }
     return FadeTransition(
       opacity: animation.drive(CurveTween(curve: Curves.easeOut)),

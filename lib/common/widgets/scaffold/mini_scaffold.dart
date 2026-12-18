@@ -1,5 +1,7 @@
 import 'dart:async' show Completer;
 
+import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/scaffold/bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/scaffold/bottom_sheet_layout.dart';
 import 'package:get/get_core/src/get_main.dart';
@@ -143,11 +145,16 @@ class MiniScaffoldState extends State<MiniScaffold>
     double dragHeight = kBottomSheetDragHeight,
   }) {
     _closeCurrentBottomSheet();
+    // Follow the shared large-window tempo while glass is on; a caller that
+    // brought its own style keeps it.
+    final effectiveStyle =
+        sheetAnimationStyle ??
+        (GlassEffect.isActive ? glassSheetAnimationStyle(context) : null);
     final AnimationController controller =
         (transitionAnimationController ??
               BottomSheet.createAnimationController(
                 this,
-                sheetAnimationStyle: sheetAnimationStyle,
+                sheetAnimationStyle: effectiveStyle,
               ))
           ..forward();
     setState(() {

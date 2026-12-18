@@ -11,7 +11,7 @@ abstract final class GlassMotion {
   /// Multiplier applied to every morph's duration.
   ///
   /// `1.0` keeps the calibrated iOS 27 springs (the open settles in ~420 ms at
-  /// `MorphSpeed.normal`, ~319 ms at [MorphSpeed.fast]). Values above 1
+  /// `MorphSpeed.normal`, ~360 ms at [MorphSpeed.fast]). Values above 1
   /// stretch the animation and values below 1 shorten it. `0` collapses the
   /// morph into a single frame, so the platter simply appears or disappears
   /// with no animation.
@@ -20,24 +20,23 @@ abstract final class GlassMotion {
   /// The base duration of one glass overlay morph — a context menu, a sheet,
   /// a dialog or a publish page — before [durationScale] is applied.
   ///
-  /// 333 ms is the package's 450 ms anchored spring window at
-  /// `MorphSpeed.fast` (450 / 1.35). The app runs every popover and menu at
-  /// that speed, and their spring settles in ~319 ms, so a route-based surface
-  /// that opens in 333 ms reads as the same motion instead of the ~575 ms
-  /// native-parity menu route it used to play.
-  static const Duration morphDuration = Duration(milliseconds: 333);
+  /// 380 ms is the package's anchored menu window eased back alongside the
+  /// gentler 1.15× opening frequency of `MorphSpeed.fast`, so context menus
+  /// arrive with the same slightly slower tempo as popovers and menus.
+  static const Duration morphDuration = Duration(milliseconds: 380);
 
   /// The base duration of a closing anchored menu — the package's 480 ms close
   /// spring window at `MorphSpeed.fast` (480 / 1.35).
   static const Duration menuCloseDuration = Duration(milliseconds: 356);
 
   /// The base duration of a bottom-rise surface — a modal sheet or a publish
-  /// page — before [durationScale] is applied.
-  static const Duration bottomRiseDuration = morphDuration;
+  /// page — before [durationScale] is applied. Large windows take slightly
+  /// longer than small popovers so their weight reads differently.
+  static const Duration bottomRiseDuration = Duration(milliseconds: 360);
 
   /// The base duration of a glass dialog — a platter that grows out of the
   /// touch that opened it — before [durationScale] is applied.
-  static const Duration dialogRiseDuration = morphDuration;
+  static const Duration dialogRiseDuration = Duration(milliseconds: 360);
 
   /// [base] stretched by [durationScale], for motion that lives on a Flutter
   /// route rather than on a morph controller.

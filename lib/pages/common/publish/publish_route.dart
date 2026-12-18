@@ -53,6 +53,15 @@ class PublishRoute<T> extends PopupRoute<T> {
 
   final RouteTransitionsBuilder? _transitionBuilder;
 
+  CurvedAnimation? _curvedAnimation;
+
+  @override
+  void dispose() {
+    _curvedAnimation?.dispose();
+    _curvedAnimation = null;
+    super.dispose();
+  }
+
   @override
   Widget buildPage(
     BuildContext context,
@@ -81,10 +90,25 @@ class PublishRoute<T> extends PopupRoute<T> {
       return child;
     }
     // The rise shares the overlay spring while glass is on; the stock route
-    // is a linear slide.
-    final Animation<double> curved = GlassEffect.isActive
-        ? animation.drive(CurveTween(curve: MotionCurves.sheet))
-        : animation;
+    // is a linear slide. The flipped reverse curve keeps the exit moving off
+    // the press and decelerating into the target instead of replaying the
+    // spring's slow tail first and snapping shut.
+    final Animation<double> curved;
+    if (GlassEffect.isActive) {
+      final existing = _curvedAnimation;
+      if (existing != null && identical(existing.parent, animation)) {
+        curved = existing;
+      } else {
+        existing?.dispose();
+        curved = _curvedAnimation = CurvedAnimation(
+          parent: animation,
+          curve: MotionCurves.sheet,
+          reverseCurve: MotionCurves.sheet.flipped,
+        );
+      }
+    } else {
+      curved = animation;
+    }
     // A caller that supplies its own transition keeps its geometry — a
     // right-side sheet still slides in from the right — but it rides the same
     // curve as everything else.

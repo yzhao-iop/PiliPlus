@@ -203,11 +203,20 @@ class GlassSpringPageTransition extends StatefulWidget {
 class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
     with WidgetsBindingObserver {
   static final Curve _curve = MotionCurves.page;
+  // A spring curve is asymmetric: its speed peaks early and it creeps into
+  // the target. Evaluating it straight on a reversing route replays that
+  // shape backwards, so a pop would hang nearly still for the first frames
+  // and then rush out. Flipping it keeps the exit fast off the press and
+  // smoothly decelerated, mirroring the push in the direction of travel.
+  static final Curve _reverseCurve = _curve.flipped;
 
   late final Listenable _animations = Listenable.merge([
     widget.primaryAnimation,
     widget.secondaryAnimation,
   ]);
+
+  late CurvedAnimation _primary;
+  late CurvedAnimation _secondary;
 
   bool _gestureControlled = false;
   double _dragWidth = 1.0;
@@ -222,13 +231,38 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
   @override
   void initState() {
     super.initState();
+    _primary = _curveAnimation(widget.primaryAnimation);
+    _secondary = _curveAnimation(widget.secondaryAnimation);
     if (widget.route != null) {
       WidgetsBinding.instance.addObserver(this);
     }
   }
 
+  CurvedAnimation _curveAnimation(Animation<double> animation) {
+    return CurvedAnimation(
+      parent: animation,
+      curve: _curve,
+      reverseCurve: _reverseCurve,
+    );
+  }
+
+  @override
+  void didUpdateWidget(GlassSpringPageTransition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.primaryAnimation != widget.primaryAnimation) {
+      _primary.dispose();
+      _primary = _curveAnimation(widget.primaryAnimation);
+    }
+    if (oldWidget.secondaryAnimation != widget.secondaryAnimation) {
+      _secondary.dispose();
+      _secondary = _curveAnimation(widget.secondaryAnimation);
+    }
+  }
+
   @override
   void dispose() {
+    _primary.dispose();
+    _secondary.dispose();
     if (widget.route != null) {
       WidgetsBinding.instance.removeObserver(this);
     }
@@ -368,8 +402,8 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
     // instead of running the spring curve on top of the gesture.
     final linear =
         _gestureControlled || (widget.route?.popGestureInProgress ?? false);
-    final primary = linear ? rawPrimary : _curve.transform(rawPrimary);
-    final secondary = linear ? rawSecondary : _curve.transform(rawSecondary);
+    final primary = linear ? rawPrimary : _primary.value;
+    final secondary = linear ? rawSecondary : _secondary.value;
     final scrimAlpha = (0.18 * secondary).clamp(0.0, 0.18);
     return Stack(
       fit: StackFit.passthrough,

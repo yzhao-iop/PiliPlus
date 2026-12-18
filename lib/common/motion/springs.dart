@@ -80,9 +80,9 @@ abstract final class Springs {
   /// Press release; a little softer than [jelly] for buttons and rows.
   static const tap = MotionSpring(Duration(milliseconds: 320), 0.6);
 
-  /// Modal sheets, dialogs and publish pages: same 300 ms window tempo as
-  /// page routes so opening a surface never feels slower than stock.
-  static const sheet = MotionSpring(Duration(milliseconds: 300), 0.28);
+  /// Modal sheets, dialogs and publish pages: 360 ms so large surfaces settle
+  /// a little more gradually than small popovers and page routes.
+  static const sheet = MotionSpring(Duration(milliseconds: 360), 0.28);
 
   /// Bottom navigation lens and tab indicator travel.
   static const dock = MotionSpring(Duration(milliseconds: 420), 0.32);
