@@ -735,3 +735,78 @@ Material 路径保持原样.
     选中标记由折射玻璃改为 vibrancy 的观感, 两形状几何快速路径的弹层边缘
     与并颈截图对比, 以及默认档打开节奏 (弹层约 320 ms 与对话框/页面 300 ms).
     上述性能收益与像素一致性目前基于代码推导与离线测试, 尚未真机复测.
+
+## 14. 真机验证 5911、返回键修复与折射重做 (2026-12-18)
+
+- **真机验证 build 5911** (CPH2653, 安装后 `versionCode=5911`):
+  - 设置"应用图标" popover 打开 (预热后重置, 进入其它设置再打开): 243 帧,
+    ui p50/p90/p99 = 0.6/1.3/10.3 ms, raster = 1.5/5.4/16.2 ms,
+    rasterMax 16.6 ms, over 8.3 ms 16 帧 (6.6%); 对照 (同路径不打开) 207 帧
+    1.5/1.9/7.1 ms, over 1.0%. 增量 36 帧 / +14 超标帧 / 峰值 +1.8 ms,
+    popover 最慢帧 <= 16.6 ms. 录屏形态干净 (约 190 ms 形变), 选中 radio 为
+    vibrancy 蓝环白心, 无嵌套 pass 痕迹.
+  - 首页三点菜单: 冷启动基线 231 帧 (over 27.7%, max 26.7 ms); 单次打开
+    +21 帧 (全部 > 8.3 ms), 关闭 +22 帧; 55 轮循环 (1800 帧窗口)
+    raster p50/p90/p99 = 11.0/13.5/20.0 ms, rasterMax 28.8 ms,
+    over 8.3 ms 96.6%; ui p50/p90/p99 1.1/2.6/5.6 ms. 录屏形变约 262 ms,
+    无异常; logcat Flutter 报错 0. premium 弹层固有 ~11 ms 稳态.
+- **返回键双处理修复** (真机复测发现, 已修):
+  - 首页三点菜单打开时按返回: 菜单关闭且 `MainApp` 也响应了被否决的 pop
+    (`_MainAppState extends PopScopeState` 的 `onPopInvokedWithResult`
+    无保护), 切标签或直接退出到桌面. 修复: 包内新增
+    `utils/glass_overlay_presence.dart` (`GlassOverlayPresence.hasOverlay`),
+    `GlassMenu`/`GlassPopover` 的 `overlayChildBuilder` 外包
+    `GlassOverlayPresenceScope` (形变退场结束前保持 true), `MainApp` 在有
+    弹层时跳过 `_onBack()`. 真机 5921 验证: 菜单打开按返回只关菜单, 停留首页.
+  - 设置行 popover (`NormalItem`/`SetSwitchItem` 直接使用的 `GlassPopover`)
+    未注册 `PopEntry`, 按返回把下面设置页 pop 掉. 修复: 两个 widget 的
+    State 实现 `PopEntry`, 打开时 `canPopNotifier=false`, `onPopInvoked` 关闭
+    popover. `glass_popup_menu_test.dart` 新增两项 (共 7 项通过).
+- **折射重做 (用户反馈: "完全变成了虚化, 而不是实际的折射效果")**:
+  - 根因: `_faded` 把 `frostOpacity` 设为 `opacity` (默认 1.0) →
+    `_resolveFrostOpacity() == 1.0` → 大弹层进 full-cloud 快路径, Pass 1b
+    整块模糊; `frostAt` 的 `uFrost.x >= 1` 分支只读 blur cloud, 位移只作用在
+    模糊云上 → 纯虚化, 折射滑杆几乎无效. 包本身对 overlay platter 也强制
+    `frostOpacity: 1.0`. 只有 ghost 路径 (`uFrost.x < 1`, 偶数行保留锐利
+    背景) 或 `frost == 0` 清晰路径才读到位移后的真实背景.
+  - 原型 5912-5920 真机对比: 5920 之前尝试过"倒角带单独移除霜层/绕过面层
+    矩阵"的清晰折射环, 用户反馈 "边缘为什么也没有雾面, 这样的割裂感就非常
+    重"; 最终改为整块统一材质, 边缘不做特判.
+  - 最终 (5921):
+    - `GlassEffect` 三个独立设置: 玻璃透明度 `glassOpacity` 只缩放
+      `glassColor.a` (染色/面层存在感); 新增 雾面程度 `glassFrost` (默认 0.6)
+      映射为 `frostOpacity = frost` 且 `frostClamp = 预设 * frost` (定向
+      lighten/darken 随雾面同比减弱), `frost = 0` 改走清晰路径 (`frost: 0`,
+      `chromaticAberration: 0.12`, Pass 1a `blur: 0.3`); 折射强度
+      `glassRefraction` 只缩放 `refractiveIndex` 超出 1.0 的部分 (不再乘
+      透明度). `frost` 命中预设基线 0.5/0.65 时微调 0.006, 且上限 0.97,
+      避免触发大弹层 ramp / full-cloud 快路径丢失折射. 共享参数:
+      `blur: 0.3` (ghost 16-tap 路径), `thickness: 40` (倒角带约 13pt).
+    - shader `liquid_glass_render.frag`: 新增 face lens, 平面区域按
+      `rel = geometryUV - 0.5` 向中心采样 `displacement += -rel *
+      uGeometrySize * (0.03 + 0.05 * rr) * clamp((n-1)/0.24, 0, 1)`, 使整个
+      玻璃面 (含中心) 以 3%-10% 的非均匀放大弯曲背景; 与倒角位移叠加, 缩放
+      随折射强度. 真机截图与无菜单背景互相关实测内部采样位移: 右中区域
+      (-12, +8) px (预测 -11, +8), 左上区域 (18, 30) px
+      (预测 15.5, 27.8), 与公式一致.
+    - 设置页 (`glass_setting.dart`): 新增"雾面程度"滑杆 (0-100%, 支持拖动
+      实时预览), 折射强度副标题去掉"随透明度按比例变化", 底部说明同步改为
+      三者独立作用整块玻璃; `SettingBoxKey.glassFrost = 'glassFrost'`,
+      `Pref.glassFrost` 默认 0.6.
+  - 真机观感 (5921): 菜单与底栏中心/边缘同一雾面密度, 无清晰边框割裂; 背景
+    彩色内容以柔化 ghost 透出, 四角与倒角弯折可见; 0% 雾面为通透折射玻璃,
+    100% 为近乎纯磨砂, 由用户自行测试选择.
+  - 性能 (5921, 首页三点菜单 30 轮开合循环, 1800 帧窗口):
+    raster p50/p90/p99 = 11.2/14.3/21.7 ms, rasterMax 40.0 ms,
+    over 8.3 ms 96.3%, ui 1.2/2.7/6.0 ms; 相对 5911 (11.0/13.5/20.0,
+    max 28.8, 96.6%) 约 +0.3/+0.8/+1.7 ms, 仍为 ghost 16-tap + FrostRows
+    路径; 未在真机单独测 0% 清晰路径性能.
+- **测试与静态检查**: `flutter test --no-pub`: 140 passed / 2 既有失败
+  (`deleted_account_test.dart`); `test/common/widgets/glass_popup_menu_test.dart`
+  更新 GlassEffect 三项独立缩放用例; `flutter analyze --no-pub` 96 infos,
+  0 error/warning.
+- **构建**: WSL profile arm64 build 5921 (61.6 MB),
+  `C:/Users/jnmjt/AppData/Local/Temp/motion-apk/PiliPlus_1.1.4_profile_5921_test.apk`,
+  已 `adb install -r` 到设备 (`versionCode=5921`, 包名 `com.example.piliplus`).
+- **未验证/待办**: 设置页三项滑杆在真机 UI 上的实际拖动预览 (仅代码审查 +
+  单元测试); 深色模式下的雾面/折射观感与 0% 清晰路径真机性能; 提交与推送.

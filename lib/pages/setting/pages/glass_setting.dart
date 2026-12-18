@@ -18,8 +18,9 @@ import 'package:get/get.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The liquid glass controls: the master switch, the frost opacity and the
-/// morph speed, all in one page under 外观设置.
+/// The liquid glass controls: the master switch, the tint opacity, the frost
+/// veil, the refraction strength and the morph speed, all in one page under
+/// 外观设置.
 class GlassSettingPage extends StatefulWidget {
   const GlassSettingPage({super.key});
 
@@ -40,6 +41,7 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
   // the preview on the new value until the stored setting catches up instead
   // of flashing back to the old one.
   bool _opacityConfirmed = false;
+  bool _frostConfirmed = false;
   bool _refractionConfirmed = false;
 
   static String _formatScale(double scale) => scale == scale.roundToDouble()
@@ -59,6 +61,11 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
     GlassEffect.notifyChanged();
   }
 
+  void _previewFrost(double value) {
+    GlassEffect.previewFrost = value;
+    GlassEffect.notifyChanged();
+  }
+
   void _previewRefraction(double value) {
     GlassEffect.previewRefraction = value;
     GlassEffect.notifyChanged();
@@ -71,6 +78,17 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
     }
     if (GlassEffect.previewOpacity != null) {
       GlassEffect.previewOpacity = null;
+      GlassEffect.notifyChanged();
+    }
+  }
+
+  void _onFrostPopoverClosed() {
+    if (_frostConfirmed) {
+      _frostConfirmed = false;
+      return;
+    }
+    if (GlassEffect.previewFrost != null) {
+      GlassEffect.previewFrost = null;
       GlassEffect.notifyChanged();
     }
   }
@@ -118,7 +136,8 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
     return NormalItem(
       leading: const Icon(Icons.gradient_outlined),
       title: '玻璃透明度',
-      getSubtitle: () => '当前 ${(Pref.glassOpacity * 100).round()}%, 越低越透',
+      getSubtitle: () =>
+          '当前 ${(Pref.glassOpacity * 100).round()}%, 越低染色越淡',
       onTap: _showOpacityDialog,
       popoverBuilder: (context, close, setState) => GlassSliderPopover(
         title: '玻璃透明度',
@@ -144,6 +163,65 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
       // The preview must not outlive the popover, whether it was cancelled,
       // confirmed or dismissed by tapping outside.
       popoverOnClose: _onOpacityPopoverClosed,
+    );
+  }
+
+  Future<void> _showFrostDialog(
+    BuildContext context,
+    VoidCallback setState,
+  ) async {
+    final res = await showGlassDialog<double>(
+      context: context,
+      builder: (context) => SliderDialog(
+        title: const Text('雾面程度'),
+        value: Pref.glassFrost,
+        min: 0.0,
+        max: 1.0,
+        divisions: 20,
+        precise: 2,
+        formatter: (value) => '${(value * 100).round()}%',
+        // Preview while dragging, like the other sliders: every glass
+        // surface rebuilds from the override, so the dialog and the page
+        // behind it change together.
+        onChanged: _previewFrost,
+      ),
+    );
+    GlassEffect.previewFrost = null;
+    if (res != null) {
+      await GStorage.setting.put(SettingBoxKey.glassFrost, res);
+      setState();
+    }
+    GlassEffect.notifyChanged();
+  }
+
+  NormalItem _frostItem() {
+    return NormalItem(
+      leading: const Icon(Icons.cloud_outlined),
+      title: '雾面程度',
+      getSubtitle: () =>
+          '当前 ${(Pref.glassFrost * 100).round()}%, '
+          '0% 为通透折射玻璃, 100% 为纯磨砂',
+      onTap: _showFrostDialog,
+      popoverBuilder: (context, close, setState) => GlassSliderPopover(
+        title: '雾面程度',
+        value: Pref.glassFrost,
+        min: 0,
+        max: 1,
+        divisions: 20,
+        precise: 2,
+        formatter: (value) => '${(value * 100).round()}%',
+        close: close,
+        onChanged: _previewFrost,
+        onDone: (res) async {
+          _frostConfirmed = true;
+          GlassEffect.previewFrost = res;
+          await GStorage.setting.put(SettingBoxKey.glassFrost, res);
+          GlassEffect.previewFrost = null;
+          setState();
+          GlassEffect.notifyChanged();
+        },
+      ),
+      popoverOnClose: _onFrostPopoverClosed,
     );
   }
 
@@ -181,7 +259,7 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
       title: '折射强度',
       getSubtitle: () =>
           '当前 ${(Pref.glassRefraction * 100).round()}%, '
-          '100% 为预设, 随透明度按比例变化',
+          '100% 为预设',
       onTap: _showRefractionDialog,
       popoverBuilder: (context, close, setState) => GlassSliderPopover(
         title: '折射强度',
@@ -253,6 +331,7 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
                     },
                   ),
                   _opacityItem(),
+                  _frostItem(),
                   _refractionItem(),
                   _motionItem(),
                   if (GlassPerfProbe.isAvailable)
@@ -272,8 +351,9 @@ class _GlassSettingPageState extends State<GlassSettingPage> {
                 top: 10,
               ),
               child: Text(
-                '透明度同时作用于霜层, 染色与折射: 越低越透, 折射也越弱. '
-                '折射强度以 100% 为预设, 可单独调低至关闭. '
+                '雾面程度控制霜层与定向遮罩: 0% 为通透折射玻璃, 100% 为纯磨砂; '
+                '玻璃透明度控制染色层浓度; 折射强度以 100% 为预设, 可单独调低至关闭. '
+                '三者作用于整块玻璃, 中心和边缘保持一致. '
                 '动画速度作用于菜单, 弹窗与面板的展开和收起, 关闭后它们直接出现, 不再有过渡.',
                 style: TextStyle(
                   fontSize: 12,

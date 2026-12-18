@@ -749,6 +749,19 @@ void main() {
     float pxPerPt = 3.0 * dprScale;
     float rimPt = rimDist / pxPerPt;
 
+    // PiliPlus face lens: a soft magnifying dome over the flat face so the
+    // whole platter bends the backdrop like a thick glass slab instead of
+    // only the rim. Samples move toward the centre in proportion to their
+    // offset from it (uniform magnification near the centre, rising toward
+    // the corners), scaled by the refraction setting and zero at flat glass.
+    if (!nativeLens && uLensModel > 0.5) {
+        float faceRefract = clamp((uRefractiveIndex - 1.0) / 0.24, 0.0, 1.0);
+        vec2 rel = geometryUV - vec2(0.5);
+        float rr = clamp(dot(rel, rel) * 2.0, 0.0, 1.0);
+        float faceK = (0.03 + 0.05 * rr) * faceRefract;
+        displacement += -rel * uGeometrySize * faceK;
+    }
+
     // When concave platter pinch is active on the iOS 27 paraxial lens
     // (uLensModel > 0.5 && uPinchStrength > 0.001), drive the outer 0.6..1.6 pt
     // meniscus band inward along -normalXY by ~4.8 pt so it catches the track

@@ -76,7 +76,7 @@ void main() {
       expect(GlassEffect.quality.name, 'premium');
     });
 
-    testWidgets('scales refraction with opacity ratio and strength', (
+    testWidgets('applies opacity, frost and refraction independently', (
       tester,
     ) async {
       late BuildContext ctx;
@@ -92,23 +92,50 @@ void main() {
         ),
       );
       expect(glassOverlaySettings(ctx).refractiveIndex, closeTo(1.24, 1e-6));
+      expect(glassOverlaySettings(ctx).thickness, 40);
 
       await tester.runAsync(() async {
         await GStorage.setting.put('glassOpacity', 0.5);
         await GStorage.setting.put('glassRefraction', 0.5);
       });
-      // opacity 0.5 × strength 0.5 = 0.25 of the preset's 0.24 excess.
+      // Refraction follows its own slider, independent of opacity; opacity
+      // only thins the tint.
       expect(
         glassOverlaySettings(ctx).refractiveIndex,
-        closeTo(1.0 + 0.24 * 0.25, 1e-6),
+        closeTo(1.0 + 0.24 * 0.5, 1e-6),
+      );
+      expect(
+        glassOverlaySettings(ctx).glassColor.a,
+        closeTo(0x87 / 255 * 0.5, 1e-3),
       );
 
       await tester.runAsync(() async {
+        await GStorage.setting.put('glassFrost', 0.0);
+      });
+      // No frost at all: the shader takes its clear refraction path.
+      expect(glassOverlaySettings(ctx).frost, 0);
+      expect(glassOverlaySettings(ctx).frostOpacity, 0);
+      expect(glassOverlaySettings(ctx).chromaticAberration, greaterThan(0));
+
+      await tester.runAsync(() async {
+        await GStorage.setting.put('glassFrost', 0.5);
+      });
+      // 0.5 sits on the light preset baseline; it is nudged off so the
+      // large-platter ramp cannot switch to the full-cloud fast path.
+      final halfway = glassOverlaySettings(ctx);
+      expect(halfway.frostOpacity, closeTo(0.494, 1e-6));
+      expect(halfway.frostClamp, closeTo(0.4 * 0.5, 1e-6));
+      expect(halfway.frost, 8);
+
+      await tester.runAsync(() async {
         await GStorage.setting.delete('glassOpacity');
+        await GStorage.setting.delete('glassFrost');
         await GStorage.setting.delete('glassRefraction');
       });
       GlassEffect.previewOpacity = null;
+      GlassEffect.previewFrost = null;
       GlassEffect.previewRefraction = null;
+      GlassEffect.notifyChanged();
     });
   });
 

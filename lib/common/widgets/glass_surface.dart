@@ -23,24 +23,26 @@ abstract final class GlassEffect {
   /// when no preview is running.
   static double? previewOpacity;
 
+  /// Frost override used while the settings slider is being dragged.
+  static double? previewFrost;
+
   /// Refraction override used while the settings slider is being dragged.
   static double? previewRefraction;
 
-  /// Opacity of every glass surface: the user's setting, or the live preview
-  /// while the slider is held.
+  /// Tint opacity of every glass surface: the user's setting, or the live
+  /// preview while the slider is held.
   static double get opacity =>
       (previewOpacity ?? Pref.glassOpacity).clamp(.3, 1.0);
 
+  /// Frost veil of every glass surface, 0 (clear refracting glass) to 1
+  /// (full frost cloud), or the live preview while the slider is held.
+  static double get frost =>
+      (previewFrost ?? Pref.glassFrost).clamp(0.0, 1.0);
+
   /// Configured refraction ratio of the preset, 0 (flat glass) to 1 (the
   /// iOS 27 preset), or the live preview while the slider is held.
-  static double get refractionSetting =>
-      (previewRefraction ?? Pref.glassRefraction).clamp(0.0, 1.0);
-
-  /// Effective refraction applied to the glass optics: the configured ratio
-  /// scaled by the opacity ratio, so turning the glass more transparent also
-  /// softens its bend instead of leaving full refraction on a clear pane.
   static double get refraction =>
-      (opacity * refractionSetting).clamp(0.0, 1.0);
+      (previewRefraction ?? Pref.glassRefraction).clamp(0.0, 1.0);
 
   static bool get isActive => initialized && Pref.enableGlassEffect;
 
@@ -61,57 +63,97 @@ abstract final class GlassEffect {
 /// Optics for floating surfaces that carry text over live content.
 ///
 /// The preset hides what scrolls underneath with two layers: a shallow frost
-/// cloud (8 px, opacity 0.5 in light and 0.65 in dark) and the tint its
-/// `glassColor` carries (a 53% white veil in light, 12% in dark), which the
-/// engine tracks as the face-presence factor and dissolves toward a plain
-/// blur as it drops. The tint is what dominates the look, so the user's
-/// opacity fades both layers together: scaling only the frost, as this did
-/// before, changed almost nothing on screen. Refraction follows the same
-/// ratio, via [GlassEffect.refraction], so a clearer pane bends the page less;
-/// rim and speculars stay untouched, so the surface still reads as glass at
-/// any setting. The default is full opacity and refraction, which keeps the
-/// preset exactly.
+/// cloud (8 px) and the tint its `glassColor` carries (a 53% white veil in
+/// light, 12% in dark), which the engine tracks as the face-presence factor
+/// and dissolves toward a plain blur as it drops. Three user sliders spread
+/// the trade-offs that used to be hard-coded:
 ///
-/// Both variants are rebuilt only when the opacity or refraction changes:
+/// * [GlassEffect.opacity] scales the tint's alpha, so lowering it thins the
+///   face veil while leaving the frost and the bend alone.
+/// * [GlassEffect.frost] is the frost cloud over the backdrop: `0` drops the
+///   cloud and renders clear refracting glass (the shader's displaced sample
+///   with dispersion); `0..1` runs the ghost path with the cloud laid over
+///   the sharp refracted copy at that opacity and scales the directional
+///   wash with it; `1` keeps a near-full cloud so labels sit on an almost
+///   opaque frost. The value stays below 1.0 so the large-platter ramp never
+///   switches to the full-cloud fast path, which drops the refracted ghost
+///   and turns the surface into plain blur.
+/// * [GlassEffect.refraction] scales the refractive index's excess over 1.0,
+///   which drives the rim lens, the face lens and the dispersion together.
+///
+/// A 0.3 ghost blur keeps the sharp rows crisp while staying on the shader's
+/// 16-tap ghost loop, and the 40 dp bevel widens the rim lens band.
+///
+/// Both variants are rebuilt only when a slider changes:
 /// [LiquidGlassSettings] is immutable, so caching them keeps every glass
 /// surface from allocating a fresh settings object on each build.
 LiquidGlassSettings _overlayLight = LiquidGlassSettings.ios27Light;
 LiquidGlassSettings _overlayDark = LiquidGlassSettings.ios27Dark;
 double _overlayOpacity = -1;
+double _overlayFrost = -1;
 double _overlayRefraction = -1;
 
 LiquidGlassSettings glassOverlaySettings(BuildContext context) {
   final opacity = GlassEffect.opacity;
+  final frost = GlassEffect.frost;
   final refraction = GlassEffect.refraction;
-  if (opacity != _overlayOpacity || refraction != _overlayRefraction) {
+  if (opacity != _overlayOpacity ||
+      frost != _overlayFrost ||
+      refraction != _overlayRefraction) {
     _overlayOpacity = opacity;
+    _overlayFrost = frost;
     _overlayRefraction = refraction;
     _overlayLight = _faded(
       LiquidGlassSettings.ios27Light,
       opacity,
+      frost,
       refraction,
     );
-    _overlayDark = _faded(LiquidGlassSettings.ios27Dark, opacity, refraction);
+    _overlayDark = _faded(
+      LiquidGlassSettings.ios27Dark,
+      opacity,
+      frost,
+      refraction,
+    );
   }
   return Theme.maybeBrightnessOf(context) == Brightness.dark
       ? _overlayDark
       : _overlayLight;
 }
 
-/// Scales the preset's two opacity-bearing layers by [opacity] and its
-/// refractive index by [refraction].
+/// Applies [opacity], [frost] and [refraction] to one preset.
 ///
 /// `standardOpacityMultiplier` is deliberately left at 1: the standard
 /// renderer applies it to `glassColor.a` on its own, so raising it here would
 /// apply the same fade twice. The refractive index scales the excess over
-/// 1.0, so 0 leaves a flat frosted pane and 1 keeps the preset exactly.
+/// 1.0, so 0 leaves a flat pane and 1 keeps the preset's bend.
 LiquidGlassSettings _faded(
   LiquidGlassSettings base,
   double opacity,
+  double frost,
   double refraction,
 ) {
+  final clear = frost <= 0.001;
+  // Above this the cloud is opaque enough to read as full frost; keeping the
+  // ghost path (instead of hitting 1.0) keeps the rim lens active at 100%.
+  var cloud = clear ? 0.0 : frost.clamp(0.001, 0.97);
+  // The package ramps the cloud to 1.0 on large platters when the value
+  // matches its preset baseline; nudge an exact match off the baseline so an
+  // explicit choice is not overridden into the no-refraction fast path.
+  if (!clear && (cloud - base.frostOpacity).abs() < 0.006) {
+    cloud = base.frostOpacity < 0.5
+        ? base.frostOpacity + 0.006
+        : base.frostOpacity - 0.006;
+  }
   return base.copyWith(
-    frostOpacity: opacity,
+    frost: clear ? 0 : base.frost,
+    frostOpacity: cloud,
+    frostClamp: base.frostClamp * frost,
+    blur: 0.3,
+    thickness: 40,
+    // The clear path is the only one that reads chromatic aberration; a
+    // small amount splits red and blue at the displaced rim and face.
+    chromaticAberration: clear ? 0.12 : base.chromaticAberration,
     glassColor: base.glassColor.withValues(alpha: base.glassColor.a * opacity),
     refractiveIndex: 1.0 + (base.refractiveIndex - 1.0) * refraction,
   );

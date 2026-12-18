@@ -109,15 +109,23 @@ abstract final class Pref {
     defaultValue: true,
   );
 
-  /// Frost opacity of the glass surfaces, 0.3 (nearly clear) to 1.0.
+  /// Tint opacity of the glass surfaces, 0.3 (lightest tint) to 1.0 (the
+  /// preset's face tint).
   static double get glassOpacity => _setting.get(
     SettingBoxKey.glassOpacity,
     defaultValue: 1.0,
   );
 
+  /// Frost veil of the glass surfaces, 0 (clear refracting glass) to 1.0
+  /// (full frost cloud). Controls the blurred cloud over the backdrop and
+  /// the directional wash that hides text behind labels.
+  static double get glassFrost => _setting.get(
+    SettingBoxKey.glassFrost,
+    defaultValue: 0.6,
+  );
+
   /// Refraction strength of the glass surfaces as a ratio of the preset,
-  /// 0 (no bending) to 1 (the iOS 27 preset). The effective refraction also
-  /// follows [glassOpacity], so a more transparent surface bends less.
+  /// 0 (no bending) to 1 (the iOS 27 preset).
   static double get glassRefraction => _setting.get(
     SettingBoxKey.glassRefraction,
     defaultValue: 1.0,
