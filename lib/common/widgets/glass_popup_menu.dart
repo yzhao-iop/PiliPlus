@@ -53,15 +53,23 @@ class _GlassPopupMenuButtonState<T> extends State<GlassPopupMenuButton<T>>
     implements PopEntry<Object> {
   final _menuController = GlassMenuController();
   ModalRoute<dynamic>? _route;
+  Widget? _cachedBuild;
 
   @override
   late final ValueNotifier<bool> canPopNotifier = ValueNotifier<bool>(true);
+
+  @override
+  void didUpdateWidget(GlassPopupMenuButton<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _cachedBuild = null;
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final route = ModalRoute.of(context);
     if (!identical(route, _route)) {
+      _cachedBuild = null;
       _route?.unregisterPopEntry(this);
       _route = route?..registerPopEntry(this);
     }
@@ -86,8 +94,14 @@ class _GlassPopupMenuButtonState<T> extends State<GlassPopupMenuButton<T>>
 
   @override
   Widget build(BuildContext context) {
+    // didChangeDependencies fires whenever the enclosing route stops or
+    // becomes current; the menu tree itself does not change then. Reusing the
+    // memoized widget keeps every three-dot button on the page from
+    // rebuilding its items and glass menu on the first transition frame.
+    final cached = _cachedBuild;
+    if (cached != null) return cached;
     final widget = this.widget;
-    return GlassOpticsBuilder(
+    return _cachedBuild = GlassOpticsBuilder(
       builder: (context) {
         if (!GlassEffect.isActive) {
           if (!canPopNotifier.value) {

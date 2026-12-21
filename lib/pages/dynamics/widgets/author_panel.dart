@@ -775,15 +775,23 @@ class _AuthorGlassMenuState extends State<_AuthorGlassMenu>
     implements PopEntry<Object> {
   final _menuController = GlassMenuController();
   ModalRoute<dynamic>? _route;
+  Widget? _cachedBuild;
 
   @override
   late final ValueNotifier<bool> canPopNotifier = ValueNotifier<bool>(true);
+
+  @override
+  void didUpdateWidget(_AuthorGlassMenu oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _cachedBuild = null;
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final route = ModalRoute.of(context);
     if (!identical(route, _route)) {
+      _cachedBuild = null;
       _route?.unregisterPopEntry(this);
       _route = route?..registerPopEntry(this);
     }
@@ -808,7 +816,11 @@ class _AuthorGlassMenuState extends State<_AuthorGlassMenu>
 
   @override
   Widget build(BuildContext context) {
-    return GlassOpticsBuilder(
+    // Route visibility changes rebuild this state through ModalRoute.of;
+    // reuse the built glass menu so a page transition does not rebuild it.
+    final cached = _cachedBuild;
+    if (cached != null) return cached;
+    return _cachedBuild = GlassOpticsBuilder(
       builder: (context) => GlassMenu(
         trigger: widget.trigger,
         controller: _menuController,

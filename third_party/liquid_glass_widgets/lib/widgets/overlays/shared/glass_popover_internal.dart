@@ -218,17 +218,15 @@ class _GlassPopoverState extends State<GlassPopover>
       GlassAccessibilityData.of(context).reduceMotion,
     );
     _updateRouteListener();
-    // Reading the inset here subscribes this element to keyboard changes.
-    // This method only runs when the element is about to rebuild, so the new
-    // offsets are picked up by the build that follows without a setState.
-    final keyboard = MediaQuery.maybeViewInsetsOf(context)?.bottom ?? 0.0;
-    if (keyboard != _keyboardInset) {
-      _keyboardInset = keyboard;
-      if (_overlayController.isShowing && _triggerSize != null) {
-        _updatePositionAndClamping();
-      }
-    }
   }
+
+  /// The nearest [MediaQueryData] without subscribing this element to it.
+  ///
+  /// Keyboard insets animate frame by frame; only the mounted overlay child
+  /// (see [_buildMeasuredOverlay]) depends on them, so closed popovers do not
+  /// rebuild with every keyboard frame on the page.
+  MediaQueryData? get _currentMediaQuery =>
+      context.getInheritedWidgetOfExactType<MediaQuery>()?.data;
 
   List<ModalRoute<dynamic>> _findAncestorRoutes() {
     final routes = <ModalRoute<dynamic>>[];
@@ -337,16 +335,20 @@ class _GlassPopoverState extends State<GlassPopover>
       oldWidget.controller?._detach(this);
       widget.controller?._attach(this);
     }
-    // If the popover is showing and the widget configuration changed, refresh
-    // the cached content tree so the user sees up-to-date data. This is the
-    // correct lifecycle hook — never do this inside build().
+    // Refresh the cached content tree only when the builder itself changed;
+    // resizing the card (width, height, or the keyboard inset folding into a
+    // fixed height) only changes its constraints/layout, not its widget tree.
     if (_overlayController.isShowing &&
-        (oldWidget.contentBuilder != widget.contentBuilder ||
-            oldWidget.popoverWidth != widget.popoverWidth ||
-            oldWidget.popoverHeight != widget.popoverHeight)) {
+        oldWidget.contentBuilder != widget.contentBuilder) {
       setState(() {
         _cachedContent = widget.contentBuilder(context, _closePopover);
       });
+    }
+    if (_overlayController.isShowing &&
+        _triggerSize != null &&
+        (oldWidget.popoverWidth != widget.popoverWidth ||
+            oldWidget.popoverHeight != widget.popoverHeight)) {
+      _updatePositionAndClamping();
     }
     if (oldWidget.morphSpeed != widget.morphSpeed) {
       _morphController.speed = widget.morphSpeed;
@@ -701,6 +703,7 @@ class _GlassPopoverState extends State<GlassPopover>
     _triggerOverlayPosition = overlayBox != null
         ? renderBox.localToGlobal(Offset.zero, ancestor: overlayBox)
         : _triggerGlobalPosition;
+    _keyboardInset = _currentMediaQuery?.viewInsets.bottom ?? 0.0;
 
     // Build the content widget exactly once for this open cycle. All
     // subsequent frames read _cachedContent; didUpdateWidget refreshes it
@@ -759,14 +762,30 @@ class _GlassPopoverState extends State<GlassPopover>
     final flutterView = View.of(context);
     final padding = EdgeInsets.fromViewPadding(
         flutterView.padding, flutterView.devicePixelRatio);
-    final keyboard = MediaQuery.maybeViewInsetsOf(context)?.bottom ?? 0.0;
+    final keyboard = _keyboardInset;
     return keyboard <= padding.bottom
         ? padding
         : padding.copyWith(bottom: keyboard);
   }
 
+  /// A fixed height clamped to the space left above the keyboard.
+  ///
+  /// The keyboard inset animates frame by frame, so the card shrinks and
+  /// repositions with it; the widget tree stays cached (see [didUpdateWidget]).
+  double _clampFixedHeight(double height) {
+    final mediaQuery = _currentMediaQuery;
+    if (mediaQuery == null) return height;
+    final maxHeight = mediaQuery.size.height -
+        _keyboardInset -
+        mediaQuery.padding.vertical -
+        24;
+    return math.min(height, math.max(0.0, maxHeight));
+  }
+
   double _effectivePopoverHeight([EdgeInsets? precomputedPadding]) {
-    if (widget.popoverHeight != null) return widget.popoverHeight!;
+    if (widget.popoverHeight != null) {
+      return _clampFixedHeight(widget.popoverHeight!);
+    }
     final maxH = _getMaxPopoverHeight(precomputedPadding);
     // By the time the morph animation uses this value, _measuredContentHeight
     // is guaranteed to be populated via the Offstage measurement pass.
@@ -1108,6 +1127,20 @@ class _GlassPopoverState extends State<GlassPopover>
           ),
         ),
       );
+    }
+
+    // Only the mounted overlay child subscribes to the live keyboard inset,
+    // so a closed popover never rebuilds when the page's keyboard animates.
+    return Builder(builder: _buildMeasuredOverlay);
+  }
+
+  Widget _buildMeasuredOverlay(BuildContext context) {
+    final keyboard = MediaQuery.maybeViewInsetsOf(context)?.bottom ?? 0.0;
+    if (keyboard != _keyboardInset) {
+      _keyboardInset = keyboard;
+      if (_triggerSize != null) {
+        _updatePositionAndClamping();
+      }
     }
 
     // ── Values computed ONCE per overlay build ──────────────────────────────
@@ -1543,6 +1576,7 @@ class _GlassPopoverState extends State<GlassPopover>
     final double contentScale = widget.popoverWidth > 0.0
         ? (currentWidth / widget.popoverWidth).clamp(0.20, 1.2)
         : 1.0;
+    final double effectivePopoverHeight = _effectivePopoverHeight();
 
     // The morph rebuilds this subtree every frame, and the [Opacity],
     // [ImageFiltered] and [Transform.scale] below all wrap the content, so
@@ -1572,7 +1606,7 @@ class _GlassPopoverState extends State<GlassPopover>
     } else {
       measuredContent = SizedBox(
         width: widget.popoverWidth,
-        height: widget.popoverHeight,
+        height: effectivePopoverHeight,
         child: content,
       );
     }
@@ -1593,7 +1627,9 @@ class _GlassPopoverState extends State<GlassPopover>
       minWidth: widget.popoverWidth,
       maxWidth: widget.popoverWidth,
       minHeight: 0,
-      maxHeight: widget.popoverHeight ?? _getMaxPopoverHeight(),
+      maxHeight: widget.popoverHeight == null
+          ? _getMaxPopoverHeight()
+          : effectivePopoverHeight,
       child: Opacity(
         opacity: contentOpacity,
         child: Transform.scale(

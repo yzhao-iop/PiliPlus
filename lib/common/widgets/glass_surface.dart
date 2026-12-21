@@ -96,6 +96,10 @@ class GlassOpticsBuilder extends StatefulWidget {
 
 class _GlassOpticsBuilderState extends State<GlassOpticsBuilder> {
   ModalRoute<dynamic>? _route;
+  bool? _routeIsCurrent;
+  Widget? _cached;
+  int _cachedRevision = -1;
+  int _cachedActiveRevision = -1;
 
   @override
   void initState() {
@@ -107,6 +111,23 @@ class _GlassOpticsBuilderState extends State<GlassOpticsBuilder> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _route = ModalRoute.of(context);
+    final isCurrent = _route?.isCurrent ?? true;
+    // Becoming covered or current only changes whether optics ticks are
+    // applied, not the surface's own layout. Keep the cached subtree so a
+    // route transition does not rebuild every glass control on both pages on
+    // its first frame; a revision change still refreshes it in [build].
+    // Any other dependency change (theme, media query, ...) clears the cache
+    // so the builder can read the new context as before.
+    if (_routeIsCurrent == isCurrent) {
+      _cached = null;
+    }
+    _routeIsCurrent = isCurrent;
+  }
+
+  @override
+  void didUpdateWidget(GlassOpticsBuilder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _cached = null;
   }
 
   @override
@@ -125,7 +146,19 @@ class _GlassOpticsBuilderState extends State<GlassOpticsBuilder> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context);
+  Widget build(BuildContext context) {
+    final revision = GlassEffect.revision.value;
+    final activeRevision = GlassEffect.activeRevision.value;
+    final cached = _cached;
+    if (cached != null &&
+        _cachedRevision == revision &&
+        _cachedActiveRevision == activeRevision) {
+      return cached;
+    }
+    _cachedRevision = revision;
+    _cachedActiveRevision = activeRevision;
+    return _cached = widget.builder(context);
+  }
 }
 
 /// Optics for floating surfaces that carry text over live content.

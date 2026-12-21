@@ -157,6 +157,40 @@ void main() {
   });
 
   group('GlassPopupMenuButton', () {
+    testWidgets('route transition does not rebuild menu items', (tester) async {
+      final navigatorKey = GlobalKey<NavigatorState>();
+      var itemBuilds = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigatorKey,
+          home: Scaffold(
+            body: GlassPopupMenuButton<void>(
+              tooltip: '更多',
+              icon: const Icon(Icons.more_vert_outlined, size: 17),
+              itemBuilder: (context) {
+                itemBuilds++;
+                return const [PopupMenuItem<void>(child: Text('测试'))];
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(itemBuilds, 1);
+
+      navigatorKey.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('next')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(itemBuilds, 1);
+
+      navigatorKey.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(itemBuilds, 1);
+    });
+
     testWidgets('keeps its icon and tooltip target', (tester) async {
       await tester.pumpWidget(
         _slot(

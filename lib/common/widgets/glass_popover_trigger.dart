@@ -65,15 +65,25 @@ class _GlassPopoverTriggerState extends State<GlassPopoverTrigger>
     implements PopEntry<Object> {
   final _controller = GlassPopoverController();
   ModalRoute<dynamic>? _route;
+  Widget? _cachedBuild;
 
   @override
   late final ValueNotifier<bool> canPopNotifier = ValueNotifier<bool>(true);
+
+  @override
+  void didUpdateWidget(GlassPopoverTrigger oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The parent rebuilt this trigger (new builder, size, content, ...):
+    // discard the memoized subtree so the new configuration takes effect.
+    _cachedBuild = null;
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final route = ModalRoute.of(context);
     if (!identical(route, _route)) {
+      _cachedBuild = null;
       _route?.unregisterPopEntry(this);
       _route = route?..registerPopEntry(this);
     }
@@ -108,7 +118,14 @@ class _GlassPopoverTriggerState extends State<GlassPopoverTrigger>
 
   @override
   Widget build(BuildContext context) {
-    return GlassOpticsBuilder(
+    // ModalRoute.of in didChangeDependencies also fires when this route stops
+    // or becomes current, which would otherwise rebuild every trigger on the
+    // page at the first frame of a route transition. The built subtree does
+    // not depend on that status (GlassOpticsBuilder handles optics changes),
+    // so reuse the same widget instance and let the element skip the rebuild.
+    final cached = _cachedBuild;
+    if (cached != null) return cached;
+    return _cachedBuild = GlassOpticsBuilder(
       builder: (context) {
         final active = GlassEffect.isActive;
         final onPressed = widget.onPressed;
@@ -123,23 +140,17 @@ class _GlassPopoverTriggerState extends State<GlassPopoverTrigger>
           widget.width ?? GlassOverlayMetrics.popoverWidth,
           MediaQuery.sizeOf(context).width - 24,
         );
-        // A card that carries a text field has to stay above the keyboard,
-        // so a fixed height shrinks by the keyboard inset instead of running
-        // off the bottom of the screen.
-        final mediaQuery = MediaQuery.of(context);
-        final maxHeight = mediaQuery.size.height -
-            mediaQuery.viewInsets.bottom -
-            mediaQuery.padding.vertical -
-            24;
-        final height = widget.height == null
-            ? null
-            : math.min(widget.height!, math.max(0.0, maxHeight));
+        // A card that carries a text field stays above the keyboard inside
+        // GlassPopover, which clamps its effective height against the live
+        // view inset. Keeping that clamp out of this widget means the keyboard
+        // animation never rebuilds the trigger or refreshes the popover's
+        // cached content frame by frame.
         return GlassPopover(
           triggerBuilder: (context, _) => trigger,
           controller: _controller,
           contentBuilder: widget.contentBuilder,
           popoverWidth: width,
-          popoverHeight: height,
+          popoverHeight: widget.height,
           popoverBorderRadius: GlassRadii.platter,
           settings: glassOverlaySettings(context),
           quality: GlassEffect.quality,
