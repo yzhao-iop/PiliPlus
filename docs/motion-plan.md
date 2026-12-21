@@ -965,3 +965,81 @@ Material 路径保持原样.
 - **测试与静态检查**: `flutter test --no-pub`: 145 passed / 2 既有失败
   (`deleted_account_test.dart`); `flutter analyze --no-pub`: 96 issues (均为
   既有 info), 0 error/warning.
+
+## 17. 视频页转场遮挡裁剪与有效隔离复测 (2026-12-21)
+
+- **用户反馈**: 上一轮修复后 "打开视频界面还是有点卡", 需要继续检测并修复.
+- **诊断开关工具修复**: 此前 `run_variants1.py` 通过 `adb shell sh -c
+  'echo ... > motion_diag'` 写开关, 设备 shell 解析后文件只有换行, 导致
+  5945-5967 期间所有变体结果实际都是基线; 改为本地临时文件 + `adb push`
+  后在快照诊断包 5968-5979 上重新隔离 (仅快照临时开关, 未进仓库):
+  - `hidepushed` (隐藏被推入的视频页, 只画首页): push raster 首 12 帧
+    [3.4, 12.2, 15.8, 12.5, 11.9, 9.1, 9.1, 7.6, 5.8, 6.0, 3.9, 3.9] ms,
+    pop [5.6, 22.0, 14.1, 11.6, 9.6, 8.1, 5.1, 3.4, ...] ms;
+    `hidepushed_glassoff_springonly` push 多在 1.5-2 ms (最高 ~8),
+    pop 最高 7.8 后 1.3-2.0 ms → 纯位移与视频页内容很轻.
+  - `hidepushed_surfaceless` (关闭 `GlassSurface`, 保留首页信息流角标):
+    push max 7.5 / 多在 2-5 ms, pop [3.7, 4.5, 2.2, 1.9, 2.4, 2.1, ...] ms
+    → 首页搜索胶囊与悬浮底栏两块 `GlassSurface` 是首页每帧重绘的主导成本.
+    `nopass1` / `nopass2` 各减少约 4-10 ms; `nobadge` 中等 (push max 12.3,
+    pop max 10.8); `noshare` (禁用同组 Pass 2 共享)、`norows` (整面 frost)、
+    `frostone` (整云快速路径)、`nopill`、`opaque_pages`、`noambient`、
+    `noshadow`、`norefr` 均无稳定收益; `noscene`/`hidefirst` 会让首页无法
+    命中点击, 不作测量.
+  - 因此上一节 "LiquidGlassLayer pass 只占约 3.5 ms" 的判断不成立: 在首页
+    重绘时 Pass 1 frost/blur 与 Pass 2 backdrop+shader 合计约 10-14 ms/帧,
+    角标合组仍保留 (约 2-3 ms).
+  - **放弃的无损尝试**:
+    - rowmask: 新写着色器让奇数物理行直接采样模糊结果替代 `FrostRows`,
+      相位对齐与相关性验证通过, 但转场无收益, 发动态大面板开合反而变慢
+      (打开稳态 9.5-10 ms vs 基线 3-8 ms, 关闭峰值 19-29 ms vs 20-27 ms),
+      未移植.
+    - `SnapshotWidget`: push raster p50 0.6 ms / pop max 10.8 ms, 但 Impeller
+      下 `OffsetLayer.toImageSync` 无法正确栅格化 `BackdropFilter`: 慢速转场
+      截图显示搜索胶囊变成纯灰 (127,127,127 vs 实时磨砂 238,236,239), 底栏
+      失去磨砂, 即使 `noshare` 仍如此, 丢弃.
+    - `GlassEffect` 的 `captureImage` 路径需要一块不含玻璃且非 `RepaintBoundary`
+      无法快照的首页内容边界, 信息流内嵌角标 `BackdropFilter`, 且转场中每次
+      位移都需重建捕获, 投入与风险过大, 本轮不做.
+- **无损修复 (遮挡裁剪)**: 当本路由上方是"带不透明整屏玻璃背景的玻璃转场页"
+  且其上无其他路由时, 下方路由只绘制上方页面尚未覆盖的左侧区域:
+  - `GlassAmbientBackground` 在激活时通过 `GlassOpaquePage.mark(ModalRoute.of
+    (context))` 标记所在 `PageRoute` (仅真正画了整屏不透明 canvas 背景的页面,
+    如 `SimpleScaffold` / `GlassPageBackground`; 透明页不会被裁剪).
+  - `MotionPageRoute` 覆写 `didChangeNext` 用 `WeakReference` 记录上方路由;
+    仅当上方是 `MotionPageRoute`、`usesGlassSpring`、`opaque`、已标记且自身
+    `secondaryAnimation == 0` 时启用. 裁剪宽度取上方页面的实际
+    `primary = next.popGestureInProgress ? rawSecondary : _secondary.value`,
+    覆盖"上方页面左缘 = (1 - primary) * 屏宽"的区域, 留 2 px 安全边避免
+    上方页面抗锯齿边缘露出下层像素; 手势线性拖动与弹簧回弹均使用同一路径.
+    `secondaryAnimation` 为 `ProxyAnimation` 且不是 `TrainHoppingAnimation`
+    时才生效, 避免连推两页时误裁剪.
+  - `_CoverClip` / `_RenderCoverClip` (RenderProxyBox): 可见比例 <= 0 时直接
+    不画子树 (保留 element/state), 部分覆盖时用 `pushClipRect` 裁剪, 比例为 1
+    时与原绘制路径完全一致. 以 `Stack` 外层固定节点存在, 不改变子树结构.
+  - 效果: 返回时视频页完全盖住首页的首帧不再绘制首页 (16-18 ms → 2-6 ms),
+    重叠阶段仅绘制未遮住的首页条带; 进入/返回过程中被遮住的玻璃
+    `BackdropFilter` 整屏 pass 不再执行.
+- **真机复测** (CPH2653 120Hz 1440x3168, `192.168.100.157:36977`, profile
+  arm64, 诊断包 5977/5978 精确 primary, 5979 加 `GlassOpaquePage` 标记校验,
+  每轮 tap 首页卡进入 + 返回):
+  - 返回 pop: 基线首 12 帧约
+    [17.2-18.5, 17.9-21.6, 16.4-21.2, 11.7-16.1, 9.1-10.4, 5.8-6.6, ...]
+    ms, max 17.9-21.6, p90 16.4-18.5; 裁剪后首 12 帧约
+    [2.1-6.4, 13.0-13.4, 12.0-13.9, 11.8-13.2, 9.5-12.9, 4.8-10.2, ...]
+    ms, max 13.0-14.0, p90 12.0-13.1; 首帧下降约 12-15 ms, 重叠帧下降约
+    4-7 ms. 加标记后的 5979 复测同样从 max 21.6 / p90 18.5 降到 max 13.9 /
+    p90 12.7 ms, 确认视频页通过 `SimpleScaffold` → `GlassAmbientBackground`
+    被正确标记.
+  - 进入 push: 起始帧首页仍几乎完整可见, 无遮挡可裁, 前 3-4 帧仍约
+    13-18 ms; 中后帧随覆盖比例增大有所下降 (p90 约 13-15 ms, 偶发 18-20 ms
+    来自视频页异步加载触发的 UI build 尖峰, build p50 ~1.5 ms / p90 ~6-8 ms),
+    整体为中性到小幅改善. 在保留首页两块 GlassSurface 的硬约束下, 起始几帧
+    的整屏 backdrop pass 暂无无损消除办法.
+  - 验证后已恢复干净候选 5959 (versionCode 5959, `adb install -r`) 并删除
+    `/sdcard/Android/data/com.example.piliplus/files/motion_diag`.
+- **测试与静态检查**: 新增 `test/common/motion/cover_clip_test.dart`
+  (不透明标记页覆盖时不画下层并在外来页面左缘裁剪, 完成后恢复整页绘制;
+  无标记透明页不裁剪); `flutter test --no-pub`: 152 passed / 2 既有失败
+  (`deleted_account_test.dart`); `flutter analyze --no-pub`: 96 issues (均为
+  既有 info), 0 error/warning.
