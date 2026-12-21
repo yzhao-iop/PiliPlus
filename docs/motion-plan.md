@@ -888,7 +888,7 @@ Material 路径保持原样.
 - **设备状态**: 已重新安装干净 build 5937 (`PiliPlus_1.1.5_profile_5937_motion.apk`),
   诊断构建仅短暂验证后覆盖, 未留在设备; 系统屏幕亮度/自动亮度设置未改动.
 
-## 16. 视频页进入/返回卡顿诊断与封面角标 backdrop 合并 (2026-12-18)
+## 16. 视频页进入/返回卡顿诊断与封面角标 backdrop 合并 (2026-12-18 诊断与修复, 2026-12-21 真机复测)
 
 - **用户反馈**: 进入视频播放页与返回都非常卡顿; 上一节的返回曲线修复只改善了
   位移节奏, 未解决帧率问题.
@@ -922,7 +922,7 @@ Material 路径保持原样.
     `PBadge`. Impeller 下每个 `BackdropFilter` 即使只覆盖小角标也会打断
     render pass 并复制整屏 backdrop, 一屏约 10 个即约 10 次整屏复制, 与剩余
     约 5 ms/帧吻合.
-- **无损修复 (候选)**:
+- **无损修复** (提交 `71b6a3dd8`):
   - `GlassCoverBadge` 改用 `BackdropFilter.grouped(filter: _coverBadgeBlur)`,
     并继续复用顶层同一 `ui.ImageFilter` 实例 (引擎合并要求 filter 相同);
     封面角标在网格/列表中互不重叠, 符合 `BackdropGroup` 使用条件.
@@ -939,16 +939,29 @@ Material 路径保持原样.
     外层 BackdropGroup key 且共享同一 filter; 无 group 时 key 为 null);
     `test/common/motion/page_transition_test.dart` 新增路由 BackdropGroup
     key 稳定用例.
+- **真机复测 (build 5952 诊断包, 3 轮首页卡片 ↔ 视频详情, PID 过滤)**:
+  - 修复后 (含角标合组 + hoist): push raster p50/p90/p99/max =
+    6.3/13.1/16.3/17.3 ms (over8.3 = 21/66), pop = 3.3/17.1/21.4/23.8 ms
+    (over8.3 = 21/70); build p50 1.5 / 0.7 ms. 基线为 push ~11.7-11.8 /
+    pop ~10.9-11.1 ms p50, 稳态帧时间明显进入 120 Hz 预算: push 中后段
+    约 3-6 ms, pop 中后段约 1.3-3.2 ms.
+  - 剩余超标帧集中在转场起始两页大面积重叠的 4-7 帧 (push 首 5 帧约
+    9-17 ms, pop 首 7 帧约 20→9 ms); 对照单轮 `nobadge` (push 7.4 / pop
+    2.0 ms, pop 首帧仍 16-19 ms) 与 `glassoff springonly` (push 5.8 / pop
+    2.0 ms, pop 全程 2-4 ms), 角标合组已消掉持续开销, 起始尖峰来自两页
+    玻璃面重叠本身, 在保留所有玻璃面的硬约束下不再处理.
+  - 控制台 GlassPerf 3 轮窗口: raster p50/p90/p99 = 2.9/10.4/21.4 ms,
+    over8.3 = 49/371 (13.2 %, 含启动 141 ms 异常帧); `nobadge` 5.7 %、
+    `glassoff springonly` 1.6 %.
 - **构建与设备状态**:
   - 干净候选 build 5951 (profile arm64):
     `C:/Users/jnmjt/AppData/Local/Temp/motion-apk/candidate_5951.apk`.
   - 含上述修复与诊断开关的 build 5952:
     `C:/Users/jnmjt/AppData/Local/Temp/motion-apk/diag_group_5952.apk`.
-  - 设备在验证 5950/5951 前离线 (`adb devices` 无设备, 无线调试地址
-    `192.168.100.124:34947` 连接超时), 手机当前仍为诊断包 5949; 下次连机
-    需先覆盖安装干净候选 5951 并做短时 PID 过滤复测, 验证角标合组后的
-    push/pop raster 是否降到 8.3 ms 预算内, 然后清除诊断开关文件; 候选修复
-    尚未真机复测.
+  - 手机重新上线后通过局域网自扫端口连上 `192.168.100.139:38027`
+    (CPH2653, Android 无线调试端口自动扫描); 短暂安装 5952 完成上述复测后
+    已删除 `motion_diag` 开关文件并 `adb install -r` 覆盖回干净候选 5951
+    (versionCode=5951 已确认), 设置保留; 未留下诊断包或开关.
 - **测试与静态检查**: `flutter test --no-pub`: 145 passed / 2 既有失败
   (`deleted_account_test.dart`); `flutter analyze --no-pub`: 96 issues (均为
   既有 info), 0 error/warning.
