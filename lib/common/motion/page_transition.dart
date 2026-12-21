@@ -1,9 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:PiliPlus/common/motion/motion_clock.dart';
 import 'package:PiliPlus/common/motion/reduced_motion.dart';
 import 'package:PiliPlus/common/motion/springs.dart';
-import 'package:PiliPlus/common/widgets/glass_surface.dart' show GlassEffect;
+import 'package:PiliPlus/common/widgets/glass_surface.dart'
+    show GlassEffect, GlassOpaquePage;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show PaintingContext, RenderProxyBox;
 import 'package:flutter/services.dart' show PredictiveBackEvent;
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
@@ -37,6 +41,29 @@ class MotionPageRoute<T> extends GetPageRoute<T> {
   static const Duration _popNominal = Duration(milliseconds: 300);
 
   bool _popGestureActive = false;
+  WeakReference<Route<dynamic>>? _nextRoute;
+
+  @override
+  void didChangeNext(Route<dynamic>? nextRoute) {
+    super.didChangeNext(nextRoute);
+    _nextRoute = nextRoute == null ? null : WeakReference(nextRoute);
+  }
+
+  /// The route directly above this one when it slides an opaque glass page
+  /// over this route and nothing else is stacked above it.
+  ///
+  /// Used to clip this route's paint to the part the page above has not
+  /// reached yet; see [GlassSpringPageTransition]'s cover clip.
+  MotionPageRoute<dynamic>? get _opaqueGlassNext {
+    final next = _nextRoute?.target;
+    if (next is! MotionPageRoute || !next.usesGlassSpring || !next.opaque) {
+      return null;
+    }
+    if (!GlassOpaquePage.isMarked(next)) return null;
+    final nextSecondary = next.secondaryAnimation;
+    if (nextSecondary != null && nextSecondary.value != 0.0) return null;
+    return next;
+  }
 
   /// Whether this route renders the glass spring transition.
   bool get usesGlassSpring {
@@ -409,21 +436,45 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
     final primary = linear ? rawPrimary : _primary.value;
     final secondary = linear ? rawSecondary : _secondary.value;
     final scrimAlpha = (0.18 * secondary).clamp(0.0, 0.18);
-    return Stack(
-      fit: StackFit.passthrough,
-      children: [
-        FractionalTranslation(
-          translation: Offset((1.0 - primary) - 0.28 * secondary, 0.0),
-          child: child,
-        ),
-        Positioned.fill(
-          child: IgnorePointer(
-            child: ColoredBox(
-              color: const Color(0xFF000000).withValues(alpha: scrimAlpha),
+    var coverVisible = 1.0;
+    final route = widget.route;
+    final next = route is MotionPageRoute && route.opaque
+        ? route._opaqueGlassNext
+        : null;
+    final secondaryAnimation = widget.secondaryAnimation;
+    if (next != null &&
+        secondaryAnimation is ProxyAnimation &&
+        secondaryAnimation.parent != null &&
+        secondaryAnimation.parent is! TrainHoppingAnimation) {
+      // The page above paints an opaque full-screen backdrop and its leading
+      // edge sits at `1 - nextPrimary` of the screen width, so nothing of
+      // this route to the right of that edge can be seen. Skip painting there:
+      // the backdrop filters of the glass surfaces underneath otherwise run
+      // their full-screen passes every transition frame even when the page
+      // they belong to is completely covered.
+      final nextPrimary = next.popGestureInProgress
+          ? rawSecondary
+          : _secondary.value;
+      coverVisible = 1.0 - nextPrimary;
+    }
+    return _CoverClip(
+      visibleFraction: coverVisible,
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          FractionalTranslation(
+            translation: Offset((1.0 - primary) - 0.28 * secondary, 0.0),
+            child: child,
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ColoredBox(
+                color: const Color(0xFF000000).withValues(alpha: scrimAlpha),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -569,6 +620,65 @@ class _GlassPredictiveBackScopeState extends State<GlassPredictiveBackScope>
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+class _CoverClip extends SingleChildRenderObjectWidget {
+  const _CoverClip({required this.visibleFraction, required super.child});
+
+  final double visibleFraction;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderCoverClip(visibleFraction);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderCoverClip renderObject,
+  ) {
+    renderObject.visibleFraction = visibleFraction;
+  }
+}
+
+/// Paints its child only over the leading [visibleFraction] of its width.
+///
+/// A non-positive fraction skips the child entirely, keeping its element and
+/// state alive while the opaque page above covers every pixel.
+class _RenderCoverClip extends RenderProxyBox {
+  _RenderCoverClip(this._visibleFraction);
+
+  double _visibleFraction;
+
+  /// Guard band at the cut so the incoming page's anti-aliased leading edge
+  /// still blends over this route's pixels.
+  static const double _safety = 2.0;
+
+  set visibleFraction(double value) {
+    if (value == _visibleFraction) return;
+    _visibleFraction = value;
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final child = this.child;
+    if (child == null) return;
+    final width = size.width;
+    final uncovered = _visibleFraction * width;
+    if (uncovered <= 0.0) return;
+    final right = math.min(width, uncovered + _safety);
+    if (right >= width) {
+      context.paintChild(child, offset);
+      return;
+    }
+    context.pushClipRect(
+      needsCompositing,
+      offset,
+      Rect.fromLTRB(0.0, 0.0, right, size.height),
+      (context, offset) => context.paintChild(child, offset),
+      clipBehavior: Clip.hardEdge,
+    );
+  }
 }
 
 class _EdgeBackGestureRecognizer extends HorizontalDragGestureRecognizer {

@@ -6,6 +6,23 @@ import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Marks pages that paint an opaque full-screen glass backdrop.
+///
+/// Route transitions use this mark to cull an underlying page wherever an
+/// incoming opaque page already covers it, without guessing from route types:
+/// only pages that actually include [GlassAmbientBackground] (through
+/// [SimpleScaffold], [GlassPageBackground] or their own build) qualify.
+abstract final class GlassOpaquePage {
+  static final Expando<bool> _marked = Expando<bool>('GlassOpaquePage');
+
+  static void mark(Route<dynamic>? route) {
+    if (route is PageRoute<dynamic>) _marked[route] = true;
+  }
+
+  static bool isMarked(Route<dynamic>? route) =>
+      route != null && (_marked[route] ?? false);
+}
+
 /// Global switch for the liquid glass surfaces.
 ///
 /// The optics come from `liquid_glass_widgets` (iOS 27 theme preset,
@@ -43,8 +60,7 @@ abstract final class GlassEffect {
 
   /// Frost veil of every glass surface, 0 (clear refracting glass) to 1
   /// (full frost cloud), or the live preview while the slider is held.
-  static double get frost =>
-      (previewFrost ?? Pref.glassFrost).clamp(0.0, 1.0);
+  static double get frost => (previewFrost ?? Pref.glassFrost).clamp(0.0, 1.0);
 
   /// Configured refraction ratio of the preset, 0 (flat glass) to 1 (the
   /// iOS 27 preset), or the live preview while the slider is held.
@@ -302,6 +318,7 @@ class GlassAmbientBackground extends StatelessWidget {
         if (!GlassEffect.isActive) {
           return const SizedBox.shrink();
         }
+        GlassOpaquePage.mark(ModalRoute.of(context));
         final theme = Theme.of(context);
         // `canvasColor` rather than `surface`: it stays pure black under the
         // pure-black theme, so the backdrop never washes it out to grey.
