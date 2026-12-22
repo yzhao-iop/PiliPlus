@@ -61,24 +61,29 @@ class _SearchPageState extends State<SearchPage> {
       body: Padding(
         padding: .only(left: padding.left, right: padding.right),
         child: ViewInsetsSafeArea(
-          child: CustomScrollView(
-            slivers: [
-              if (_searchController.searchSuggestion) _buildSearchSuggest(),
-              if (isPortrait) ...[
-                ?trending,
-                _buildHistory,
-                ?rcmd,
-              ] else if (trending != null || rcmd != null)
-                SliverCrossAxisGroup(
-                  slivers: [
-                    SliverMainAxisGroup(slivers: [?trending, ?rcmd]),
-                    _buildHistory,
-                  ],
-                )
-              else
-                _buildHistory,
-              SliverPadding(padding: .only(bottom: padding.bottom)),
-            ],
+          // The history chips paint their fill and ripple on this single
+          // transparent ink surface instead of mounting one Material each.
+          child: Material(
+            type: MaterialType.transparency,
+            child: CustomScrollView(
+              slivers: [
+                if (_searchController.searchSuggestion) _buildSearchSuggest(),
+                if (isPortrait) ...[
+                  ?trending,
+                  _buildHistory,
+                  ?rcmd,
+                ] else if (trending != null || rcmd != null)
+                  SliverCrossAxisGroup(
+                    slivers: [
+                      SliverMainAxisGroup(slivers: [?trending, ?rcmd]),
+                      _buildHistory,
+                    ],
+                  )
+                else
+                  _buildHistory,
+                SliverPadding(padding: .only(bottom: padding.bottom)),
+              ],
+            ),
           ),
         ),
       ),
@@ -365,6 +370,7 @@ class _SearchPageState extends State<SearchPage> {
                     fontSize: 14,
                     overflow: .ellipsis,
                     padding: const .fromLTRB(11, 8, 11, 0),
+                    useInk: true,
                   ),
                 ),
               ),
