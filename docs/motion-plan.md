@@ -1043,3 +1043,84 @@ Material 路径保持原样.
   无标记透明页不裁剪); `flutter test --no-pub`: 152 passed / 2 既有失败
   (`deleted_account_test.dart`); `flutter analyze --no-pub`: 96 issues (均为
   既有 info), 0 error/warning.
+
+## 18. 转场异步 UI 更新门控与收回卡顿定位 (2026-12-22)
+
+- **用户反馈**: 打开视频界面 "还是有点卡"; 追加 "不止是弹出动画卡, 而且
+  收回动画更卡" 与 "这都是待解决的问题"; 另询问 "为什么一直开我手机的自动
+  旋转".
+- **自动旋转核查**: 开测前读取 `accelerometer_rotation=0` (关闭),
+  `user_rotation=0`. 测试过程中发现该项变为 1; 逐项隔离证实是测试脚本用
+  `adb shell monkey` 启动 App 造成的: 即使 `monkey ... 0` (0 个事件) 且
+  目标换成 `com.android.settings`, 执行后系统 `accelerometer_rotation` 也从
+  0 变 1; 纯等待、`input tap`、`am start` 启动均保持 0. 应用本身不写该设置:
+  `setting.hive` 中 `horizontalScreen=false` (启动仅 `portraitUpMode()`),
+  源码与本次会话全部脚本均无 `settings put`/方向键写入. 已把所有测试脚本的
+  monkey 启动改为 `am start -W -n com.example.piliplus/.icon.Smoked75`, 并
+  `settings put system accelerometer_rotation 0` 恢复原状, 之后用 `am start`
+  完成多轮开合验证该项始终为 0/0. 此前用户多次看到的自动旋转被打开即为该
+  monkey 启动方式所致, 后续自动化不再使用 monkey.
+- **诊断环境**: 手机换到 `192.168.100.245`; 原配对失效 (adb 证书
+  `CERTIFICATE_UNKNOWN`), 用户给出配对端口/配对码重新 `adb pair` 后经 mDNS
+  连接; 无线调试端口会随开关变化 (由会话自动扫描/用户给出端口). 诊断包 5982:
+  `nodefer` (关闭门控), `traceintro` (ITRACE 分段计时), 既有 `skip*`/玻璃
+  隔离开关与 `coverclip`. 每次变体独立冷启动首页内容不同, 单轮方差大; 采用
+  启动后预热 10 s + 同会话 5 轮往返 (~120 帧) 的预热统计对比.
+- **打开卡顿根因确认**: ITRACE 显示 `UgcIntroPanel.build` 内直接构造各段
+  Widget 仅 0.02-0.29 ms, 但 `videoDetail`/tags/点赞关注状态/封面/评论数等
+  异步响应在转场期间到达时, `Obx` 触发整段子树(element/child build、布局与
+  图片解码) 在转场帧内重建, 形成 3-6 ms build 尖峰 (4 轮冷启 A/B: nodefer
+  build p90 6.0-6.3 ms vs 门控 1.4-2.1 ms). 预热 5 轮 A/B (同一基线口径):
+  - `coverclip` (门控开): push build p50/p90 1.3/2.4 ms, raster p50/p90/p99
+    5.8/10.6/16.7 ms (over8.3 23/122); pop build 0.9/1.5, raster
+    4.2/12.2/20.7 ms (over8.3 27/118).
+  - `coverclip_nodefer`: push build 1.5/3.4 ms, raster 5.8/11.4/15.8 ms
+    (over8.3 26/119); pop build 0.8/1.6, raster 4.8/13.7/17.8 ms (27/116).
+  - 门控对打开动画 UI build 有效 (冷启 p90 约降 4 ms, 预热约降 1 ms 且消除
+    响应早晚带来的尖峰), push raster 小幅改善; 收回动画不受门控影响 (符合
+    预期).
+- **无损修复 (转场更新门控)**: 新增 `lib/common/motion/route_update_gate.dart`
+  (`RouteUpdateGate`): 按视频路由 `heroTag` 注册 (`VideoDetailPageV` initState
+  注册、didChangeDependencies 绑定 `ModalRoute` 的 primary/secondary
+  animation、dispose 注销), 转场动画运行期间 (`isAnimating`) 把 UI 更新排入
+  队列, 动画结束后下一帧 post-frame 按序一次性 flush; 路由被 pop (dismissed)
+  时丢弃队列避免向将销毁页面写入. 未注册 gate 的页面/测试直接立即执行.
+  接入 `UgcIntroController` 的 `videoDetail`/`updateIndex`/封面/评论数、
+  `staffRelations`/`userStat`、点赞投币收藏关注状态、`queryFollowStatus`
+  (异步响应使用已加载 detail 不再依赖尚未写入的 `videoDetail.value`) 与
+  `CommonIntroController.queryVideoTags`. `queryVideoIntro` 中播放器
+  `onVideoDetailChange` 仍在响应到达时立即调用, 不在门控内, 不延迟起播.
+  相关列表/通用列表门控经预热 `skiprelated` 对比 (push raster p50 4.5 vs
+  5.8 ms, p90 10.5 vs 10.6 ms, build p90 2.0 vs 2.4 ms) 收益很小且会把
+  `Skeleton` 闪烁 ShaderMask 留在转场期间, 已回退未保留.
+- **收回动画残余定位 (5982 预热 5 轮)**:
+  - `surfaceless` (关闭 `GlassSurface`): push raster p50/p90 4.8/7.2 ms
+    (over8.3 3/125), pop 2.8/6.9 ms (over8.3 6/129) → 首页搜索胶囊 + 悬浮
+    底栏两块 `GlassSurface` 的整屏 backdrop pass 仍占 pop 约 5 ms p90 /
+    push 约 3.4 ms p90.
+  - `nobadge`: push 5.5/9.2 (18/126), pop 3.7/10.9 (20/120) → 封面色差角标
+    共享 blur 约 1.3-1.4 ms p90; `nopill` push 5.5/10.7, pop 4.0/12.9 无收益
+    (关注玻璃按钮不是成本); 单轮 `nofrost`/`norefr` 置零参数不减少 pass
+    数, pop p90 仍 13-14 ms.
+  - `skipugcintro_skiprelated` 两次: pop p50/p90 3.5/7.8 与 3.5/8.1 ms
+    (over8.3 10/130, 13/129), push p90 10.7-11.4 → 播放器下方内容 (简介
+    面板或相关列表, 二选一在屏即约 4 ms p90): `skipugcintro` 单独 pop p90
+    11.0, `skiprelated` 单独 12.3, `skipintrodesc` 11.7, `skipintroaction`
+    13.2, 无单一部件可减; 属于滑出路由内容逐帧栅格化成本, 不能隐藏/替换.
+  - 旧 `noexit` (去掉首页视差位移) pop p90 仍 11.0 ms, 说明成本来自每帧
+    backdrop pass 而非 transform 抖动; 冻结视差无收益且会改变动画观感, 不做.
+    结论: 在 §0 硬约束 (保留首页玻璃面/磨砂/折射, 不替换为纯色, 不做整页
+    capture) 下, 收回动画的剩余成本是首页玻璃整屏 pass (~5 ms) + 滑出页
+    内容 (~4 ms) 的结构性下限; 已确认无进一步无损代码改动. 打开动画同样
+    受首页玻璃起始 2-5 帧 (10-17 ms) 限制.
+- **测试与静态检查**: 新增 `test/common/motion/route_update_gate_test.dart`
+  6 项 (空闲立即执行; push 动画结束按序 flush; 被覆盖页 reveal 结束 flush;
+  pop dismissed 丢弃队列; dispose 清理; 注册表单例). `flutter test --no-pub`:
+  158 passed / 2 既有失败 (`deleted_account_test.dart`); `flutter analyze
+  --no-pub`: 96 issues (均为既有 info), 0 error/warning.
+- **设备清理**: 删除 `/sdcard/Android/data/com.example.piliplus/files/motion_diag`,
+  安装工作树干净候选 5983 (`adb install -r`, versionCode 5983), 包名仍为
+  `com.example.piliplus`; 包内已确认无 `motion_diag`/`ITRACE`/`RouteTiming`
+  诊断串; 用 `am start` + 两轮开合快速验证无崩溃/无致命日志;
+  `accelerometer_rotation=0`/`user_rotation=0` 已恢复并复测保持. 诊断包
+  5981/5982 留在临时目录 `motion-apk/`.
