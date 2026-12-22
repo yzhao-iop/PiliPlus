@@ -1166,10 +1166,20 @@ Material 路径保持原样.
   `flutter test --no-pub`: 158 passed / 2 既有失败
   (`deleted_account_test.dart`); `flutter analyze --no-pub`: 96 个既有
   issues, 无新增 error/warning.
-- **构建与设备状态**: 工作树已提交 `dfbaaf11f` 并推送 fork
-  `feat/motion-and-animation-perf`. 同步修改
-  文件到 `/home/yzhao/pili-motion` 后 `build_diag.sh 5984` 成功, 干净候选
-  `candidate_5984.apk` (61,787,237 B, 无诊断补丁). 验证期间手机正被用户
-  使用 (前台先为闲鱼 `com.taobao.idlefish`, 后为 PiliPlus), 按约束未执行
-  安装/启动/滑动, 仍保留干净候选 5983; 待手机空闲后再
-  `adb install -r candidate_5984.apk` 并截图/滑动复核角标外观与稳定性.
+- **构建与设备验证**: 工作树提交 `dfbaaf11f` (`fix(glass)`) 已推送 fork
+  `feat/motion-and-animation-perf`. 同步修改文件到 `/home/yzhao/pili-motion`
+  后 `build_diag.sh 5984` 成功, 干净候选 `candidate_5984.apk`
+  (61,787,237 B, 无诊断补丁). 用户确认 `现在验证` 后执行: adb daemon 重启时
+  旧端口 `38507` 拒绝, 自行 LAN 扫描连到 `192.168.100.245:39277`; 确认
+  `files` 仅 `download` 后 `adb install -r candidate_5984.apk` 成功,
+  versionCode=5984 / versionName=1.1.5-profile; force-stop 后
+  `am start -W -n com.example.piliplus/.icon.Smoked75` 冷启动 (535 ms).
+  首页截图 `home_5984.png`: `09:03` / `14:21` / `11:04` / `06:35` /
+  `55:12` / `20:44` 六个角标各自呈封面局部颜色的模糊 (蓝灰 / 深棕 / 灰蓝 /
+  暖红棕 / 深棕 / 深蓝), 均带磨砂与细边, 不再平灰. 上滑一屏后截图
+  `home_5984_scrolled.png`: 新露出 `06:12` / `56:34` / `05:03` / `07:44`
+  同样各自取到封面颜色 (黄绿 / 深灰 / 紫 / 深绿); 同一卡片 `55:12` /
+  `20:44` 滚动前后角标区域对齐后平均绝对像素差为 0.80 / 0.73 (满 255),
+  外观稳定. 全程未使用 monkey; 结束时 `accelerometer_rotation=0` /
+  `user_rotation=0` 保持, `files` 仅 `download`, 进程日志无 FATAL /
+  E/flutter 未处理异常, 设备留在干净候选 5984.
