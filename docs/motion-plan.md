@@ -1183,3 +1183,88 @@ Material 路径保持原样.
   外观稳定. 全程未使用 monkey; 结束时 `accelerometer_rotation=0` /
   `user_rotation=0` 保持, `files` 仅 `download`, 进程日志无 FATAL /
   E/flutter 未处理异常, 设备留在干净候选 5984.
+
+## 20. 文字输入弹窗关闭卡顿与打开视频页相关列表重建 (2026-12-22)
+
+- **用户反馈**: "而且主要是关闭文字输入类的弹窗, 比如关闭动态发布弹窗时,
+  会出现明显的卡顿, 非常严重"; 此前任务为 "继续检测分析并优化打开视频界面的
+  起始卡顿".
+- **动态发布弹窗关闭根因 (diag 5986/5987)**:
+  - `GlassPopover` 外层 Stack 的条件子节点没有 key: 打开时 barrier 插入
+    (clampedValue > 0.3) 和关闭起点移除, 以及 Blob A 开关, 都会让后续槽位
+    错位, 重新配对并重建整个 `AdaptiveLiquidGlassLayer` 与 Blob B 内容子树;
+    日志显示打开 +73-101 ms 与关闭 +~15 ms 出现 `panelInit`/`panelDispose`
+    成对事件 (关闭两次 dispose), `CreateDynPanel` 被销毁重建, TextField
+    失焦丢状态.
+  - `_buildContentWithMeasurement` 中 `if (contentBlurSigma >= 0.05)` 条件
+    包裹 `ImageFiltered`, 关闭首帧树深度变化再次重建内容 State.
+  - 关闭时键盘立即收起. `_buildMeasuredOverlay` 每帧读取
+    `MediaQuery.maybeViewInsetsOf`, 更新 `_keyboardInset` 并重算
+    `_updatePositionAndClamping`; `_effectivePopoverHeight()` 在关闭过程中
+    从 438 变回 520, 每帧重设收缩几何/restingRect, 弹层一边收起一边变形跳动.
+  - 菜单 `glass_menu_internal.dart` 同类问题: 外层 Stack barrier/blob 槽位
+    无 key; `_buildListContent` 在 `itemOpacity < 0.999` 时才包裹
+    `Opacity`, 开关切换重建全部行 State; `_blurRows` 在 sigma < 0.05 时直接
+    返回 child, 否则包 `ImageFiltered`, 关闭首帧树深度变化.
+- **修复 (无损, 结构/生命周期)**:
+  - `glass_popover_internal.dart`: 外层 barrier 与 glass 槽位, Blob A/B 槽位
+    全部加 `ValueKey`; `ImageFiltered` 始终挂载, 用 `enabled: contentBlurSigma
+    >= 0.05` 控制 (关闭时零开销直通, 保持 State); 关闭阶段冻结几何,
+    不再订阅/应用键盘 inset 变化与 `_updatePositionAndClamping`, 打开时
+    `_openPopover` 重新读取实时 inset; 键盘跟随只在非 closing 时更新.
+  - `glass_menu_internal.dart`: barrier/glass 与 Blob A/B 槽位加 key; 行内容
+    用 `GlobalKey _rowsKey` + `KeyedSubtree` 在条件 `Opacity` 包裹前后保持
+    State (不常驻 OpacityLayer); `_blurRows` 改为始终挂载 `ImageFiltered`
+    + `enabled`.
+  - 保持 `blurRampDuration: Duration.zero`, `GlassQuality.premium`, 玻璃
+    圆角/模糊/透明度/时长/点击关闭遮罩等全部不变.
+- **弹窗验证 (diag 5991, 修复 + poptrace)**:
+  - 3 轮动态发布开合 (序列 `192.168.100.245:39277`), 每轮仅一次
+    `panelInit` 与一次同 id `panelDispose` (`420449172`/`383814854`/
+    `790808922`), `pubDispose hasFocus=false`; 关闭阶段 `kbChange` 为 0
+    (60 条 `kbChange` 全部是打开期键盘升起且 `closing=false`), 关闭期间
+    `Metrics` 键盘 inset 1150→0 逐帧下降而 `close` 日志保持 `kb=290 h=438`,
+    不再发生几何重定向/重建.
+  - 关闭阶段 raster p50 2.2-3.2 / p90 11.7-18.9 / max 24.8-38.5 ms,
+    >8.3 ms 每轮 5 帧, tail p90 2.0-3.3 ms; 旧 diag 5987 关闭 p90
+    13.4-25.0 / max 23.3-46.5 ms, >8.3 5-6 帧. 剩余重帧为弹层整面玻璃
+    backdrop pass 的固有成本 (diag 5989 隔离: 关闭 `popnoglass` p90 5.4 /
+    max 10.4 ms; `popnoshader`/`popnopass1` 各只覆盖一半, `popnoshadow`/
+    `popnofrost`/`popunweighted`/`popnobloba` 无显著收益), 在 §0 硬约束下
+    不改动.
+  - 截图确认打开时玻璃弹层与键盘正常, 关闭后回到动态列表, 底部导航/玻璃
+    无异常; 设备恢复干净候选 5990.
+- **打开视频页起始卡顿根因与修复 (diag 5992-5996)**:
+  - `OpenTrace` 事件 + `[FR]` 帧日志 (diag 5993) 显示: 点击视频卡后
+    ~190-215 ms 相关视频接口返回, 此时仍在 push 转场动画 (~310 ms 结束);
+    `RelatedVideoPanel` 的 Obx 立即把骨架网格换成 5 个 `VideoCardH`, 造成
+    转场中 build 尖峰 20.0 ms (cycle 0) / 11.5 ms (cycle 1); `cardH` 自身
+    build 仅 14-101 us, `NetworkImgLayer` >500 us 无记录, `badgeResolve`
+    8-79 us, 但每个卡片的 `GlassPopupMenuButton` 在卡片 build 时就调用
+    `buildGlassMenu`, 为 8 个菜单标签各创建 `TextPainter` 并 layout 两次
+    (估算宽度 + 换行检查): 5 个卡片 `menuLayout` 合计 10.5 ms (cycle 0) /
+    2.5 ms (cycle 1), 首帧 header 菜单也占 1.0-1.8 ms.
+  - 无损修复: `buildGlassMenu` 增加有界 (256) 标签宽度缓存, key 为
+    (文本, 完整测量 `TextStyle`, `TextScaler`, `TextDirection`), 命中直接
+    返回相同宽度; `rowStyle` 提到 `buildGlassMenu` 内只计算一次传入
+    `_glassItem`; 新增单元测试验证第二次构建零重复测量且宽度一致.
+  - diag 5995 (缓存 + 探针) 真机复测: 5 个相关卡片 `menuLayout` 合计
+    1.4 ms (cycle 0) / 0.65 ms (cycle 1), 相关列表更新帧不再进入 >2.5 ms
+    build 列表; 两轮打开窗口 build p90 2.4 / max 14.3 ms, raster p90 8.4 /
+    max 15.9 ms, >8.3 ms 12 帧. 首帧 build 10.6/5.8 ms, 首帧 raster
+    15.9/14.9 ms; 剩余最大 build 尖峰 6.8-14.3 ms 为 gate 放行后
+    `UgcIntroPanel` 完整内容在转场结束后挂载 (`ugcObx` 配置本身仅
+    65-304 us, 其余为子组件 build/layout), 首帧重 raster 为两页玻璃
+    重叠的固有玻璃 pass; 均属 §0 保留成本, 未再降低视觉/玻璃规格.
+- **测试与静态检查**: 新增
+  `test/common/widgets/glass_popover_lifecycle_test.dart` 2 项 (打开/关闭
+  内容 State 不重建; 关闭期间键盘收起时保持收起前几何且再次打开重新读取
+  实时 inset), `glass_popup_menu_test.dart` 新增菜单行 State 生命周期与
+  标签宽度缓存测试; 聚焦测试 3 个文件全部通过. 全量 `flutter test --no-pub`:
+  162 passed / 2 既有 `deleted_account_test.dart` 失败; `flutter analyze
+  --no-pub`: 96 既有 info, 0 新增 error/warning.
+- **构建与设备清理**: 快照 `/home/yzhao/pili-motion` 恢复为干净工作树代码
+  (无诊断开关/探针) 后构建候选 5997 (`candidate_5997.apk`); 验证后删除
+  `/sdcard/Android/data/com.example.piliplus/files/motion_diag`, 设备恢复
+  干净候选 5997, `accelerometer_rotation=0` / `user_rotation=0`, `files`
+  仅 `download`, 未使用 monkey.
