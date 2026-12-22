@@ -1268,3 +1268,65 @@ Material 路径保持原样.
   `/sdcard/Android/data/com.example.piliplus/files/motion_diag`, 设备恢复
   干净候选 5997, `accelerometer_rotation=0` / `user_rotation=0`, `files`
   仅 `download`, 未使用 monkey.
+
+## 21. 剩余卡顿巡检: 搜索页键盘 inset 与历史词芯片表面 (2026-12-22)
+
+- **用户请求**: "继续检测分析并优化剩余卡顿". 在 §20 之后继续巡检输入
+  弹窗, 底部导航与搜索页.
+- **巡检结果 (diag 5998/5999/6000, 均来自同一 `[FR]` 帧日志口径)**:
+  - 文字输入弹窗 `showGlassInputDialog` (黑名单添加) 关闭: build p50
+    1.8-2.0 / p90 2.6-3.4 / max 4-5.5 ms, raster p50 2.5-3.1 / p90
+    4.3-5.9 / max 8-11.4 ms, >8.3 ms 每轮仅 0-2 帧; 无严重卡顿, 不改.
+  - 底部导航 `FloatingNavigationBar` 按压/切页 (tab survey): 同 tab 点击
+    (当前动态页) raster 2-6 帧 >8.3 ms, 早期帧 max 9-16 ms; 首页切到动态
+    页除起始 0-58 ms 外还有 +149-166 ms 与 +614-647 ms 两段重帧, 合计约
+    9 帧 >8.3 ms, raster max 11.8-15.1 ms, build 约 1.4-4 ms (首次切换
+    一次 10.5 ms). diag 5999 隔离 (`nav_nolens` / `nav_nogrow`) 噪声大且
+    不显著: base/nolens/nogrow 各约 1-4 帧超阈值, 两项同时关闭仍有重帧,
+    暂无法归因, 未改动.
+  - 搜索页 (`/search`) 打开与关闭是当前剩余卡顿的主要来源:
+    - 打开: 热态首帧 build 8.5-13 ms, 冷启进程首次打开 19-40 ms; raster
+      p90 7-11 ms / max 10-20 ms, 每次 3-7 帧 >8.3 ms. `search_nohist`
+      变体 (跳过历史词墙) 热态打开 build max 降到 2.4-3.4 ms (base
+      10-11 ms), 历史词墙约 60 个 `SearchText` 占约 7-8 ms build; 去掉
+      历史词后 raster 重帧仍在, 为路由/玻璃转场固有成本.
+    - 关闭 (键盘可见时点返回): build p50 2.2-3.0 / p90 3.6-5.3 / max
+      4.4-11.6 ms, raster p90 8.8-11.8 / max 10.9-17.7 ms, 4-7 帧
+      >8.3 ms. 先隐藏键盘再点返回: build p50 约 1.1 / p90 1.9-2.5 ms,
+      raster 仍 5-7 帧 8.8-13.6 ms. 仅 `you hidekb` 时 build p50 2.5 ms
+      (历史词 sliver 重排); `ins_none` 变体跳过 `ViewInsetsSafeArea` 后
+      关闭 build p90 降到 2.2-3.3 ms (base 3.6-4.3 ms).
+  - 每个 `SearchText` 原先各自挂一个 `Material`, 会构建
+    `AnimatedDefaultTextStyle` + `_MaterialInterior` (隐式动画控制器) 与
+    `_InkFeatures`; 约 60 个历史词芯片挂载约 120 个隐式动画 ticker.
+- **修复 (无损, 结构/生命周期)**:
+  - `lib/common/widgets/view_insets_safe_area.dart`: 由 Stateless 直接读取
+    `MediaQuery.viewInsetsOf` 改为 Stateful 冻结转场期 inset. 当当前路由
+    primary/secondary 动画正在播放时 (`isAnimating`) 保持上一次 inset 不变,
+    转场结束由 status listener 补读实时 inset; 非转场期键盘变化仍即时生效.
+    避免 push/pop 动画与键盘升降同时发生时页面每帧重排/缩放.
+  - `lib/pages/search/widgets/search_text.dart`: 新增默认关闭的 `useInk`
+    选项; 为 true 时芯片不再创建独立 `Material`, 改用 `Ink` (BoxDecoration
+    颜色/圆角不变) + `InkWell`, 由祖先透明 `Material` 统一承载墨水层.
+  - `lib/pages/search/view.dart`: 搜索页 scroll view 外层包一个
+    `Material(type: MaterialType.transparency)`; 历史词墙的 `SearchText`
+    传 `useInk: true`. 间距/padding/字号/圆角/点击行为/水波纹
+    与配色不变. 像素测试确认静止与滚动后画面逐字节一致.
+- **测试与静态检查**: 新增
+  `test/common/widgets/view_insets_safe_area_test.dart` 1 项 (转场期间
+  inset 变化不重排, 转场结束后补读, 非转场期即时生效) 与
+  `test/pages/search/search_text_test.dart` 3 项 (`useInk` 在祖先 Material
+  上绘制且无子 Material, 点击回调正常, 新旧芯片静止/滚动像素逐字节一致);
+  全量 `flutter test --no-pub`: 166 passed / 2 既有 `deleted_account_test.dart`
+  失败; `flutter analyze --no-pub`: 96 既有 info, 0 新增 error/warning.
+- **设备验证状态 (未完成)**: 已构建含诊断开关的 6000/6001 并安装 6001
+  准备做修复前后 A/B, 但手机在测量前离开局域网 (`192.168.100.245`
+  ping 不可达, ARP 无表项, LAN 存活主机与高端口扫描均无 ADB 端点,
+  mDNS 为空). 因此本轮修复只完成单元/像素/静态检查, 尚未得到真机帧
+  时间与屏幕验证. 干净候选 6002 已从同步后的快照构建
+  (`candidate_6002.apk`, 61,789,525 B, 包内 `motion_diag`/`[FR]`/
+  `OpenTrace` 等诊断串计数均为 0). 手机重新上线后需: 删除
+  `/sdcard/Android/data/com.example.piliplus/files/motion_diag`, 安装干净
+  候选 6002 (`candidate_6002.apk`), 确认 versionCode/rotation/files 目录
+  并做搜索页打开/滚动/关闭截图与必要复测. 剩余 raster 重帧 (搜索页转场
+  玻璃,底栏动画) 属 §0 保留成本或尚待定位.
