@@ -12,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
-    show GlassOverlayPresence;
+    show GlassMenuItem, GlassMenu, GlassMenuController, GlassOverlayPresence;
 import 'package:material_ui/material_ui.dart';
 
 class _FakeOwner extends BaseOwner {
@@ -36,6 +36,36 @@ class _FakeVideo extends BaseSimpleVideoItemModel {
     owner = _FakeOwner();
     stat = _FakeStat();
   }
+}
+
+class _MenuProbe extends StatefulWidget {
+  const _MenuProbe({required this.onInit, required this.onDispose});
+
+  final VoidCallback onInit;
+  final VoidCallback onDispose;
+
+  @override
+  State<_MenuProbe> createState() => _MenuProbeState();
+}
+
+class _MenuProbeState extends State<_MenuProbe> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onInit();
+  }
+
+  @override
+  void dispose() {
+    widget.onDispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.square(
+    dimension: 12,
+    child: ColoredBox(color: Color(0xFFABCDEF)),
+  );
 }
 
 Widget _slot({required Widget child}) {
@@ -239,6 +269,100 @@ void main() {
       expect(find.byType(Scaffold), findsOneWidget);
       expect(GlassOverlayPresence.hasOverlay, isFalse);
     });
+
+    testWidgets('menu keeps item state through barrier and close', (
+      tester,
+    ) async {
+      var inits = 0;
+      var disposes = 0;
+      final controller = GlassMenuController();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: GlassMenu(
+                controller: controller,
+                trigger: const SizedBox(
+                  key: ValueKey('menu-trigger'),
+                  width: 34,
+                  height: 34,
+                  child: ColoredBox(color: Color(0xFF123456)),
+                ),
+                items: [
+                  GlassMenuItem(
+                    title: '测试',
+                    onTap: () {},
+                    trailing: _MenuProbe(
+                      onInit: () => inits++,
+                      onDispose: () => disposes++,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      controller.open();
+      await tester.pump();
+      var sawItem = false;
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (find.byType(_MenuProbe).evaluate().isNotEmpty) {
+          sawItem = true;
+          expect(inits, 1, reason: 'item recreated at open frame $i');
+          expect(disposes, 0, reason: 'item disposed at open frame $i');
+        }
+      }
+      expect(sawItem, isTrue);
+      expect(find.byType(_MenuProbe), findsOneWidget);
+
+      controller.close();
+      await tester.pump();
+      for (var i = 0; i < 120; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (find.byType(_MenuProbe).evaluate().isNotEmpty) {
+          expect(inits, 1, reason: 'item recreated at close frame $i');
+          expect(disposes, 0, reason: 'item disposed at close frame $i');
+        }
+        if (disposes == 1) break;
+      }
+      expect(inits, 1);
+      expect(disposes, 1);
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(find.byType(_MenuProbe), findsNothing);
+    });
+
+    testWidgets('reuses measured label widths across menu builds', (
+      tester,
+    ) async {
+      resetGlassMenuTextMeasure();
+      late List<GlassMenuLayout> layouts;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              List<PopupMenuEntry<int>> entries() => const [
+                PopupMenuItem(value: 1, child: Text('复制BV号')),
+                PopupMenuItem(value: 2, child: Text('稍后再看')),
+              ];
+              layouts = [
+                buildGlassMenu<int>(context, entries(), onSelected: (_) {}),
+                buildGlassMenu<int>(context, entries(), onSelected: (_) {}),
+              ];
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      expect(layouts[0].width, layouts[1].width);
+      expect(layouts[0].items.length, 2);
+      // Each distinct label is shaped once; the wrap check and the second
+      // menu build reuse the cached width.
+      expect(glassMenuTextMeasureCount, 2);
+    });
   });
 
   group('settings row popovers', () {
@@ -274,8 +398,7 @@ void main() {
         NormalItem(
           title: '行设置',
           leading: const Icon(Icons.tune),
-          popoverBuilder: (context, close, setState) =>
-              const Text('行弹层内容'),
+          popoverBuilder: (context, close, setState) => const Text('行弹层内容'),
         ),
       );
       expect(find.text('行设置'), findsOneWidget);
@@ -303,8 +426,7 @@ void main() {
           title: '开关设置',
           setKey: 'glassPopoverBackTest',
           onTap: (_) {},
-          popoverBuilder: (context, close, setState) =>
-              const Text('开关弹层内容'),
+          popoverBuilder: (context, close, setState) => const Text('开关弹层内容'),
         ),
       );
       expect(find.text('开关设置'), findsOneWidget);

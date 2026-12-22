@@ -1135,8 +1135,19 @@ class _GlassPopoverState extends State<GlassPopover>
   }
 
   Widget _buildMeasuredOverlay(BuildContext context) {
-    final keyboard = MediaQuery.maybeViewInsetsOf(context)?.bottom ?? 0.0;
-    if (keyboard != _keyboardInset) {
+    // Keep the closing geometry on the inset it started from. Closing a
+    // popover that holds a focused text field dismisses the keyboard, and
+    // letting the hiding keyboard shrink the inset frame by frame retargets
+    // the teardrop mid-collapse (the resting height grows as the inset falls),
+    // so the popover resizes and jumps while it is already on its way out.
+    // The overlay stops depending on the keyboard inset once closing, which
+    // also stops the parent from rebuilding on each keyboard frame; [_openPopover]
+    // re-reads the live inset for the next open.
+    final isClosing = _morphController.isClosing;
+    final keyboard = isClosing
+        ? _keyboardInset
+        : (MediaQuery.maybeViewInsetsOf(context)?.bottom ?? 0.0);
+    if (!isClosing && keyboard != _keyboardInset) {
       _keyboardInset = keyboard;
       if (_triggerSize != null) {
         _updatePositionAndClamping();
@@ -1334,39 +1345,43 @@ class _GlassPopoverState extends State<GlassPopover>
         final bool showBarrier =
             !_morphController.isClosing && clampedValue > 0.3;
 
+        // Every slot below is keyed: the barrier and Blob A come and go while
+        // the morph runs, and without keys those insertions/removals shift the
+        // glass layer and Blob B across Stack slots. Flutter would then update
+        // the glass in place with the barrier widget and tear down the whole
+        // Layer + content subtree (disposing the focused text field and its
+        // state) on the open barrier frame and again at the start of close.
         return Stack(
           children: [
             // ── Tap-to-close barrier ─────────────────────────────────────────
-            if (showBarrier && widget.barrierDismissible)
+            if (showBarrier)
               Positioned.fill(
-                child: BlockSemantics(
-                  child: Semantics(
-                    container: true,
-                    label: glassCupertinoLocalizationsOf(context)
-                        .modalBarrierDismissLabel,
-                    onDismiss: _closePopover,
-                    onTap: _closePopover,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      excludeFromSemantics: true,
-                      onTap: _closePopover,
-                      child: const ColoredBox(color: Color(0x00000000)),
-                    ),
-                  ),
-                ),
-              ),
-
-            // ── Non-dismissible barrier (absorbs taps without closing) ───────
-            if (showBarrier && !widget.barrierDismissible)
-              const Positioned.fill(
-                child: BlockSemantics(
-                  child: AbsorbPointer(),
-                ),
+                key: const ValueKey('glass_popover_barrier'),
+                child: widget.barrierDismissible
+                    ? BlockSemantics(
+                        child: Semantics(
+                          container: true,
+                          label: glassCupertinoLocalizationsOf(context)
+                              .modalBarrierDismissLabel,
+                          onDismiss: _closePopover,
+                          onTap: _closePopover,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            excludeFromSemantics: true,
+                            onTap: _closePopover,
+                            child: const ColoredBox(color: Color(0x00000000)),
+                          ),
+                        ),
+                      )
+                    : const BlockSemantics(
+                        child: AbsorbPointer(),
+                      ),
               ),
 
             // ── Two-blob metaball morphing ───────────────────────────────────
             if (showOverlayLayer)
               Positioned.fill(
+                key: const ValueKey('glass_popover_glass'),
                 child: AdaptiveLiquidGlassLayer(
                   settings: rampedSettings,
                   quality: effectiveQuality,
@@ -1380,6 +1395,7 @@ class _GlassPopoverState extends State<GlassPopover>
                           // ── Blob A: Trigger ghost ──────────────────────────
                           if (showBlobA)
                             Positioned(
+                              key: const ValueKey('glass_popover_blob_a'),
                               left: triggerCenterX -
                                   blobAWidth * 0.5 +
                                   blobADriftX +
@@ -1408,6 +1424,7 @@ class _GlassPopoverState extends State<GlassPopover>
 
                           // ── Blob B: Popover body ───────────────────────────
                           Positioned(
+                            key: const ValueKey('glass_popover_blob_b'),
                             left: blobLeft,
                             top: blobTop,
                             child: Semantics(
@@ -1611,16 +1628,20 @@ class _GlassPopoverState extends State<GlassPopover>
       );
     }
 
-    if (contentBlurSigma >= 0.05) {
-      measuredContent = ImageFiltered(
-        imageFilter: ImageFilter.blur(
-          sigmaX: contentBlurSigma,
-          sigmaY: contentBlurSigma,
-          tileMode: TileMode.decal,
-        ),
-        child: measuredContent,
-      );
-    }
+    // Mounted at every sigma so the close blur ramps in as a property change
+    // instead of inserting a filter above the content on the first closing
+    // frame, which would change the tree depth and recreate the content state
+    // (the cached content only needs to keep its element here). With
+    // [ImageFiltered.enabled] false the render object is a plain passthrough.
+    measuredContent = ImageFiltered(
+      enabled: contentBlurSigma >= 0.05,
+      imageFilter: ImageFilter.blur(
+        sigmaX: contentBlurSigma,
+        sigmaY: contentBlurSigma,
+        tileMode: TileMode.decal,
+      ),
+      child: measuredContent,
+    );
 
     return OverflowBox(
       alignment: contentAnchor,

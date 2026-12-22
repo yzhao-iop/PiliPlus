@@ -171,6 +171,12 @@ class _GlassMenuState extends State<GlassMenu> with TickerProviderStateMixin {
   // open.
   final List<_SubmenuLevel> _submenuStack = [];
 
+  /// Keeps the root rows' elements alive when the opening/closing opacity
+  /// wrapper appears or disappears: the wrapper is only mounted while
+  /// `itemOpacity < 0.999`, and without a key moving the rows in and out of
+  /// the [Opacity] would dispose and recreate every row's State mid-morph.
+  final GlobalKey _rowsKey = GlobalKey(debugLabel: 'glass_menu_rows');
+
   /// True while a level morph runs BACKWARD (a header pop): the top card then
   /// travels back toward its source row while the body un-recedes.
   bool _levelMorphPopping = false;
@@ -2177,6 +2183,10 @@ class _GlassMenuState extends State<GlassMenu> with TickerProviderStateMixin {
             ? LiquidMorphPhysics.computeCloseBlend(rawValue: rawValue)
             : state.blend;
 
+    // Keys keep element identity across the barrier and Blob A toggles:
+    // without them, inserting/removing those children shifts the glass layer
+    // and Blob B across Stack slots, so Flutter tears down and re-inflates the
+    // whole AdaptiveLiquidGlassLayer + menu content subtree at open and close.
     final overlay = Stack(
       children: [
         // Invisible full-screen tap-to-close barrier (inactive once closing so
@@ -2185,6 +2195,7 @@ class _GlassMenuState extends State<GlassMenu> with TickerProviderStateMixin {
             clampedValue > 0.3 &&
             widget.showDismissBarrier)
           Positioned.fill(
+            key: const ValueKey('glass_menu_barrier'),
             child: BlockSemantics(
               child: Semantics(
                 container: true,
@@ -2205,6 +2216,7 @@ class _GlassMenuState extends State<GlassMenu> with TickerProviderStateMixin {
 
         // ── Two-Blob Metaball Morphing (no fractional Opacity over layer!) ──
         Positioned.fill(
+          key: const ValueKey('glass_menu_glass'),
           child: AdaptiveLiquidGlassLayer(
             settings: effectiveSettings,
             quality: effectiveQuality,
@@ -2218,6 +2230,7 @@ class _GlassMenuState extends State<GlassMenu> with TickerProviderStateMixin {
                     // ─── Blob A: Centered Trigger Morph (MagicMorphView #2) ──
                     if (showBlobA)
                       Positioned(
+                        key: const ValueKey('glass_menu_blob_a'),
                         left: triggerCenter.dx -
                             blobAWidth * 0.5 +
                             anchorDriftX * (1.0 - openAnchorScale) * 0.5 +
@@ -2245,6 +2258,7 @@ class _GlassMenuState extends State<GlassMenu> with TickerProviderStateMixin {
 
                     // ── Blob B: Menu Body ───────────────────────────────────
                     Positioned(
+                      key: const ValueKey('glass_menu_blob_b'),
                       left: blobBLeft,
                       top: blobBTop,
                       child: IgnorePointer(
@@ -2745,9 +2759,12 @@ class _GlassMenuState extends State<GlassMenu> with TickerProviderStateMixin {
 
   /// Softens the rows while the platter collapses on close (see
   /// [LiquidMorphState.contentBlurSigma]); a no-op at rest and during open.
+  /// Kept mounted with [ImageFiltered.enabled] false when idle so the first
+  /// closing frame ramps the blur without changing the tree depth above the
+  /// rows (which would recreate their elements mid-close).
   Widget _blurRows(double sigma, Widget child) {
-    if (sigma < 0.05) return child;
     return ImageFiltered(
+      enabled: sigma >= 0.05,
       imageFilter: ImageFilter.blur(
         sigmaX: sigma,
         sigmaY: sigma,
@@ -2787,14 +2804,18 @@ class _GlassMenuState extends State<GlassMenu> with TickerProviderStateMixin {
             const SizedBox(height: _kBodyVerticalPadding),
             for (var i = 0; i < resolvedItems.length; i++) ...[
               resolvedItems[i],
-              if (i < resolvedItems.length - 1) const SizedBox(height: _kRowGap),
+              if (i < resolvedItems.length - 1)
+                const SizedBox(height: _kRowGap),
             ],
             const SizedBox(height: _kBodyVerticalPadding),
           ],
         ),
       );
+      final Widget keyedRows = KeyedSubtree(key: _rowsKey, child: rows);
       if (itemOpacity < 0.999) {
-        rows = Opacity(opacity: itemOpacity, child: rows);
+        rows = Opacity(opacity: itemOpacity, child: keyedRows);
+      } else {
+        rows = keyedRows;
       }
     } else {
       rows = Column(

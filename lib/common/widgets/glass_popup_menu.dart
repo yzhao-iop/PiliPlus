@@ -202,6 +202,25 @@ class GlassMenuLayout {
   final double width;
 }
 
+/// Measured widths of menu labels, keyed by text and the exact style, scaler
+/// and direction used to measure it. Cards and buttons reuse a small set of
+/// labels, and every [TextPainter.layout] shapes the text again; building the
+/// visible rows of a list together (for example a related-video grid) would
+/// otherwise re-measure the same labels once per row. Bounded so labels that
+/// change every build cannot grow the cache without limit.
+final Map<Object, double> _menuTextWidthCache = <Object, double>{};
+
+/// Number of [TextPainter.layout] calls made while measuring menu labels.
+@visibleForTesting
+int glassMenuTextMeasureCount = 0;
+
+/// Clears the text-width cache and resets [glassMenuTextMeasureCount].
+@visibleForTesting
+void resetGlassMenuTextMeasure() {
+  _menuTextWidthCache.clear();
+  glassMenuTextMeasureCount = 0;
+}
+
 /// Converts Material [PopupMenuEntry] rows into glass menu rows, sized to fit
 /// the widest label.
 ///
@@ -241,8 +260,17 @@ GlassMenuLayout buildGlassMenu<T>(
   if (boldText) {
     style = style.merge(const TextStyle(fontWeight: FontWeight.bold));
   }
+  final rowStyle = GlassTypography.primary(
+    context,
+    const TextStyle(fontSize: GlassOverlayMetrics.titleSize),
+  );
 
   double measure(String text) {
+    final key = (text, style, textScaler, textDirection);
+    final cached = _menuTextWidthCache[key];
+    if (cached != null) {
+      return cached;
+    }
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: textDirection,
@@ -251,6 +279,11 @@ GlassMenuLayout buildGlassMenu<T>(
     )..layout();
     final width = painter.width;
     painter.dispose();
+    glassMenuTextMeasureCount++;
+    if (_menuTextWidthCache.length >= 256) {
+      _menuTextWidthCache.clear();
+    }
+    _menuTextWidthCache[key] = width;
     return width;
   }
 
@@ -294,12 +327,12 @@ GlassMenuLayout buildGlassMenu<T>(
     } else if (entry is PopupMenuItem<T>) {
       items.add(
         _glassItem(
-          context,
           entry,
           initialValue,
           onSelected,
           available: width - listPadding - itemPadding - slotsOf(entry),
           measure: measure,
+          titleStyle: rowStyle,
         ),
       );
     }
@@ -308,12 +341,12 @@ GlassMenuLayout buildGlassMenu<T>(
 }
 
 Widget _glassItem<T>(
-  BuildContext context,
   PopupMenuItem<T> entry,
   T? initialValue,
   void Function(T value) onSelected, {
   required double available,
   required double Function(String text) measure,
+  required TextStyle titleStyle,
 }) {
   final value = entry.value;
   final selected = value != null && value == initialValue;
@@ -335,10 +368,7 @@ Widget _glassItem<T>(
         ? GlassOverlayMetrics.rowHeight
         : GlassOverlayMetrics.rowHeight + 16,
     maxLines: maxLines,
-    titleStyle: GlassTypography.primary(
-      context,
-      const TextStyle(fontSize: GlassOverlayMetrics.titleSize),
-    ),
+    titleStyle: titleStyle,
     enabled: entry.enabled,
     isSelected: selected,
     semanticsSelected: initialValue == null ? null : selected,
