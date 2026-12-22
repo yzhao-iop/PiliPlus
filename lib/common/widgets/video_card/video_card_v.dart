@@ -121,6 +121,9 @@ class VideoCardV extends StatelessWidget {
                                 bottom: 6,
                                 right: 7,
                                 size: .small,
+                                coverSrc: videoItem.cover,
+                                coverWidth: maxWidth,
+                                coverHeight: maxHeight,
                                 text: DurationUtils.formatDuration(
                                   videoItem.duration,
                                 ),

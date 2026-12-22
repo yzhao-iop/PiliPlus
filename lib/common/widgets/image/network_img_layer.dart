@@ -40,6 +40,44 @@ class NetworkImgLayer extends StatelessWidget {
   static Color? reduceLuxColor = Pref.reduceLuxColor;
   static bool reduce = false;
 
+  /// Memory decode size used for a cover of [width] x [height] at [context]'s
+  /// device pixel ratio. Shared so other widgets drawing the same cover (the
+  /// cover's frosted badge) resolve the exact same [ImageCache] entry.
+  static ({int? width, int? height}) memCacheSize(
+    BuildContext context, {
+    required double width,
+    required double height,
+    bool? cacheWidth,
+  }) {
+    if (cacheWidth ?? width <= height) {
+      return (width: width.cacheSize(context), height: null);
+    }
+    return (width: null, height: height.cacheSize(context));
+  }
+
+  /// The provider whose decoded image the cover artwork paints, keyed so that
+  /// resolving it reuses the cover already in [ImageCache].
+  static ImageProvider coverImageProvider(
+    BuildContext context, {
+    required String? src,
+    required double width,
+    required double height,
+    int quality = 1,
+    bool? cacheWidth,
+  }) {
+    final memCache = memCacheSize(
+      context,
+      width: width,
+      height: height,
+      cacheWidth: cacheWidth,
+    );
+    return ResizeImage.resizeIfNeeded(
+      memCache.width,
+      memCache.height,
+      CachedNetworkImageProvider(ImageUtils.thumbnailUrl(src, quality)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isEmote = type == ImageType.emote;
@@ -64,19 +102,19 @@ class NetworkImgLayer extends StatelessWidget {
     required bool isEmote,
     required bool isAvatar,
   }) {
-    int? memCacheWidth, memCacheHeight;
-    if (cacheWidth ?? width <= height) {
-      memCacheWidth = width.cacheSize(context);
-    } else {
-      memCacheHeight = height.cacheSize(context);
-    }
+    final memCache = memCacheSize(
+      context,
+      width: width,
+      height: height,
+      cacheWidth: cacheWidth,
+    );
     return CachedNetworkImage(
       gaplessPlayback: true,
       imageUrl: ImageUtils.thumbnailUrl(src, quality),
       width: width,
       height: height,
-      memCacheWidth: memCacheWidth,
-      memCacheHeight: memCacheHeight,
+      memCacheWidth: memCache.width,
+      memCacheHeight: memCache.height,
       fit: fit,
       alignment: alignment,
       fadeOutDuration: fadeOutDuration,

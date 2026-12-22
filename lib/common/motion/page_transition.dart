@@ -244,10 +244,6 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
 
   late CurvedAnimation _primary;
   late CurvedAnimation _secondary;
-  // One backdrop key per route so the feed's cover badges share a single blur
-  // pass while this page is alive, and two pages visible during a transition
-  // never share a key across their overlapping bounds.
-  final BackdropKey _backdropKey = BackdropKey();
 
   bool _gestureControlled = false;
   double _dragWidth = 1.0;
@@ -484,10 +480,7 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
     final content = AnimatedBuilder(
       animation: _animations,
       builder: _buildContent,
-      child: BackdropGroup(
-        backdropKey: _backdropKey,
-        child: widget.child,
-      ),
+      child: widget.child,
     );
     if (!_edgeEnabled) return content;
     return RawGestureDetector(

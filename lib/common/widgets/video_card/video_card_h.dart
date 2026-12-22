@@ -91,6 +91,9 @@ class VideoCardH extends StatelessWidget {
                                       : '${DurationUtils.formatDuration(progress)}/${DurationUtils.formatDuration(videoItem.duration)}',
                                   right: 6,
                                   bottom: 8,
+                                  coverSrc: videoItem.cover,
+                                  coverWidth: maxWidth,
+                                  coverHeight: maxHeight,
                                 ),
                                 Positioned(
                                   left: 0,
@@ -112,6 +115,9 @@ class VideoCardH extends StatelessWidget {
                                   ),
                                   right: 6.0,
                                   bottom: 6.0,
+                                  coverSrc: videoItem.cover,
+                                  coverWidth: maxWidth,
+                                  coverHeight: maxHeight,
                                 ),
                             ],
                           );
