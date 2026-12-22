@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:math';
 
+import 'package:PiliPlus/common/motion/route_update_gate.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/glass_bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/glass_context_menu.dart';
@@ -51,6 +52,17 @@ import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 class UgcIntroController extends CommonIntroController with ReloadMixin {
+  // UI-facing updates are applied once the page transition settles so
+  // async responses do not rebuild the page mid-animation.
+  void _runUi(VoidCallback action) {
+    final gate = RouteUpdateGate.of(heroTag);
+    if (gate != null) {
+      gate.run(action);
+    } else {
+      action();
+    }
+  }
+
   late final RxBool expand;
   final RxBool status = true.obs;
 
@@ -100,6 +112,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
   @override
   Future<void> queryVideoIntro() async {
     queryVideoTags();
+    VideoDetailData? loadedDetail;
     final res = await VideoHttp.videoIntro(bvid: bvid);
     if (res case Success(:final response)) {
       if (response.redirectUrl != null &&
@@ -126,23 +139,26 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
           ..pages = currentDetail.pages
           ..isPageReversed = currentDetail.isPageReversed;
       }
-      videoDetail.value = response;
-      updateIndex(data: response);
-      try {
-        if (videoDetailCtr.cover.value.isEmpty ||
-            (videoDetailCtr.videoUrl.isNullOrEmpty &&
-                !videoDetailCtr.isQuerying)) {
-          videoDetailCtr.cover.value = response.pic ?? '';
-        }
-        if (videoDetailCtr.showReply) {
-          try {
-            Get.find<VideoReplyController>(tag: heroTag)
-              ..count.value = response.stat?.reply ?? 0
-              ..intro = response.desc?.trim();
-          } catch (_) {}
-        }
-      } catch (_) {}
-      queryUserStat(response.staff);
+      _runUi(() {
+        videoDetail.value = response;
+        updateIndex(data: response);
+        try {
+          if (videoDetailCtr.cover.value.isEmpty ||
+              (videoDetailCtr.videoUrl.isNullOrEmpty &&
+                  !videoDetailCtr.isQuerying)) {
+            videoDetailCtr.cover.value = response.pic ?? '';
+          }
+          if (videoDetailCtr.showReply) {
+            try {
+              Get.find<VideoReplyController>(tag: heroTag)
+                ..count.value = response.stat?.reply ?? 0
+                ..intro = response.desc?.trim();
+            } catch (_) {}
+          }
+        } catch (_) {}
+      });
+      loadedDetail = response;
+      queryUserStat(response.staff, ownerMid: response.owner?.mid);
     } else {
       res.toast();
       status.value = false;
@@ -150,7 +166,7 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
 
     if (isLogin) {
       queryAllStatus();
-      queryFollowStatus();
+      queryFollowStatus(loadedDetail);
     }
   }
 
@@ -193,23 +209,24 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
   }
 
   // 获取up主粉丝数
-  Future<void> queryUserStat(List<Staff>? staff) async {
+  Future<void> queryUserStat(List<Staff>? staff, {int? ownerMid}) async {
     if (staff != null && staff.isNotEmpty) {
       final res = await Request().get(
         Api.relations,
         queryParameters: {'fids': staff.map((item) => item.mid).join(',')},
       );
       if (res.data['code'] == 0) {
-        staffRelations.addAll({'status': true, ...?res.data['data']});
+        final data = res.data['data'];
+        _runUi(() => staffRelations.addAll({'status': true, ...?data}));
       }
     } else {
-      final mid = videoDetail.value.owner?.mid;
+      final mid = ownerMid ?? videoDetail.value.owner?.mid;
       if (mid == null) {
         return;
       }
       final res = await MemberHttp.memberCardInfo(mid: mid);
       if (res case Success(:final response)) {
-        userStat.value = response;
+        _runUi(() => userStat.value = response);
       }
     }
   }
@@ -217,17 +234,19 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
   Future<void> queryAllStatus() async {
     final result = await VideoHttp.videoRelation(bvid: bvid);
     if (result case Success(:final response)) {
-      late final stat = videoDetail.value.stat;
-      if (response.like!) {
-        stat?.like = max(1, stat.like);
-      }
-      if (response.favorite!) {
-        stat?.favorite = max(1, stat.favorite);
-      }
-      hasLike.value = response.like!;
-      hasDislike.value = response.dislike!;
-      coinNum.value = response.coin!;
-      hasFav.value = response.favorite!;
+      _runUi(() {
+        late final stat = videoDetail.value.stat;
+        if (response.like!) {
+          stat?.like = max(1, stat.like);
+        }
+        if (response.favorite!) {
+          stat?.favorite = max(1, stat.favorite);
+        }
+        hasLike.value = response.like!;
+        hasDislike.value = response.dislike!;
+        coinNum.value = response.coin!;
+        hasFav.value = response.favorite!;
+      });
     }
   }
 
@@ -443,15 +462,15 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
   }
 
   // 查询关注状态
-  Future<void> queryFollowStatus() async {
-    final videoDetail = this.videoDetail.value;
+  Future<void> queryFollowStatus([VideoDetailData? detail]) async {
+    final videoDetail = detail ?? this.videoDetail.value;
     if (videoDetail.owner == null || videoDetail.staff?.isNotEmpty == true) {
       return;
     }
     final res = await UserHttp.userRelation(videoDetail.owner!.mid!);
     if (res case Success(:final response)) {
       if (response.special == 1) response.attribute = -10;
-      followStatus.value = response;
+      _runUi(() => followStatus.value = response);
     }
   }
 

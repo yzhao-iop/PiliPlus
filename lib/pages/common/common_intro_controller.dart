@@ -1,5 +1,6 @@
 import 'dart:async' show FutureOr, Timer;
 
+import 'package:PiliPlus/common/motion/route_update_gate.dart';
 import 'package:PiliPlus/http/fav.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/user.dart';
@@ -148,7 +149,8 @@ abstract class CommonIntroController extends GetxController
 
   Future<void> queryVideoTags() async {
     final result = await UserHttp.videoTags(bvid: bvid, cid: cid.value);
-    videoTags.value = result.dataOrNull;
+    final tags = result.dataOrNull;
+    RouteUpdateGate.runFor(heroTag, () => videoTags.value = tags);
   }
 
   Future<void> viewLater() async {

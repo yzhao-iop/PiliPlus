@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 import 'dart:math';
 
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/motion/route_update_gate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/ai_copy_dialog.dart';
@@ -150,11 +151,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   final videoReplyPanelKey = GlobalKey();
   final videoRelatedKey = GlobalKey();
   final videoIntroKey = GlobalKey();
+  final RouteUpdateGate _routeGate = RouteUpdateGate();
 
   @override
   void initState() {
     super.initState();
 
+    RouteUpdateGate.register(heroTag, _routeGate);
     videoDetailController = Get.put(VideoDetailController(), tag: heroTag);
 
     introController = _initIntroCtr();
@@ -341,6 +344,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   @override
   void dispose() {
+    RouteUpdateGate.unregister(heroTag, _routeGate);
+    _routeGate.dispose();
     plPlayerController
       ?..removeStatusLister(playerListener)
       ..removePositionListener(positionListener);
@@ -463,6 +468,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _routeGate.bind(ModalRoute.of(context));
     if (videoDetailController.removeSafeArea) {
       padding = .zero;
     } else {
