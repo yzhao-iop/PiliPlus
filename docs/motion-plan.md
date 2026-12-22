@@ -1124,3 +1124,52 @@ Material 路径保持原样.
   诊断串; 用 `am start` + 两轮开合快速验证无崩溃/无致命日志;
   `accelerometer_rotation=0`/`user_rotation=0` 已恢复并复测保持. 诊断包
   5981/5982 留在临时目录 `motion-apk/`.
+
+## 19. 封面时长角标局部磨砂修复 (2026-12-22)
+
+- **用户反馈**: "而且主页的视频时长显示当前有bug, 没有液态玻璃效果, 而且在滑动时出现变化, 非常影响观感".
+- **根因 (共享背景快照失效)**: §16 为省下每屏 8-10 个角标的整屏
+  `BackdropFilter` 复制, 给路由加了 `BackdropGroup` 并让 `GlassCoverBadge`
+  改用 `BackdropFilter.grouped`. `grouped` 只在整个组第一个 filter 绘制时
+  捕获一次共享背景快照, 之后同组 filter 都复用该快照; 首页 `SliverGrid` 中
+  第一张卡片先画封面再画角标, 快照取到的是第一张封面, 但后续卡片封面在快照
+  之后才绘制, 其角标采样到的是过期/无关像素 (白底/页面背景), 渲染成没有
+  模糊的平灰胶囊; 滚动改变卡片绘制顺序时, 哪个角标最先绘制随之变化, 角标
+  外观就跟着变化. 真机截图 `home_now.png` 及放大图 `zoom_b1.png`/
+  `zoom_b2.png` 确认只有左上第一个 `23:02` 角标取到蓝色封面模糊, 其余
+  `05:00`/`10:48`/`07:52`/`12:12:05` 等均为平灰. 各卡片封面不同, 跨卡片
+  共享同一背景快照本身不成立.
+- **修复 (从各自封面局部取磨砂)**:
+  - 移除 `GlassSpringPageTransition` 的路由级 `BackdropGroup` 与测试中对应
+    断言 (该 group 只服务角标分组).
+  - `NetworkImgLayer` 抽出 `memCacheSize` 与 `coverImageProvider` 两个辅助
+    方法, 保证封面本身与角标缩略图解析到完全相同的 `ImageCache` 键
+    (`CachedNetworkImageProvider` 同 URL/quality + `ResizeImage` 同
+    `memCacheWidth`/`memCacheHeight`), 角标不额外下载或解码.
+  - `GlassCoverBadge` 在提供封面地址、布局尺寸 (`coverSrc`/`coverWidth`/
+    `coverHeight`) 且以 `right`/`bottom` 定位时, 解析同一已解码 `ui.Image`,
+    用 `CustomPainter` 在角标尺寸的局部 `saveLayer`
+    (`ImageFilter.blur(sigma 8, TileMode.clamp)`) 中按 `BoxFit.cover` +
+    center 对齐绘制该封面, 再由外层 `ClipRRect` 裁圆角; 保持原
+    `GlassRadii.chip` 半径 (8)、黑色 `.28` 蒙层、白色 `.18`/`.5` 细边、
+    11sp 粗体白字及 `reduceLuxColor` 调制不变. 角标磨砂只随自身封面变化,
+    滚动时稳定, 且完全不产生整屏 backdrop pass. 未提供封面几何信息时回退为
+    不加入分组的普通 `BackdropFilter`; 关闭玻璃效果或文本为空时仍走原
+    `PBadge(gray)`.
+  - `VideoCardV` (时长角标) 与 `VideoCardH` (进度/时长角标) 传入封面地址及
+    `LayoutBuilder` 的 `maxWidth`/`maxHeight`.
+- **测试与静态检查**: `test/common/widgets/glass_cover_badge_test.dart` 改写
+  为 3 项: 即使位于外层 `BackdropGroup` 内角标也绝不加入 (backdropKey 为
+  null), 提供封面几何时无任何 `BackdropFilter` 且渲染局部磨砂 (红/蓝两半
+  封面下渲染角标并逐像素校验取到其下方蓝色半区), 关闭玻璃时渲染普通角标;
+  `page_transition_test.dart` 移除已删除的路由 group 测试.
+  `flutter test --no-pub`: 158 passed / 2 既有失败
+  (`deleted_account_test.dart`); `flutter analyze --no-pub`: 96 个既有
+  issues, 无新增 error/warning.
+- **构建与设备状态**: 工作树已提交 `dfbaaf11f` 并推送 fork
+  `feat/motion-and-animation-perf`. 同步修改
+  文件到 `/home/yzhao/pili-motion` 后 `build_diag.sh 5984` 成功, 干净候选
+  `candidate_5984.apk` (61,787,237 B, 无诊断补丁). 验证期间手机正被用户
+  使用 (前台先为闲鱼 `com.taobao.idlefish`, 后为 PiliPlus), 按约束未执行
+  安装/启动/滑动, 仍保留干净候选 5983; 待手机空闲后再
+  `adb install -r candidate_5984.apk` 并截图/滑动复核角标外观与稳定性.
