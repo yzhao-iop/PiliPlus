@@ -1388,3 +1388,75 @@ Material 路径保持原样.
   下层页面玻璃缓存受限于 Impeller 无法在快照中栅格化 BackdropFilter
   (此前 SnapshotWidget 验证角标/胶囊变灰), 进一步优化需要引擎侧支持或
   放宽动画期间的玻璃视觉约束 (需用户明确同意, 本轮未做).
+
+## 23. 通用玻璃弹窗改为无淡入形变路由 (2026-12-23)
+
+- **问题与根因**: 旧 `showGlassDialog` 成功路径是 Material `showDialog` +
+  整页 `FadeTransition` + `_GlassDialogEntrance` 径向缩放, 与 popover/menu
+  的 teardrop morph 不统一. `FadeTransition` 在 alpha < 255 时 Impeller
+  对包内玻璃走 flat fallback (不绘制 BackdropFilter/frost), 直到路由结束
+  才切回真实 premium 玻璃, 造成观感跳变与透明尾帧成本. 评论区右键菜单
+  原先先 pop 菜单再同步调用 `onPressed`, 新确认框推入时旧菜单关闭层仍在
+  播 spring, 两层玻璃重叠.
+- **实现**: 新增 `lib/common/widgets/glass_dialog_morph.dart`:
+  `GlassDialogMorphRoute` (`PopupRoute`) + 自绘模态 barrier 与
+  `_GlassDialogMorphPresenter`. barrier 与玻璃是兄弟节点而非
+  `Opacity`/`FadeTransition` 父节点; 弹窗从菜单行矩形/hand off 锚点或触摸
+  点形变为居中 platter, 再按 `LiquidMorphPhysics` 反演关闭 teardrop.
+  仅一个 `AdaptiveLiquidGlassLayer`/`GlassContainer`, 圆角取自
+  `GlassRadii`/`glassOverlaySettings`, 保持 premium quality、折射、高光、
+  frost、blur 与透明度; 无 Blob A ghost. 内容先在 offstage 测量自然尺寸,
+  之后以稳定 key + `SizeChangedLayoutNotifier` 始终挂载, 测量与 settle
+  期间内容 State 不重建; 关闭期冻结几何. 路由时长沿用 `MotionClock.scale`
+  (420 ms 进 / 440 ms 退, 不缩短动画); reduce motion 直接到 settled 且
+  duration 为零; 继承主题捕获、barrier 语义与返回结果语义.
+  `showGlassDialog` 默认走新路径; `animationStyle` 显式指定、全屏或
+  `GlassEffect.isActive == false` 保留原路径; Geetest Android 全屏 WebView
+  显式 `useGlassMorph: false`. `GlassAlertDialog`/`GlassSimpleDialog` 通过
+  `GlassDialogMorphScope` 提供 label/inset/constraints/alignment, 在测量期
+  只构建内容, 不嵌套第二个 platter.
+- **菜单到确认框 handoff**: 新增
+  `third_party/liquid_glass_widgets/lib/utils/glass_morph_handoff.dart`
+  单次 offer/take/claim 令牌, 并从 barrel 导出. 上下文菜单行改为先
+  `offer(rowRect, sourceRoute)` 再调用 `onPressed`, 新弹窗取走令牌后从该
+  行矩形起跳; 菜单立即通过 `ValueNotifier` 切为 `SizedBox.shrink()`
+  (不再绘制旧玻璃/关闭层), 路由历史条目在新路由允许后 `removeRoute`.
+  未认领的普通菜单项仍关闭菜单; 含回调自行 push 路由的情况也有兜底移除.
+- **真机发现的重复弹窗回归**: 6004 真机验证时用户报告 "确认窗口弹出了两个".
+  用临时 trace 包 6007/6008 定位: 单次 `onPressed` 调用了两次
+  `showGlassDialog`; `_GlassContextMenuActionState._handleTap` 触发一次,
+  `_GlassContextMenuRouteStaticState.endGlide` 在全局 `PointerUpEvent` 中
+  又把同一行当滑选提交再次调用 `action.onPressed`. 根因是
+  `_handleGlobalPointer` 对非交互式菜单也处理了指针抬起. 修复为只有
+  `route.isInteractive` 的长按滑选路径才消费全局指针移动/抬起; 普通行点击
+  完全交给行自身 `GestureDetector`, 同时修正了普通菜单项回调双执行.
+  新增 widget 回归测试 "a context menu row tap fires its action exactly
+  once". 诊断 trace 已从源码与最终候选包移除.
+- **测试与静态检查**: 新增
+  `test/common/widgets/glass_dialog_morph_test.dart` 6 项 (morph route 无
+  FadeTransition/结果语义、barrier 与 reduced motion、内容 State 保持与
+  按钮可用、handoff 令牌、菜单到弹窗 handoff、菜单行单次 action). 聚焦
+  `flutter test --no-pub test/common/widgets/glass_dialog_morph_test.dart
+  test/common/motion/page_transition_test.dart
+  test/common/widgets/glass_popup_menu_test.dart
+  test/common/widgets/glass_popover_lifecycle_test.dart`: 34 passed. 全量
+  `flutter test --no-pub`: 173 passed / 2 既有 `deleted_account_test.dart`
+  失败. 全量 `flutter analyze --no-pub`: 0 error, 4 既有 warning, 94 info
+  (本轮文件无新增 error/warning; 测试两处 info 已在最终提交前清理,
+  清理后仅重跑聚焦测试未重跑全量 analyze). 注意 6004 录屏因重复弹窗回归
+  不作为最终视觉验收依据; 本轮未新增 frame-time/像素 A/B 数据.
+- **候选 6009 真机功能验证**: 干净快照构建
+  `candidate_6009.apk` (61.8 MB, `versionCode=6009`,
+  `versionName=1.1.5-profile`), 源码/包内 `GlassMorphTrace` 计数为 0.
+  在 CPH2653 (`192.168.100.147:45819`, 1440x3168) 上验证视频页评论长按
+  菜单 -> 点击 "加入黑名单": 菜单项与旧关闭层消失, 只出现一个确认
+  `GlassAlertDialog` (UI 树中标题/正文/本地屏蔽/取消/确认各一份); 单击系统
+  返回键后弹窗完全关闭并回到评论页; 再开弹窗点 "取消" 正常回到评论页;
+  普通菜单项 "复制全部" 只执行一次并正常关闭菜单; "检测 AI 账号" 弹窗可
+  打开并单击返回关闭. 全程无 `E/flutter`/`FATAL EXCEPTION`/
+  `Unhandled Exception`. 最终设备停留在干净候选 6009, 未留诊断开关或
+  录屏/截图临时文件.
+- **明确未做**: bottom sheet 仍为 slide + materialize; `PublishRoute`/
+  `HeroDialogRoute` 未迁移; 自定义 `animationStyle` 或 fullscreen 弹窗仍走
+  原 fade 路径; `_buildFallback` 仍是 FadeTransition, 当前通过 opt-out
+  避免把整面玻璃塞入其中, 但未全面审计所有自定义 builder 的异常回退.
