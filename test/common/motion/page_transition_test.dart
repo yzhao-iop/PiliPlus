@@ -334,6 +334,45 @@ void main() {
           .dx;
       expect(dx, closeTo(-.28 * expected, 1e-6));
       expect(dx, greaterThan(-.28));
+      // A pop reveals this page rather than sending it away, so the push
+      // dimming scrim must stay transparent while it is uncovered.
+      expect(tester.widget<ColoredBox>(find.byType(ColoredBox)).color.a, 0);
+    });
+
+    testWidgets('revealing pop clears the scrim and a push restores it', (
+      tester,
+    ) async {
+      late AnimationController secondary;
+      await tester.pumpWidget(
+        _transition(
+          initialValue: 1,
+          secondaryValue: 1,
+          child: (c, s) {
+            secondary = s as AnimationController;
+            return GlassSpringPageTransition(
+              primaryAnimation: c,
+              secondaryAnimation: s,
+              child: const SizedBox.expand(key: ValueKey('page')),
+            );
+          },
+        ),
+      );
+      expect(
+        tester.widget<ColoredBox>(find.byType(ColoredBox)).color.a,
+        closeTo(.18, 1e-5),
+      );
+      // Moving the covering route back reveals this page: no dimming.
+      secondary.value = .6;
+      await tester.pump();
+      expect(tester.widget<ColoredBox>(find.byType(ColoredBox)).color.a, 0);
+      // Moving it forward again (a cancelled back gesture or a new push)
+      // brings the outgoing-page dimming back.
+      secondary.value = .8;
+      await tester.pump();
+      expect(
+        tester.widget<ColoredBox>(find.byType(ColoredBox)).color.a,
+        closeTo((.18 * MotionCurves.page.transform(.8)).clamp(0, .18), 1e-5),
+      );
     });
 
     testWidgets('edge drag past threshold pops and rejects inner starts', (

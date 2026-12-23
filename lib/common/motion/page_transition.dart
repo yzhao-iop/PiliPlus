@@ -250,6 +250,14 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
   int _gestureSession = 0;
   AnimationStatusListener? _predictiveStopListener;
 
+  /// Tracks whether the route above is currently leaving us: its progress is
+  /// the raw secondary value, so a decrease means a pop or a back gesture is
+  /// revealing this page. The dimming scrim belongs to the outgoing page
+  /// during a push; keeping it while a pop reveals this page washes the page
+  /// the user is returning to in grey until the transition ends.
+  double? _lastRawSecondary;
+  bool _secondaryReversing = false;
+
   bool get _handlesPredictiveBack {
     final route = widget.route;
     return route != null && route.isCurrent && route.popGestureEnabled;
@@ -424,6 +432,16 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
   Widget _buildContent(BuildContext context, Widget? child) {
     final rawPrimary = widget.primaryAnimation.value;
     final rawSecondary = widget.secondaryAnimation.value;
+    const epsilon = 1e-6;
+    final lastSecondary = _lastRawSecondary;
+    if (lastSecondary != null) {
+      if (rawSecondary < lastSecondary - epsilon) {
+        _secondaryReversing = true;
+      } else if (rawSecondary > lastSecondary + epsilon) {
+        _secondaryReversing = false;
+      }
+    }
+    _lastRawSecondary = rawSecondary;
     // Predictive back and the in-app edge drag hand the finger position
     // straight to the route controller, so the pages must follow it linearly
     // instead of running the spring curve on top of the gesture.
@@ -431,7 +449,9 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
         _gestureControlled || (widget.route?.popGestureInProgress ?? false);
     final primary = linear ? rawPrimary : _primary.value;
     final secondary = linear ? rawSecondary : _secondary.value;
-    final scrimAlpha = (0.18 * secondary).clamp(0.0, 0.18);
+    final scrimAlpha = _secondaryReversing
+        ? 0.0
+        : (0.18 * secondary).clamp(0.0, 0.18);
     var coverVisible = 1.0;
     final route = widget.route;
     final next = route is MotionPageRoute && route.opaque

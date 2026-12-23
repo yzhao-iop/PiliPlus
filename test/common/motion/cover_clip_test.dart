@@ -14,10 +14,10 @@ import 'package:material_ui/material_ui.dart';
 
 const Color _background = Color(0xFF00FF00);
 
-/// The outgoing page is red, darkened slightly by the route's black scrim.
+/// The revealed page is red with no push scrim covering it.
 void _expectPageRed(Color pixel) {
   expect(pixel.a, 1.0);
-  expect(pixel.r, greaterThan(0.75));
+  expect(pixel.r, 1.0);
   expect(pixel.g, 0.0);
   expect(pixel.b, 0.0);
 }
