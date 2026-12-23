@@ -1330,3 +1330,61 @@ Material 路径保持原样.
   候选 6002 (`candidate_6002.apk`), 确认 versionCode/rotation/files 目录
   并做搜索页打开/滚动/关闭截图与必要复测. 剩余 raster 重帧 (搜索页转场
   玻璃,底栏动画) 属 §0 保留成本或尚待定位.
+
+## 22. 返回灰色遮罩修复与设备状态纠正 (2026-12-23)
+
+- **用户反馈**: "当前app在返回上一级时, 会莫名出现灰色遮罩, 而且还可能
+  闪退"; "提升流畅度提升在什么地方了?? 这么多轮优化还是卡的要死".
+- **设备状态纠正**: 手机重新上线后位于 `192.168.100.147:45819`; 检查发现
+  手机上仍是上一轮残留的诊断包 6001 与 `/sdcard/Android/data/com.example.
+  piliplus/files/motion_diag` (flags `poptrace search_ink`), 且该诊断包由
+  未完全同步的快照构建, 与最终代码不一致. 立即删除 `motion_diag`, 安装
+  干净候选 6002 (`versionCode=6002`, `1.1.5-profile`). 在 6002 上依次测试
+  搜索页打开/返回, 视频页打开/返回, 动态发布弹窗打开/返回与边缘返回手势:
+  进程保持存活, `dumpsys activity exit-info` 无崩溃记录, logcat 无
+  `E/flutter`/FATAL; 之前反馈的 "闪退" 未在干净包复现 (残留诊断包与
+  最终源码不一致是最大嫌疑, 但未最终证实). 以后不得把诊断包留在设备上
+  给用户使用.
+- **灰色遮罩根因 (真机录屏)**: `screenrecord` 抽帧对比确认返回动画期间
+  下层页面被转场 scrim 整体压灰. `GlassSpringPageTransition` 的
+  `scrimAlpha = 0.18 * secondary` 同时用于 push 与 pop; push 时遮罩盖在
+  后退的旧页面上是设计效果, 但 pop 时下层 `secondaryAnimation` 从 1 降到
+  0, 上一页刚被滑出的上层页面露出时 scrim 仍接近满值, 整页呈现灰色蒙层并
+  在约 300 ms 内淡出 (下层区域亮度 p90 在返回中段约 225-234, 结束后
+  251). 用户感知为返回时莫名出现灰色遮罩.
+- **修复 (动效回归)**: `lib/common/motion/page_transition.dart` 在
+  `_buildContent` 中记录 raw secondary 上次值与方向: rawSecondary 下降
+  (pop 或返回手势正在揭示当前页) 时 `scrimAlpha` 置 0; 上升 (push 或取消
+  返回手势) 时恢复 `0.18 * secondary`. 方向切换只发生在覆盖页仍遮住下层
+  或开始揭示的瞬间, 不改变 push 的旧页压暗效果, 只去掉返回时压在新页面上的
+  灰色蒙层.
+- **测试与静态检查**: 更新
+  `test/common/motion/page_transition_test.dart` (pop 曲线测试断言 scrim
+  alpha 为 0; 新增 "revealing pop clears the scrim and a push restores it"
+  验证返回清除/前推恢复) 与 `test/common/motion/cover_clip_test.dart`
+  (返回中段下层像素要求纯红 `r=1.0`, 不再允许被 scrim 压暗). `dart format`
+  3 文件 0 改变; `flutter analyze --no-pub`: 96 既有 info, 0 新增
+  error/warning; 全量 `flutter test --no-pub`: 167 passed / 2 既有
+  `deleted_account_test.dart` 失败.
+- **候选 6003 真机验证**: 干净快照构建 `candidate_6003.apk`
+  (61,788,785 B, 包内 `motion_diag`/`[FR]`/`OpenTrace` 等诊断串计数均为 0),
+  `adb install -r` 安装后 `versionCode=6003` / `1.1.5-profile`, 无
+  `motion_diag`, `files` 仅 `download`, `accelerometer_rotation=0` /
+  `user_rotation=0`. 录屏复测视频页返回: 过渡帧下层首页背景亮度 p90 保持
+  248-252 (修复前同段 225-251 的灰色下压), 画面无灰色蒙层, 无 FATAL/
+  `E/flutter`, 进程正常; 设备留在干净候选 6003.
+- **性能现实 (诚实记录)**: 干净候选 6002 上手机会话 (启动, 搜索页往返,
+  视频页往返, 动态发布弹窗, 首页滑动) 的 `GlassPerfProbe` 汇总:
+  frames=1311, UI p50/p90/p99=1.1/2.5/18.2 ms, raster
+  p50/p90/p99=3.9/10.1/24.4 ms, rasterMax=66.9 ms, over8.3ms=173
+  (13.2%). 其中两次首页滑动新增 184 帧仅增加 6 帧超限 (3.3%), 滚动本身
+  已基本流畅; 剩余卡顿集中在页面转场与弹窗开合, raster 仍频繁 10-25 ms.
+  此前多轮优化确实降低了 UI build (转场 p90 约 2.4 ms), 弹层关闭首帧
+  (16-18.5 → 2.1-6.4 ms), 菜单标签测量 (2.5-10.5 → 0.65-1.4 ms) 与搜索
+  历史词墙 build (7-8 ms), 但没有解决过渡期间多层 premium 玻璃全屏
+  backdrop pass 的 raster 主导成本; 对用户可感知的流畅度提升有限, 之前
+  以 build 指标宣称优化完成的表述不准确. 在 §0 不降观感/全量 premium
+  约束下, 目前没有已验证的无损方案能把转场 raster 压到 8.3 ms 内:
+  下层页面玻璃缓存受限于 Impeller 无法在快照中栅格化 BackdropFilter
+  (此前 SnapshotWidget 验证角标/胶囊变灰), 进一步优化需要引擎侧支持或
+  放宽动画期间的玻璃视觉约束 (需用户明确同意, 本轮未做).
