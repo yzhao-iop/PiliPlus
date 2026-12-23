@@ -12,6 +12,7 @@ import '../../theme/glass_theme.dart';
 import '../../theme/glass_theme_helpers.dart';
 import '../../types/glass_quality.dart';
 import '../../types/glass_style.dart';
+import '../../utils/glass_morph_handoff.dart';
 import '../../utils/glass_motion.dart';
 import '../containers/glass_container.dart';
 import '../shared/glass_accessibility_scope.dart';
@@ -101,10 +102,52 @@ class _GlassContextMenuActionState extends State<GlassContextMenuAction>
       HapticFeedback.selectionClick();
     }
     final navigator = Navigator.maybeOf(context, rootNavigator: true);
-    if (navigator != null && navigator.canPop()) {
-      navigator.pop();
+    final route = ModalRoute.of(context);
+    final box = context.findRenderObject();
+    int? handoff;
+    if (route != null &&
+        box is RenderBox &&
+        box.hasSize &&
+        box.size.width > 0 &&
+        box.size.height > 0) {
+      handoff = GlassMorphHandoff.offer(
+        box.localToGlobal(Offset.zero) & box.size,
+        sourceRoute: route,
+      );
     }
     widget.onPressed?.call();
+    if (handoff != null) {
+      if (GlassMorphHandoff.claimedSince(handoff)) {
+        // A glass overlay took over the morph from this row. Remove the menu
+        // without its closing spring so only the new surface animates.
+        if (route != null && route.navigator != null) {
+          if (route is _GlassContextMenuRoute) route.handOff();
+          try {
+            route.navigator!.removeRoute(route);
+          } on Object {
+            // The new overlay may already have removed the source route.
+          }
+        }
+        return;
+      }
+      GlassMorphHandoff.releaseIfPending(handoff);
+    }
+    if (navigator != null && route != null) {
+      if (route.isCurrent) {
+        if (navigator.canPop()) navigator.pop();
+      } else if (route.animation?.status == AnimationStatus.completed &&
+          route.navigator != null) {
+        // The action pushed another route without claiming the handoff; the
+        // menu must still leave the history instead of resurfacing later.
+        try {
+          route.navigator!.removeRoute(route);
+        } on Object {
+          // The route is already being removed.
+        }
+      }
+    } else if (navigator != null && navigator.canPop()) {
+      navigator.pop();
+    }
   }
 
   @override
@@ -689,6 +732,16 @@ class _GlassContextMenuRoute<T> extends PopupRoute<T> {
   Timer? _commitTimer;
   bool _isCommitted = false;
   double _dismissStartValue = 1.0;
+  final ValueNotifier<bool> _handedOff = ValueNotifier(false);
+
+  /// Empties the menu immediately when another glass overlay takes over its
+  /// morph. The history entry itself is removed once the new route settles,
+  /// so no second glass layer stays in the frame meanwhile.
+  void handOff() {
+    _commitTimer?.cancel();
+    _commitTimer = null;
+    _handedOff.value = true;
+  }
 
   bool get isCommitted => _isCommitted;
   double get dismissStartValue => _dismissStartValue;
@@ -775,6 +828,7 @@ class _GlassContextMenuRoute<T> extends PopupRoute<T> {
   @override
   void dispose() {
     _commitTimer?.cancel();
+    _handedOff.dispose();
     super.dispose();
   }
 
@@ -805,7 +859,14 @@ class _GlassContextMenuRoute<T> extends PopupRoute<T> {
       enableHaptics: enableHaptics,
       animation: animation,
     );
-    return capturedThemes.wrap(page);
+    return capturedThemes.wrap(
+      ValueListenableBuilder<bool>(
+        valueListenable: _handedOff,
+        builder: (context, hidden, child) =>
+            hidden ? const SizedBox.shrink() : child!,
+        child: page,
+      ),
+    );
   }
 }
 
@@ -917,6 +978,12 @@ class _GlassContextMenuRouteStaticState
 
   void _handleGlobalPointer(PointerEvent event) {
     if (!mounted) return;
+    // Row taps are owned by each action's GestureDetector. Only an
+    // interactive trigger (long-press held while the menu opens) uses the
+    // global pointer stream to glide across rows and commit on release;
+    // otherwise the same release both taps the row and ends a glide, firing
+    // the action (and any dialog it opens) twice.
+    if (!(widget.route?.isInteractive ?? false)) return;
     if (event is PointerMoveEvent) {
       if (widget.route != null && !widget.route!.isCommitted) {
         final distance = (event.position - widget.targetRect.center).distance;
@@ -981,10 +1048,48 @@ class _GlassContextMenuRouteStaticState
       final action = widget.actions[index];
       if (action is GlassContextMenuAction && action.enabled) {
         final navigator = Navigator.maybeOf(context, rootNavigator: true);
-        if (navigator != null && navigator.canPop()) {
-          navigator.pop();
+        final actionContext = _actionKeys[index].currentContext;
+        final box = actionContext?.findRenderObject();
+        final route = ModalRoute.of(context);
+        int? handoff;
+        if (route != null &&
+            box is RenderBox &&
+            box.hasSize &&
+            box.size.width > 0 &&
+            box.size.height > 0) {
+          handoff = GlassMorphHandoff.offer(
+            box.localToGlobal(Offset.zero) & box.size,
+            sourceRoute: route,
+          );
         }
         action.onPressed?.call();
+        if (handoff != null) {
+          if (GlassMorphHandoff.claimedSince(handoff)) {
+            if (route != null && route.navigator != null) {
+              if (route is _GlassContextMenuRoute) route.handOff();
+              try {
+                route.navigator!.removeRoute(route);
+              } on Object {
+                // The new overlay may already have removed the source route.
+              }
+            }
+            return;
+          }
+          GlassMorphHandoff.releaseIfPending(handoff);
+        }
+        if (route != null && route.navigator != null) {
+          if (route.isCurrent) {
+            if (navigator != null && navigator.canPop()) navigator.pop();
+          } else if (route.animation?.status == AnimationStatus.completed) {
+            try {
+              route.navigator!.removeRoute(route);
+            } on Object {
+              // The route is already being removed.
+            }
+          }
+        } else if (navigator != null && navigator.canPop()) {
+          navigator.pop();
+        }
       } else if (action is GlassMenuItem && action.enabled) {
         final navigator = Navigator.maybeOf(context, rootNavigator: true);
         if (navigator != null && navigator.canPop()) {

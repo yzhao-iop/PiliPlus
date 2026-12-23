@@ -14,6 +14,7 @@ export 'src/renderer/liquid_glass_renderer.dart'
         PlatformViewGlassMode,
         LiquidGlassLayer,
         LiquidGlassBlendGroup,
+        GlassMaterializeScope,
         GlassGlow,
         debugPaintLiquidGlassGeometry;
 export 'src/renderer/glass_backdrop_group.dart' show GlassBackdropGroup;
@@ -75,6 +76,7 @@ export 'utils/glass_morph_controller.dart'
         MorphStyle,
         LiquidMorphState,
         MorphPhase;
+export 'utils/glass_morph_handoff.dart' show GlassMorphHandoff;
 export 'utils/glass_motion.dart';
 export 'utils/glass_overlay_presence.dart' show GlassOverlayPresence;
 export 'utils/glass_spring.dart';

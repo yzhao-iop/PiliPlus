@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/motion/motion_clock.dart';
 import 'package:PiliPlus/common/motion/page_transition.dart';
 import 'package:PiliPlus/common/motion/reduced_motion.dart';
 import 'package:PiliPlus/common/motion/springs.dart';
+import 'package:PiliPlus/common/widgets/glass_dialog_morph.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/glass_typography.dart';
 import 'package:flutter/gestures.dart' show GestureBinding, PointerDownEvent;
@@ -37,7 +38,77 @@ Future<T?> showGlassDialog<T>({
   bool fullscreenDialog = false,
   bool? requestFocus,
   AnimationStyle? animationStyle,
+  bool useGlassMorph = true,
 }) {
+  if (GlassEffect.isActive &&
+      useGlassMorph &&
+      animationStyle == null &&
+      !fullscreenDialog) {
+    final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
+    final capturedThemes = InheritedTheme.capture(
+      from: context,
+      to: navigator.context,
+    );
+    final handed = GlassMorphHandoff.take();
+    final sourceRoute = handed == null
+        ? null
+        : GlassMorphHandoff.claimedSourceRoute;
+    Rect? anchorRect = handed;
+    if (anchorRect == null && anchorPoint != null) {
+      anchorRect = Rect.fromCenter(
+        center: anchorPoint,
+        width: 32,
+        height: 32,
+      );
+    }
+    if (anchorRect == null) {
+      final origin = _DialogTouchOrigin.fresh();
+      if (origin != null) {
+        anchorRect = Rect.fromCenter(
+          center: origin,
+          width: 32,
+          height: 32,
+        );
+      }
+    }
+    final reduceMotion =
+        isMotionDisabled(context) ||
+        GlassAccessibilityData.of(context).reduceMotion;
+    final theme = Theme.of(context);
+    final resolvedBarrierColor =
+        barrierColor ?? theme.dialogTheme.barrierColor ?? Colors.black54;
+    final resolvedBarrierLabel =
+        barrierLabel ??
+        MaterialLocalizations.of(context).modalBarrierDismissLabel;
+    final future = navigator.push<T>(
+      GlassDialogMorphRoute<T>(
+        context: context,
+        builder: builder,
+        capturedThemes: capturedThemes,
+        dismissibleValue: barrierDismissible,
+        barrierColorValue: resolvedBarrierColor,
+        barrierLabelValue: resolvedBarrierLabel,
+        useSafeArea: useSafeArea,
+        reduceMotionAtPush: reduceMotion,
+        anchorRect: anchorRect,
+        settings: routeSettings,
+        requestFocus: requestFocus,
+        traversalEdgeBehavior: traversalEdgeBehavior,
+      ),
+    );
+    if (handed != null) {
+      GlassMorphHandoff.clearClaimedSource();
+      if (sourceRoute != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final nav = sourceRoute.navigator;
+          if (nav != null && sourceRoute.isActive) {
+            nav.removeRoute(sourceRoute);
+          }
+        });
+      }
+    }
+    return future;
+  }
   return showDialog<T>(
     context: context,
     builder: (dialogContext) {
@@ -340,25 +411,43 @@ class GlassAlertDialog extends StatelessWidget {
       ];
     }
 
+    final child = IntrinsicWidth(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: columnChildren,
+      ),
+    );
+    final resolvedInset =
+        insetPadding ??
+        dialogTheme.insetPadding ??
+        const EdgeInsets.symmetric(horizontal: 40, vertical: 24);
+    final morph = GlassDialogMorphScope.maybeOf(context);
+    if (morph != null) {
+      morph.slot.config = GlassDialogMorphConfig(
+        label:
+            semanticLabel ?? MaterialLocalizations.of(context).alertDialogLabel,
+        insetPadding: resolvedInset,
+        clipBehavior: clipBehavior ?? dialogTheme.clipBehavior ?? Clip.none,
+        alignment: alignment,
+        constraints: constraints,
+      );
+      return _glassDialogMorphBody(
+        context: context,
+        constraints: constraints,
+        child: child,
+      );
+    }
     return _glassDialogPlatter(
       context: context,
       label:
           semanticLabel ?? MaterialLocalizations.of(context).alertDialogLabel,
-      insetPadding:
-          insetPadding ??
-          dialogTheme.insetPadding ??
-          const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      insetPadding: resolvedInset,
       clipBehavior: clipBehavior ?? dialogTheme.clipBehavior ?? Clip.none,
       shape: shape,
       alignment: alignment,
       constraints: constraints,
-      child: IntrinsicWidth(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: columnChildren,
-        ),
-      ),
+      child: child,
     );
   }
 }
@@ -498,30 +587,66 @@ class GlassSimpleDialog extends StatelessWidget {
       );
     }
 
+    final child = IntrinsicWidth(
+      stepWidth: 56,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (titleWidget != null) titleWidget,
+          if (contentWidget != null) contentWidget,
+        ],
+      ),
+    );
+    final resolvedInset =
+        insetPadding ??
+        dialogTheme.insetPadding ??
+        const EdgeInsets.symmetric(horizontal: 40, vertical: 24);
+    final morph = GlassDialogMorphScope.maybeOf(context);
+    if (morph != null) {
+      morph.slot.config = GlassDialogMorphConfig(
+        label: label,
+        insetPadding: resolvedInset,
+        clipBehavior: clipBehavior ?? dialogTheme.clipBehavior ?? Clip.none,
+        alignment: alignment,
+        constraints: constraints,
+      );
+      return _glassDialogMorphBody(
+        context: context,
+        constraints: constraints,
+        child: child,
+      );
+    }
     return _glassDialogPlatter(
       context: context,
       label: label,
-      insetPadding:
-          insetPadding ??
-          dialogTheme.insetPadding ??
-          const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      insetPadding: resolvedInset,
       clipBehavior: clipBehavior ?? dialogTheme.clipBehavior ?? Clip.none,
       shape: shape,
       alignment: alignment,
       constraints: constraints,
-      child: IntrinsicWidth(
-        stepWidth: 56,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            if (titleWidget != null) titleWidget,
-            if (contentWidget != null) contentWidget,
-          ],
-        ),
-      ),
+      child: child,
     );
   }
+}
+
+/// The dialog body that sits inside either the app-owned glass platter or the
+/// morph presenter's single morphing glass layer.
+Widget _glassDialogMorphBody({
+  required BuildContext context,
+  required BoxConstraints? constraints,
+  required Widget child,
+}) {
+  return Material(
+    type: MaterialType.transparency,
+    child: ListTileTheme(
+      data: glassListTileTheme(context),
+      child: ConstrainedBox(
+        constraints: constraints ?? const BoxConstraints(minWidth: 280),
+        child: child,
+      ),
+    ),
+  );
 }
 
 /// The glass platter shared by [GlassAlertDialog] and [GlassSimpleDialog].
@@ -549,15 +674,10 @@ Widget _glassDialogPlatter({
     settings: glassOverlaySettings(context),
     shape: const LiquidRoundedSuperellipse(borderRadius: _glassDialogRadius),
     clipBehavior: Clip.antiAlias,
-    child: Material(
-      type: MaterialType.transparency,
-      child: ListTileTheme(
-        data: glassListTileTheme(context),
-        child: ConstrainedBox(
-          constraints: constraints ?? const BoxConstraints(minWidth: 280),
-          child: child,
-        ),
-      ),
+    child: _glassDialogMorphBody(
+      context: context,
+      constraints: constraints,
+      child: child,
     ),
   );
   Widget buildDialog(

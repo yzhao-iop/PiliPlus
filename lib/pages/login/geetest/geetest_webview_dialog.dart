@@ -21,6 +21,8 @@ class GeetestWebviewDialog extends StatefulWidget {
   static Future<Map<String, dynamic>?> geetest(String gt, String challenge) {
     return showGlassDialog<Map<String, dynamic>>(
       context: Get.context!,
+      // Android renders a full-screen WebView stack, not a centered platter.
+      useGlassMorph: false,
       builder: (context) => GeetestWebviewDialog(gt, challenge),
     );
   }
