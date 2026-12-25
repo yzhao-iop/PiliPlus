@@ -137,11 +137,27 @@ void main() {
       expect(pageDx(tester, 'under'), closeTo(0.28 * 0.3, 1e-9));
       expect(scrimAlphas(tester), everyElement(0.0));
 
+      // Pulling the finger back toward the right during the same return
+      // increases raw progress again. The destination must stay just as
+      // bright and fully painted: no scrim/clip latch toggling per reversal.
+      await _sendBack(tester, 'updateBackGestureProgress', rightUpdate(.68));
+      expect(pageDx(tester, 'top'), closeTo(-.68, 1e-9));
+      expect(pageDx(tester, 'under'), closeTo(0.28 * .32, 1e-9));
+      expect(scrimAlphas(tester), everyElement(0.0));
+      await _sendBack(tester, 'updateBackGestureProgress', rightUpdate(.72));
+      expect(pageDx(tester, 'top'), closeTo(-.72, 1e-9));
+      expect(pageDx(tester, 'under'), closeTo(0.28 * .28, 1e-9));
+      expect(scrimAlphas(tester), everyElement(0.0));
+      await _sendBack(tester, 'updateBackGestureProgress', rightUpdate(.7));
+
       await _sendBack(tester, 'cancelBackGesture');
       await tester.pump(const Duration(milliseconds: 50));
       final settling = pageDx(tester, 'top');
       expect(settling, greaterThan(-0.7));
       expect(settling, lessThan(0.0));
+      // A cancelled return keeps the destination undimmed while the covering
+      // page settles back over it; the scrim is only hidden, never flashed.
+      expect(scrimAlphas(tester), everyElement(0.0));
       await tester.pumpAndSettle();
       expect(pageDx(tester, 'top'), closeTo(0.0, 1e-9));
       expect(find.byKey(const ValueKey('under')), findsNothing);

@@ -255,13 +255,18 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
   AnimationStatusListener? _predictiveStopListener;
   AnimationStatusListener? _cancelSettleListener;
 
-  /// Tracks whether the route above is currently leaving us: its progress is
-  /// the raw secondary value, so a decrease means a pop or a back gesture is
-  /// revealing this page. The dimming scrim belongs to the outgoing page
-  /// during a push; keeping it while a pop reveals this page washes the page
-  /// the user is returning to in grey until the transition ends.
+  /// Tracks whether the covering route has started uncovering this page.
+  ///
+  /// The raw secondary value is the covering route's progress. Do not derive
+  /// the dimming from its last-frame direction: finger jitter or intentionally
+  /// dragging back and forth reverses that direction repeatedly and would
+  /// flash the scrim/clip on every reversal. Once the covering route has
+  /// retreated from its upper bound, keep this page undimmed and fully painted
+  /// throughout the reveal, including a cancelled gesture returning to cover
+  /// it. The latch clears only at an endpoint, where the page is either fully
+  /// revealed (0) or fully covered (1), so changing the latch cannot flash.
   double? _lastRawSecondary;
-  bool _secondaryReversing = false;
+  bool _revealingFromPop = false;
 
   bool get _handlesPredictiveBack {
     final route = widget.route;
@@ -481,12 +486,11 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
     final rawSecondary = widget.secondaryAnimation.value;
     const epsilon = 1e-6;
     final lastSecondary = _lastRawSecondary;
-    if (lastSecondary != null) {
-      if (rawSecondary < lastSecondary - epsilon) {
-        _secondaryReversing = true;
-      } else if (rawSecondary > lastSecondary + epsilon) {
-        _secondaryReversing = false;
-      }
+    if (rawSecondary >= 1.0 - epsilon || rawSecondary <= epsilon) {
+      _revealingFromPop = false;
+    } else if (lastSecondary != null &&
+        rawSecondary < lastSecondary - epsilon) {
+      _revealingFromPop = true;
     }
     _lastRawSecondary = rawSecondary;
     // Predictive back and the in-app edge drag hand the finger position
@@ -496,7 +500,7 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
         _gestureControlled || (widget.route?.popGestureInProgress ?? false);
     final primary = linear ? rawPrimary : _primary.value;
     final secondary = linear ? rawSecondary : _secondary.value;
-    final scrimAlpha = _secondaryReversing
+    final scrimAlpha = _revealingFromPop
         ? 0.0
         : (0.18 * secondary).clamp(0.0, 0.18);
     var coverVisible = 1.0;
@@ -523,7 +527,7 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
         // Clipping is a covered-page saving only. While a return is revealing
         // this route, paint it whole: a partially covered page must never be
         // left depending on the departing page's pixels to stay visible.
-        !_secondaryReversing &&
+        !_revealingFromPop &&
         secondaryAnimation is ProxyAnimation &&
         secondaryAnimation.parent != null &&
         secondaryAnimation.parent is! TrainHoppingAnimation) {

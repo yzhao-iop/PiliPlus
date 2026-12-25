@@ -339,41 +339,61 @@ void main() {
       expect(tester.widget<ColoredBox>(find.byType(ColoredBox)).color.a, 0);
     });
 
-    testWidgets('revealing pop clears the scrim and a push restores it', (
-      tester,
-    ) async {
-      late AnimationController secondary;
-      await tester.pumpWidget(
-        _transition(
-          initialValue: 1,
-          secondaryValue: 1,
-          child: (c, s) {
-            secondary = s as AnimationController;
-            return GlassSpringPageTransition(
-              primaryAnimation: c,
-              secondaryAnimation: s,
-              child: const SizedBox.expand(key: ValueKey('page')),
-            );
-          },
-        ),
-      );
-      expect(
-        tester.widget<ColoredBox>(find.byType(ColoredBox)).color.a,
-        closeTo(.18, 1e-5),
-      );
-      // Moving the covering route back reveals this page: no dimming.
-      secondary.value = .6;
-      await tester.pump();
-      expect(tester.widget<ColoredBox>(find.byType(ColoredBox)).color.a, 0);
-      // Moving it forward again (a cancelled back gesture or a new push)
-      // brings the outgoing-page dimming back.
-      secondary.value = .8;
-      await tester.pump();
-      expect(
-        tester.widget<ColoredBox>(find.byType(ColoredBox)).color.a,
-        closeTo((.18 * MotionCurves.page.transform(.8)).clamp(0, .18), 1e-5),
-      );
-    });
+    testWidgets(
+      'revealing pop keeps the scrim clear through finger reversals and a '
+      'fresh push restores it',
+      (
+        tester,
+      ) async {
+        late AnimationController secondary;
+        await tester.pumpWidget(
+          _transition(
+            initialValue: 1,
+            secondaryValue: 1,
+            child: (c, s) {
+              secondary = s as AnimationController;
+              return GlassSpringPageTransition(
+                primaryAnimation: c,
+                secondaryAnimation: s,
+                child: const SizedBox.expand(key: ValueKey('page')),
+              );
+            },
+          ),
+        );
+        expect(
+          tester.widget<ColoredBox>(find.byType(ColoredBox)).color.a,
+          closeTo(.18, 1e-5),
+        );
+        // Moving the covering route back reveals this page: no dimming.
+        secondary.value = .6;
+        await tester.pump();
+        expect(tester.widget<ColoredBox>(find.byType(ColoredBox)).color.a, 0);
+        // Pulling back toward the covering position during the same return
+        // gesture must not re-dim or re-clip the revealed page.
+        for (final value in [.7, .8, .75, .9, .6]) {
+          secondary.value = value;
+          await tester.pump();
+          expect(tester.widget<ColoredBox>(find.byType(ColoredBox)).color.a, 0);
+        }
+        // A cancelled gesture finishes at the covered endpoint. That hidden
+        // endpoint clears the latch, so the next push dims as usual.
+        secondary.value = 1;
+        await tester.pump();
+        expect(
+          tester.widget<ColoredBox>(find.byType(ColoredBox)).color.a,
+          closeTo(.18, 1e-5),
+        );
+        secondary.value = 0;
+        await tester.pump();
+        expect(tester.widget<ColoredBox>(find.byType(ColoredBox)).color.a, 0);
+        secondary.value = .5;
+        await tester.pump();
+        expect(
+          tester.widget<ColoredBox>(find.byType(ColoredBox)).color.a,
+          closeTo((.18 * MotionCurves.page.transform(.5)).clamp(0, .18), 1e-5),
+        );
+      },
+    );
 
     testWidgets('edge drag past threshold pops and rejects inner starts', (
       tester,
