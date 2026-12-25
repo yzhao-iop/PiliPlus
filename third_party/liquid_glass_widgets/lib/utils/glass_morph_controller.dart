@@ -195,6 +195,14 @@ class GlassMorphController extends ChangeNotifier {
   /// Whether the controller is in the closing phase.
   bool get isClosing => _isClosing;
 
+  /// Whether the morph spring is still producing frames.
+  ///
+  /// Settles to `false` before [isShowing] does for an open and as soon as the
+  /// close spring finishes. Overlays use this to keep a cheaper motion-only
+  /// optical path strictly during movement; the resting frame always uses the
+  /// regular premium path.
+  bool get isAnimating => _animationController.isAnimating;
+
   /// Whether the closing platter spring has reached/crossed `0.0` (~`280 ms` at
   /// [MorphSpeed.normal]), signaling that the floating platter has finished
   /// collapsing into the trigger.

@@ -1238,6 +1238,17 @@ class _GlassPopoverState extends State<GlassPopover>
                 blur: effectiveSettings.blur * blurFactor,
                 frost: effectiveSettings.frost * blurFactor,
               );
+        // Motion-only full-cloud frost: while the spring is moving, request
+        // the single-backdrop fused path so the large morphing platter does
+        // not pay for a separate frost layer and a second backdrop copy.
+        // Once the spring settles `isAnimating` is false and the original
+        // ghost-row premium optics return unchanged at rest. Reduced-motion
+        // and zero-duration profiles land immediately and never take this
+        // branch.
+        final motionFusion = isPremium && _morphController.isAnimating;
+        final renderedSettings = motionFusion
+            ? rampedSettings.copyWith(frostOpacity: 1.0)
+            : rampedSettings;
 
         final state = _morphController.computeState(
           finalDx: travelDx,
@@ -1383,10 +1394,11 @@ class _GlassPopoverState extends State<GlassPopover>
               Positioned.fill(
                 key: const ValueKey('glass_popover_glass'),
                 child: AdaptiveLiquidGlassLayer(
-                  settings: rampedSettings,
+                  settings: renderedSettings,
                   quality: effectiveQuality,
                   blendAmount: layerBlend,
                   platformViewBackdrop: widget.platformViewBackdrop,
+                  motionFusion: motionFusion,
                   child: Builder(
                     builder: (context) {
                       final blobStack = Stack(
@@ -1409,7 +1421,7 @@ class _GlassPopoverState extends State<GlassPopover>
                                 alignment: Alignment.center,
                                 child: GlassContainer(
                                   useOwnLayer: false,
-                                  settings: rampedSettings,
+                                  settings: renderedSettings,
                                   quality: effectiveQuality,
                                   platformViewBackdrop:
                                       widget.platformViewBackdrop,
@@ -1438,7 +1450,7 @@ class _GlassPopoverState extends State<GlassPopover>
                                   currentRadius: currentRadius,
                                   currentWidth: currentWidth,
                                   currentHeight: currentHeight,
-                                  effectiveSettings: rampedSettings,
+                                  effectiveSettings: renderedSettings,
                                   effectiveQuality: effectiveQuality,
                                   isDark: isDark,
                                   contentAnchor: contentAnchor,

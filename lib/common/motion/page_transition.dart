@@ -8,7 +8,7 @@ import 'package:PiliPlus/common/widgets/glass_surface.dart'
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart' show PaintingContext, RenderProxyBox;
-import 'package:flutter/services.dart' show PredictiveBackEvent;
+import 'package:flutter/services.dart' show PredictiveBackEvent, SwipeEdge;
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
@@ -41,6 +41,10 @@ class MotionPageRoute<T> extends GetPageRoute<T> {
   static const Duration _popNominal = Duration(milliseconds: 300);
 
   bool _popGestureActive = false;
+
+  /// Edge that owns the in-flight predictive return. A right-edge return
+  /// travels left with the finger, the mirror of the normal pushed-page exit.
+  SwipeEdge? _backSwipeEdge;
   WeakReference<Route<dynamic>>? _nextRoute;
 
   @override
@@ -249,6 +253,7 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
   double _dragWidth = 1.0;
   int _gestureSession = 0;
   AnimationStatusListener? _predictiveStopListener;
+  AnimationStatusListener? _cancelSettleListener;
 
   /// Tracks whether the route above is currently leaving us: its progress is
   /// the raw secondary value, so a decrease means a pop or a back gesture is
@@ -306,19 +311,36 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
       widget.primaryAnimation.removeStatusListener(stopListener);
       _predictiveStopListener = null;
     }
+    final cancelListener = _cancelSettleListener;
+    if (cancelListener != null) {
+      widget.primaryAnimation.removeStatusListener(cancelListener);
+      _cancelSettleListener = null;
+    }
     _gestureSession++;
     super.dispose();
+  }
+
+  void _setBackSwipeEdge(SwipeEdge edge) {
+    final route = widget.route;
+    if (route is MotionPageRoute) route._backSwipeEdge = edge;
   }
 
   @override
   bool handleStartBackGesture(PredictiveBackEvent backEvent) {
     if (backEvent.isButtonEvent || !_handlesPredictiveBack) return false;
+    final previous = _cancelSettleListener;
+    if (previous != null) {
+      widget.primaryAnimation.removeStatusListener(previous);
+      _cancelSettleListener = null;
+    }
+    _setBackSwipeEdge(backEvent.swipeEdge);
     widget.route!.handleStartBackGesture(progress: 1.0 - backEvent.progress);
     return true;
   }
 
   @override
   void handleUpdateBackGestureProgress(PredictiveBackEvent backEvent) {
+    _setBackSwipeEdge(backEvent.swipeEdge);
     widget.route?.handleUpdateBackGestureProgress(
       progress: 1.0 - backEvent.progress,
     );
@@ -326,7 +348,32 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
 
   @override
   void handleCancelBackGesture() {
-    widget.route?.handleCancelBackGesture();
+    final route = widget.route;
+    route?.handleCancelBackGesture();
+    final motionRoute = route is MotionPageRoute ? route : null;
+    if (motionRoute?._backSwipeEdge != SwipeEdge.right) return;
+    // A cancelled right-edge pull springs the page back to the right. Keep
+    // the mirrored travel direction for that settle, then forget it so an
+    // ordinary back press cannot inherit the cancelled gesture's direction.
+    void onStatus(AnimationStatus status) {
+      if (status != AnimationStatus.completed) return;
+      widget.primaryAnimation.removeStatusListener(onStatus);
+      if (identical(_cancelSettleListener, onStatus)) {
+        _cancelSettleListener = null;
+      }
+      if (motionRoute!._backSwipeEdge == SwipeEdge.right) {
+        motionRoute._backSwipeEdge = null;
+      }
+    }
+
+    _cancelSettleListener = onStatus;
+    widget.primaryAnimation.addStatusListener(onStatus);
+    if (!widget.primaryAnimation.isAnimating &&
+        widget.primaryAnimation.value == 1.0) {
+      widget.primaryAnimation.removeStatusListener(onStatus);
+      _cancelSettleListener = null;
+      motionRoute!._backSwipeEdge = null;
+    }
   }
 
   @override
@@ -454,11 +501,29 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
         : (0.18 * secondary).clamp(0.0, 0.18);
     var coverVisible = 1.0;
     final route = widget.route;
+    // The route above communicates which screen edge drives its predictive
+    // return. Mirror both the outgoing travel and the revealed page's
+    // parallax for a right-edge gesture so the page stays under the finger.
+    final nextRoute = route is MotionPageRoute
+        ? route._nextRoute?.target
+        : null;
+    final nextTravelsLeft =
+        nextRoute is MotionPageRoute &&
+        nextRoute._backSwipeEdge == SwipeEdge.right;
+    final ownTravelDirection =
+        route is MotionPageRoute && route._backSwipeEdge == SwipeEdge.right
+        ? -1.0
+        : 1.0;
+    final revealParallax = nextTravelsLeft ? 0.28 : -0.28;
     final next = route is MotionPageRoute && route.opaque
         ? route._opaqueGlassNext
         : null;
     final secondaryAnimation = widget.secondaryAnimation;
     if (next != null &&
+        // Clipping is a covered-page saving only. While a return is revealing
+        // this route, paint it whole: a partially covered page must never be
+        // left depending on the departing page's pixels to stay visible.
+        !_secondaryReversing &&
         secondaryAnimation is ProxyAnimation &&
         secondaryAnimation.parent != null &&
         secondaryAnimation.parent is! TrainHoppingAnimation) {
@@ -475,11 +540,15 @@ class _GlassSpringPageTransitionState extends State<GlassSpringPageTransition>
     }
     return _CoverClip(
       visibleFraction: coverVisible,
+      revealFromRight: nextTravelsLeft,
       child: Stack(
         fit: StackFit.passthrough,
         children: [
           FractionalTranslation(
-            translation: Offset((1.0 - primary) - 0.28 * secondary, 0.0),
+            translation: Offset(
+              (1.0 - primary) * ownTravelDirection + revealParallax * secondary,
+              0.0,
+            ),
             child: child,
           ),
           Positioned.fill(
@@ -636,20 +705,27 @@ class _GlassPredictiveBackScopeState extends State<GlassPredictiveBackScope>
 }
 
 class _CoverClip extends SingleChildRenderObjectWidget {
-  const _CoverClip({required this.visibleFraction, required super.child});
+  const _CoverClip({
+    required this.visibleFraction,
+    this.revealFromRight = false,
+    required super.child,
+  });
 
   final double visibleFraction;
+  final bool revealFromRight;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderCoverClip(visibleFraction);
+      _RenderCoverClip(visibleFraction, revealFromRight);
 
   @override
   void updateRenderObject(
     BuildContext context,
     _RenderCoverClip renderObject,
   ) {
-    renderObject.visibleFraction = visibleFraction;
+    renderObject
+      ..visibleFraction = visibleFraction
+      ..revealFromRight = revealFromRight;
   }
 }
 
@@ -658,9 +734,10 @@ class _CoverClip extends SingleChildRenderObjectWidget {
 /// A non-positive fraction skips the child entirely, keeping its element and
 /// state alive while the opaque page above covers every pixel.
 class _RenderCoverClip extends RenderProxyBox {
-  _RenderCoverClip(this._visibleFraction);
+  _RenderCoverClip(this._visibleFraction, this._revealFromRight);
 
   double _visibleFraction;
+  bool _revealFromRight;
 
   /// Guard band at the cut so the incoming page's anti-aliased leading edge
   /// still blends over this route's pixels.
@@ -672,6 +749,12 @@ class _RenderCoverClip extends RenderProxyBox {
     markNeedsPaint();
   }
 
+  set revealFromRight(bool value) {
+    if (value == _revealFromRight) return;
+    _revealFromRight = value;
+    markNeedsPaint();
+  }
+
   @override
   void paint(PaintingContext context, Offset offset) {
     final child = this.child;
@@ -679,18 +762,33 @@ class _RenderCoverClip extends RenderProxyBox {
     final width = size.width;
     final uncovered = _visibleFraction * width;
     if (uncovered <= 0.0) return;
-    final right = math.min(width, uncovered + _safety);
-    if (right >= width) {
-      context.paintChild(child, offset);
-      return;
+    if (_revealFromRight) {
+      final left = math.max(0.0, width - uncovered - _safety);
+      if (left <= 0.0) {
+        context.paintChild(child, offset);
+        return;
+      }
+      context.pushClipRect(
+        needsCompositing,
+        offset,
+        Rect.fromLTRB(left, 0.0, width, size.height),
+        (context, offset) => context.paintChild(child, offset),
+        clipBehavior: Clip.hardEdge,
+      );
+    } else {
+      final right = math.min(width, uncovered + _safety);
+      if (right >= width) {
+        context.paintChild(child, offset);
+        return;
+      }
+      context.pushClipRect(
+        needsCompositing,
+        offset,
+        Rect.fromLTRB(0.0, 0.0, right, size.height),
+        (context, offset) => context.paintChild(child, offset),
+        clipBehavior: Clip.hardEdge,
+      );
     }
-    context.pushClipRect(
-      needsCompositing,
-      offset,
-      Rect.fromLTRB(0.0, 0.0, right, size.height),
-      (context, offset) => context.paintChild(child, offset),
-      clipBehavior: Clip.hardEdge,
-    );
   }
 }
 

@@ -126,7 +126,7 @@ void main() {
         .reduce(math.max);
   }
 
-  testWidgets('skips the covered page and clips it at the incoming edge', (
+  testWidgets('skips the fully covered page but repaints it whole on return', (
     tester,
   ) async {
     final boundaryKey = await pumpApp(
@@ -142,8 +142,9 @@ void main() {
       _background,
     );
 
-    // Mid pop the incoming page has slid right; the outgoing page shows on
-    // the left and stays clipped under the incoming page on the right.
+    // Mid pop the revealed page must be painted in full. Clipping it to the
+    // departing page's edge leaves a backdrop-coloured strip wherever that
+    // page is transparent or late to paint (the grey-mask regression).
     await tester.pump(const Duration(milliseconds: 120));
     final edge = nextRouteDx(tester) * width;
     expect(edge, greaterThan(40.0));
@@ -153,7 +154,7 @@ void main() {
     if (visibleX < edge) {
       _expectPageRed(await _pixelAt(tester, boundaryKey, visibleX, 300));
     }
-    expect(await _pixelAt(tester, boundaryKey, coveredX, 300), _background);
+    _expectPageRed(await _pixelAt(tester, boundaryKey, coveredX, 300));
 
     // A completed pop paints the whole page again.
     await tester.pumpAndSettle();

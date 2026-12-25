@@ -693,11 +693,25 @@ abstract class LiquidGlassRenderObject extends RenderProxyBox {
   @protected
   ui.Image? get geometryImage => _geometryImage;
 
-  double _resolveFrostOpacity() => max(
-        resolvedFaceOptics.effectiveFrostOpacity.clamp(0.0, 1.0) *
-            (settings.effectiveFrost / 2).clamp(0.0, 1.0),
-        1e-3,
-      );
+  /// Whether a motion overlay has explicitly requested the full-cloud frost
+  /// path for its whole transition.
+  ///
+  /// The fused motion filter keeps settings.frostOpacity at 1.0 even while
+  /// materialize visibility fades. The fade still applies to every other
+  /// channel (tint, thickness, blur, light, shadow); only the frost row mode
+  /// stays on the full-cloud branch so the shader never reads interleaved
+  /// rows that the fused filter did not produce.
+  @protected
+  bool get forceFullFrostCloud => false;
+
+  double _resolveFrostOpacity() {
+    if (forceFullFrostCloud) return 1.0;
+    return max(
+      resolvedFaceOptics.effectiveFrostOpacity.clamp(0.0, 1.0) *
+          (settings.effectiveFrost / 2).clamp(0.0, 1.0),
+      1e-3,
+    );
+  }
 
   /// Resolved CoreAnimation face optics for the current paint pass.
   @protected
