@@ -534,15 +534,6 @@ class RenderLiquidGlassLayer extends LiquidGlassRenderObject
   ColorFilter? _cachedWeight;
   double _cachedWeightValue = 1;
   ImageFilter? _cachedSharedFrost;
-  // A shader image filter wraps this layer's FragmentShader in a native
-  // Impeller resource. Rebuilding it on every paint leaves the previous
-  // native filters alive until finalization, which accumulates during long
-  // scrolling/transition sessions. The shader instance is owned by the
-  // enclosing ShaderBuilder and lives as long as this render layer, so one
-  // filter can be reused for every paint.
-  ImageFilter? _cachedShaderFilter;
-  ImageFilter? _cachedFusionSource;
-  ImageFilter? _cachedFusedFrost;
 
   /// Whether this layer's blur and frost share the backdrop read of an
   /// enclosing [GlassBackdropGroup]; see there.
@@ -942,23 +933,26 @@ class RenderLiquidGlassLayer extends LiquidGlassRenderObject
     _lastFrostUsedRows = false;
   }
 
-  ui.ImageFilter _shaderFilter() =>
-      _cachedShaderFilter ??= createShaderImageFilter(
+  // The shader filter must be created for every paint: `renderShader` is
+  // shared with the enclosing ShaderBuilder and its uniforms (pass rect,
+  // shape bounds, tint/frost) are overwritten in place on each frame. The
+  // engine snapshots those uniforms when the `ImageFilter.shader` is built,
+  // so reusing one filter freezes the optics at the first painted frame.
+  // During a morph that first frame is the small trigger-sized platter; the
+  // settled popover then only shows glass inside that stale top band and the
+  // rest of its surface is see-through. Keep Gaussian blur/frost filters
+  // cached above (they have no mutable uniforms), but never cache this one.
+  ui.ImageFilter _shaderFilter() => createShaderImageFilter(
         renderShader!,
         filterQuality: FilterQuality.low,
       );
 
-  /// Composes the frozen full-cloud frost into the shader pass for a motion
-  /// frame, reusing the native composition while its two inputs are unchanged.
-  ui.ImageFilter _fusedFrostFilter(ui.ImageFilter frost) {
-    final cached = _cachedFusedFrost;
-    if (cached != null && identical(_cachedFusionSource, frost)) return cached;
-    _cachedFusionSource = frost;
-    return _cachedFusedFrost = ImageFilter.compose(
-      outer: _shaderFilter(),
-      inner: frost,
-    );
-  }
+  /// Composes the full-cloud frost into the shader pass for a motion frame.
+  /// Both inputs are rebuilt per paint for the same uniform-snapshot reason.
+  ui.ImageFilter _fusedFrostFilter(ui.ImageFilter frost) => ImageFilter.compose(
+        outer: _shaderFilter(),
+        inner: frost,
+      );
 
   void _neutralizeBackdropLayersForOpacityTransition() {
     if (_shaderHandle.layer case final shaderLayer?) {
@@ -2144,9 +2138,6 @@ class RenderLiquidGlassLayer extends LiquidGlassRenderObject
     _bakedShadowGeometry = null;
     _lastShadowGeometry = null;
     _releaseBackdropLayers();
-    _cachedShaderFilter = null;
-    _cachedFusionSource = null;
-    _cachedFusedFrost = null;
     _cachedBlur = null;
     _cachedFrost = null;
     _cachedSharedFrost = null;

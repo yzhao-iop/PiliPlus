@@ -466,6 +466,33 @@ class _GlassSliderState extends State<GlassSlider>
     widget.onChangeEnd?.call(endValue);
   }
 
+  /// Tap-to-seek, matching Flutter's [Slider]. The drag recognizer only starts
+  /// reporting after touch slop, so a plain tap on the glass track used to
+  /// fire no value change at all: the thumb enlarged, then snapped back to
+  /// its old value. Compute the same thumb-centred position on release and
+  /// report start/change/end like [_adjustTo].
+  void _handleTapUp(TapUpDetails details, BoxConstraints constraints) {
+    final box = context.findRenderObject()! as RenderBox;
+    final localPosition = box.globalToLocal(details.globalPosition);
+    final trackWidth = constraints.maxWidth - (widget.thumbRadius * 2);
+    if (trackWidth <= 0) return;
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final rawNormalizedX =
+        ((localPosition.dx - widget.thumbRadius) / trackWidth).clamp(0.0, 1.0);
+    final normalizedX = isRtl ? 1.0 - rawNormalizedX : rawNormalizedX;
+    var newValue = _normalizedToValue(normalizedX);
+    if (widget.divisions != null) {
+      final stepSize = (widget.max - widget.min) / widget.divisions!;
+      newValue =
+          ((newValue - widget.min) / stepSize).round() * stepSize + widget.min;
+      newValue = newValue.clamp(widget.min, widget.max);
+      if (newValue != widget.value) {
+        unawaited(HapticFeedback.selectionClick());
+      }
+    }
+    _adjustTo(newValue);
+  }
+
   void _handleDragCancel() {
     _cleanupDrag();
   }
@@ -582,6 +609,16 @@ class _GlassSliderState extends State<GlassSlider>
                 gestures: isDisabled
                     ? const <Type, GestureRecognizerFactory>{}
                     : <Type, GestureRecognizerFactory>{
+                        TapGestureRecognizer:
+                            GestureRecognizerFactoryWithHandlers<
+                                TapGestureRecognizer>(
+                          () => TapGestureRecognizer(debugOwner: this),
+                          (TapGestureRecognizer instance) {
+                            instance.onTapUp = (details) {
+                              _handleTapUp(details, constraints);
+                            };
+                          },
+                        ),
                         HorizontalDragGestureRecognizer:
                             GestureRecognizerFactoryWithHandlers<
                                 HorizontalDragGestureRecognizer>(
