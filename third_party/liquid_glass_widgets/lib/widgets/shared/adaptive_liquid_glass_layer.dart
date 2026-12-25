@@ -54,7 +54,6 @@ class AdaptiveLiquidGlassLayer extends StatefulWidget {
     this.clipExpansion = EdgeInsets.zero,
     this.blendAmount = 10.0,
     this.platformViewBackdrop = false,
-    this.motionFusion = false,
     super.key,
   });
 
@@ -91,14 +90,6 @@ class AdaptiveLiquidGlassLayer extends StatefulWidget {
   /// When true (typically for iOS PlatformViews), forces the fallback rendering
   /// path (BackdropFilter) instead of the Impeller-native shader.
   final bool platformViewBackdrop;
-
-  /// Opts this layer into the motion-only fused backdrop path.
-  ///
-  /// Only honored by the premium Impeller renderer, and only while the
-  /// layer's settings request a full frost cloud (`frostOpacity >= 1.0`). The
-  /// caller is responsible for restoring the regular settings once motion
-  /// settles; see `GlassMorphController.isAnimating`.
-  final bool motionFusion;
 
   /// Detects if Impeller rendering engine is active.
   static bool get _canUseImpeller => ui.ImageFilter.isShaderFilterSupported;
@@ -214,7 +205,6 @@ class _AdaptiveLiquidGlassLayerState extends State<AdaptiveLiquidGlassLayer> {
         settings: effectiveSettings,
         shadows: resolvedShadows,
         clipExpansion: widget.clipExpansion,
-        motionFusion: widget.motionFusion,
         child: scopeTree,
       ),
     );

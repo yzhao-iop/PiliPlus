@@ -170,7 +170,6 @@ class LiquidGlassLayer extends StatefulWidget {
     this.clipExpansion = EdgeInsets.zero,
     this.captureImage,
     this.captureOriginInScreenSpace = Offset.zero,
-    this.motionFusion = false,
     super.key,
   });
 
@@ -217,11 +216,6 @@ class LiquidGlassLayer extends StatefulWidget {
   ///
   /// Ignored when [captureImage] is null.
   final Offset captureOriginInScreenSpace;
-
-  /// Enables the motion-only fused frost+shader backdrop filter when the
-  /// resolved settings request a full frost cloud. Off by default; static
-  /// glass keeps the existing two-pass path unchanged.
-  final bool motionFusion;
 
   @override
   State<LiquidGlassLayer> createState() => _LiquidGlassLayerState();
@@ -291,7 +285,6 @@ class _LiquidGlassLayerState extends State<LiquidGlassLayer> {
                 captureOriginInScreenSpace: widget.captureOriginInScreenSpace,
                 selfScaled: LiquidGlassSelfScaleScope.of(context),
                 pushBackActive: LiquidGlassPushBackScope.of(context),
-                motionFusion: widget.motionFusion,
                 child: child!,
               ),
               child: widget.child,
@@ -330,7 +323,6 @@ class _TouchSpecularBridge extends StatefulWidget {
     this.captureOriginInScreenSpace = Offset.zero,
     this.selfScaled = false,
     this.pushBackActive = false,
-    this.motionFusion = false,
   });
 
   final FragmentShader renderShader;
@@ -344,7 +336,6 @@ class _TouchSpecularBridge extends StatefulWidget {
   final Offset captureOriginInScreenSpace;
   final bool selfScaled;
   final bool pushBackActive;
-  final bool motionFusion;
 
   @override
   State<_TouchSpecularBridge> createState() => _TouchSpecularBridgeState();
@@ -420,7 +411,6 @@ class _TouchSpecularBridgeState extends State<_TouchSpecularBridge> {
       captureOriginInScreenSpace: widget.captureOriginInScreenSpace,
       selfScaled: widget.selfScaled,
       pushBackActive: widget.pushBackActive,
-      motionFusion: widget.motionFusion,
       child: widget.child,
     );
   }
@@ -440,7 +430,6 @@ class _RawShapes extends SingleChildRenderObjectWidget {
     this.captureOriginInScreenSpace = Offset.zero,
     this.selfScaled = false,
     this.pushBackActive = false,
-    this.motionFusion = false,
   });
 
   final FragmentShader renderShader;
@@ -460,7 +449,6 @@ class _RawShapes extends SingleChildRenderObjectWidget {
   /// the ancestor transform — a static app-level scale (e.g.
   /// `responsive_framework`) never freezes UV coordinates.
   final bool pushBackActive;
-  final bool motionFusion;
 
   @override
   RenderObject createRenderObject(BuildContext context) {
@@ -476,7 +464,6 @@ class _RawShapes extends SingleChildRenderObjectWidget {
       captureOriginInScreenSpace: captureOriginInScreenSpace,
       selfScaled: selfScaled,
       pushBackActive: pushBackActive,
-      motionFusion: motionFusion,
     )
       ..sharedBackdrop = GlassBackdropGroup.keyOf(context) != null
       ..hoistAllowed = !GlassBackdropHoistOptOut.isOptedOut(context);
@@ -498,7 +485,6 @@ class _RawShapes extends SingleChildRenderObjectWidget {
       ..captureOriginInScreenSpace = captureOriginInScreenSpace
       ..selfScaled = selfScaled
       ..pushBackActive = pushBackActive
-      ..motionFusion = motionFusion
       ..sharedBackdrop = GlassBackdropGroup.keyOf(context) != null
       ..hoistAllowed = !GlassBackdropHoistOptOut.isOptedOut(context);
   }
@@ -518,11 +504,9 @@ class RenderLiquidGlassLayer extends LiquidGlassRenderObject
     EdgeInsets clipExpansion = EdgeInsets.zero,
     bool selfScaled = false,
     bool pushBackActive = false,
-    bool motionFusion = false,
   })  : _clipExpansion = clipExpansion,
         _selfScaled = selfScaled,
-        _pushBackActive = pushBackActive,
-        _motionFusion = motionFusion;
+        _pushBackActive = pushBackActive;
 
   // ── Cached filters ──────────────────────────────────────────────────────
   // The BackdropFilterLayers' filters are rebuilt only when their settings
@@ -544,18 +528,6 @@ class RenderLiquidGlassLayer extends LiquidGlassRenderObject
     _sharedBackdrop = value;
     markNeedsPaint();
   }
-
-  bool _motionFusion = false;
-  bool get motionFusion => _motionFusion;
-  set motionFusion(bool value) {
-    if (_motionFusion == value) return;
-    _motionFusion = value;
-    markNeedsPaint();
-  }
-
-  @override
-  bool get forceFullFrostCloud =>
-      _motionFusion && settings.frostOpacity >= 1.0 && settings.frost > 0;
 
   /// Whether Pass-1 frost hoisting is permitted for this layer (false inside
   /// [GlassBackdropHoistOptOut], e.g. app bar buttons sitting above an iOS 27
@@ -945,13 +917,6 @@ class RenderLiquidGlassLayer extends LiquidGlassRenderObject
   ui.ImageFilter _shaderFilter() => createShaderImageFilter(
         renderShader!,
         filterQuality: FilterQuality.low,
-      );
-
-  /// Composes the full-cloud frost into the shader pass for a motion frame.
-  /// Both inputs are rebuilt per paint for the same uniform-snapshot reason.
-  ui.ImageFilter _fusedFrostFilter(ui.ImageFilter frost) => ImageFilter.compose(
-        outer: _shaderFilter(),
-        inner: frost,
       );
 
   void _neutralizeBackdropLayersForOpacityTransition() {
@@ -1580,7 +1545,6 @@ class RenderLiquidGlassLayer extends LiquidGlassRenderObject
     }
 
     // ── Pass 1b: Frost ───────────────────────────────────────────────────────
-    ImageFilter? fusedFrostShader;
     if (needsFrostPass) {
       // Inside a shared GlassBackdropGroup, keep every member's frost sigma
       // locked to settings.effectiveFrost so Impeller's BackdropKey filter
@@ -1621,79 +1585,54 @@ class RenderLiquidGlassLayer extends LiquidGlassRenderObject
           inner: _cachedWeight!,
         );
       }
-      // Motion-only fusion: with full-cloud frost the weight+blur filter
-      // feeds every pixel to the refraction shader, so Impeller can evaluate
-      // the chain inside ONE backdrop read instead of materializing the
-      // frost layer and taking a second backdrop copy for Pass 2. This is
-      // deliberately restricted to the explicit opt-in overlay transition;
-      // resting glass keeps its original pass and ghost-row optics.
-      final canFuseFrostIntoShader = _motionFusion &&
-          settings.frostOpacity >= 1.0 &&
-          frostActive &&
-          frostBase == null &&
-          !needsBlurPass &&
-          captureImage == null &&
-          !shared &&
-          _group == null &&
-          !_isHoisted &&
-          _uniformsPassRect == null;
-      if (canFuseFrostIntoShader) {
-        fusedFrostShader = _fusedFrostFilter(frostFilter);
-        // Detach any layers from the previous unfused frame so they cannot
-        // paint a second, stale frost pass alongside the fused filter.
-        _frostLayerHandle.layer = null;
-        _weightLayerHandle.layer = null;
-        _frostClipLayerHandle.layer = null;
-        _frostRowsOffsetHandle.layer = null;
-        _frostRowsLayerHandle.layer = null;
-      } else {
-        final frostLayer = (_frostLayerHandle.layer ??= BackdropFilterLayer())
-          ..backdropKey = shared ? backdropKey : null
-          ..blendMode = weighted ? BlendMode.src : BlendMode.srcOver
-          ..filter = frostFilter;
+      // Frost and refraction stay in separate clipped passes. Do not fuse the
+      // frost into the shader's ImageFilter: an unclipped compose on the shader
+      // layer draws a dark fringe around the shape while it is animating.
+      final frostLayer = (_frostLayerHandle.layer ??= BackdropFilterLayer())
+        ..backdropKey = shared ? backdropKey : null
+        ..blendMode = weighted ? BlendMode.src : BlendMode.srcOver
+        ..filter = frostFilter;
 
-        _weightLayerHandle.layer = null;
+      _weightLayerHandle.layer = null;
 
-        _frostClipLayerHandle.layer = pass1Context.pushClipPath(
-          needsCompositing,
-          pass1Offset,
-          boundingBox,
-          _shapePath(shapes),
-          (context, offset) {
-            if (_weightLayerHandle.layer case final weightLayer?) {
-              context.pushLayer(weightLayer, (context, offset) {}, offset);
-            }
-            if (frostBase != null) {
-              final rowsOffsetLayer = (_frostRowsOffsetHandle.layer ??=
-                  _OffsetLayer())
-                ..offset = offset + Offset(0, frostPhaseY);
-              context.pushLayer(
-                rowsOffsetLayer,
-                (context, offset) {
-                  _frostRowsLayerHandle.layer = context.pushClipPath(
-                    needsCompositing,
-                    offset,
-                    boundingBox,
-                    frostBase,
-                    (context, offset) {
-                      context.pushLayer(
-                          frostLayer, (context, offset) {}, offset);
-                    },
-                    clipBehavior: Clip.hardEdge,
-                    oldLayer: _frostRowsLayerHandle.layer,
-                  );
-                },
-                Offset.zero,
-              );
-            } else {
-              _frostRowsOffsetHandle.layer = null;
-              _frostRowsLayerHandle.layer = null;
-              context.pushLayer(frostLayer, (context, offset) {}, offset);
-            }
-          },
-          oldLayer: _frostClipLayerHandle.layer ?? _ClipPathLayer(),
-        );
-      }
+      _frostClipLayerHandle.layer = pass1Context.pushClipPath(
+        needsCompositing,
+        pass1Offset,
+        boundingBox,
+        _shapePath(shapes),
+        (context, offset) {
+          if (_weightLayerHandle.layer case final weightLayer?) {
+            context.pushLayer(weightLayer, (context, offset) {}, offset);
+          }
+          if (frostBase != null) {
+            final rowsOffsetLayer = (_frostRowsOffsetHandle.layer ??=
+                _OffsetLayer())
+              ..offset = offset + Offset(0, frostPhaseY);
+            context.pushLayer(
+              rowsOffsetLayer,
+              (context, offset) {
+                _frostRowsLayerHandle.layer = context.pushClipPath(
+                  needsCompositing,
+                  offset,
+                  boundingBox,
+                  frostBase,
+                  (context, offset) {
+                    context.pushLayer(frostLayer, (context, offset) {}, offset);
+                  },
+                  clipBehavior: Clip.hardEdge,
+                  oldLayer: _frostRowsLayerHandle.layer,
+                );
+              },
+              Offset.zero,
+            );
+          } else {
+            _frostRowsOffsetHandle.layer = null;
+            _frostRowsLayerHandle.layer = null;
+            context.pushLayer(frostLayer, (context, offset) {}, offset);
+          }
+        },
+        oldLayer: _frostClipLayerHandle.layer ?? _ClipPathLayer(),
+      );
       _lastFrostUsedRows = needsFrostRows;
     } else {
       _lastFrostUsedRows = false;
@@ -1779,7 +1718,7 @@ class RenderLiquidGlassLayer extends LiquidGlassRenderObject
     );
     final shaderLayer = (_shaderHandle.layer ??= BackdropFilterLayer())
       ..backdropKey = sharePass2 ? _group!.glassKey : null
-      ..filter = fusedFrostShader ?? _shaderFilter();
+      ..filter = _shaderFilter();
 
     _clipRectLayerHandle.layer = context.pushClipRect(
       needsCompositing,

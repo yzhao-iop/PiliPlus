@@ -16,21 +16,32 @@ import 'package:flutter_test/flutter_test.dart';
 /// source contract next to the motion tests: the shader filter must be built
 /// per paint and must not be stored/reused. Gaussian blur/frost filters have
 /// no mutable uniforms and may stay cached.
+///
+/// Candidate 6024 then exposed a second native-only regression: fusing the
+/// frost ImageFilter into the shader ImageFilter (for a "single backdrop read"
+/// popover transition) drew a thin dark fringe around the glass while the
+/// morph spring was moving. That fused path has been withdrawn; frost and
+/// refraction must remain separate clipped passes, and the popover must keep
+/// its ramped optics during motion instead of switching to full-cloud frost.
 void main() {
-  final source = File(
+  final layerSource = File(
     'third_party/liquid_glass_widgets/lib/src/engine/liquid_glass_layer.dart',
+  ).readAsStringSync();
+  final popoverSource = File(
+    'third_party/liquid_glass_widgets/lib/widgets/overlays/shared/'
+    'glass_popover_internal.dart',
   ).readAsStringSync();
 
   test('liquid glass never reuses a shader ImageFilter across paints', () {
     expect(
-      source,
+      layerSource,
       isNot(contains('_cachedShaderFilter')),
       reason:
           'ImageFilter.shader snapshots mutable FragmentShader uniforms; '
           'caching it freezes popover glass at its first trigger-sized frame.',
     );
     expect(
-      source,
+      layerSource,
       isNot(contains('_cachedFusedFrost')),
       reason:
           'The fused motion compose also wraps the shader filter and must '
@@ -39,18 +50,62 @@ void main() {
     expect(
       RegExp(
         r'ui\.ImageFilter _shaderFilter\(\)\s*=>\s*createShaderImageFilter\(',
-      ).hasMatch(source),
+      ).hasMatch(layerSource),
       isTrue,
       reason: '_shaderFilter() must construct a fresh filter on every call.',
     );
-    final normalized = source.replaceAll(RegExp(r'\s+'), ' ');
+  });
+
+  test(
+    'liquid glass keeps frost and refraction in separate clipped passes',
+    () {
+      for (final retired in <String>[
+        '_fusedFrostFilter',
+        'fusedFrostShader',
+        'canFuseFrostIntoShader',
+        'motionFusion',
+        'forceFullFrostCloud',
+      ]) {
+        expect(
+          layerSource,
+          isNot(contains(retired)),
+          reason:
+              '$retired belongs to the fused motion path that drew a dark rim '
+              'around animating popovers.',
+        );
+      }
+      final normalized = layerSource.replaceAll(RegExp(r'\s+'), ' ');
+      expect(
+        normalized,
+        contains('..filter = _shaderFilter();'),
+        reason: 'The shader pass must never wrap or replace its fresh filter.',
+      );
+    },
+  );
+
+  test('glass popover keeps ramped optics through motion and rest', () {
+    expect(
+      popoverSource,
+      isNot(contains('motionFusion')),
+      reason:
+          'Optics must not switch to a motion-only fused path between frames.',
+    );
+    expect(
+      popoverSource,
+      isNot(contains('renderedSettings')),
+      reason: 'The popover must feed the same ramped settings in every frame.',
+    );
+    expect(
+      popoverSource,
+      isNot(contains('copyWith(frostOpacity: 1.0)')),
+      reason: 'Do not request a full-cloud frost only while the spring moves.',
+    );
+    final normalized = popoverSource.replaceAll(RegExp(r'\s+'), ' ');
+    expect(normalized, contains('settings: rampedSettings,'));
     expect(
       normalized,
-      contains(
-        'ui.ImageFilter _fusedFrostFilter(ui.ImageFilter frost) => '
-        'ImageFilter.compose( outer: _shaderFilter(), inner: frost, );',
-      ),
-      reason: 'Motion fusion must compose a freshly built shader filter.',
+      contains('effectiveSettings: rampedSettings,'),
+      reason: 'The morph content must match the layer settings while moving.',
     );
   });
 }
