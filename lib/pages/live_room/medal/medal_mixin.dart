@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/widgets/glass_controls.dart';
 import 'package:PiliPlus/common/widgets/glass_dialog.dart';
 import 'package:PiliPlus/common/widgets/glass_overlay.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/live/live_fans_medal/item.dart';
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
@@ -227,8 +228,16 @@ mixin LiveMedalMixin<T extends StatefulWidget>
                         PublishRoute(
                           transitionDuration: const Duration(milliseconds: 150),
                           pageBuilder: (_, _, _) => const FansMedalPage(),
-                          transitionBuilder: (_, animation, _, child) =>
-                              FadeTransition(opacity: animation, child: child),
+                          // The medal wall is a glass page. Fading an ancestor
+                          // opacity would demote its backdrop to a flat tint
+                          // mid-open, so glass uses the shared slide +
+                          // materialize path; stock Material keeps its fade.
+                          transitionBuilder: GlassEffect.isActive
+                              ? null
+                              : (_, animation, _, child) => FadeTransition(
+                                  opacity: animation,
+                                  child: child,
+                                ),
                         ),
                       )
                       .whenComplete(liveController.getUserMedal),

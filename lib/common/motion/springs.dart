@@ -80,9 +80,27 @@ abstract final class Springs {
   /// Press release; a little softer than [jelly] for buttons and rows.
   static const tap = MotionSpring(Duration(milliseconds: 320), 0.6);
 
-  /// Modal sheets, dialogs and publish pages: 360 ms so large surfaces settle
-  /// a little more gradually than small popovers and page routes.
+  /// Legacy sheet spring (360 ms, 28 % underdamped), kept for API compatibility
+  /// and older callers. Transient popup surfaces now share [popupOpen] and
+  /// [popupClose] instead, so their speed no longer depends on the family.
   static const sheet = MotionSpring(Duration(milliseconds: 360), 0.28);
+
+  /// One shared entrance for every transient popup surface: dialogs, menus,
+  /// popovers, context menus, modal/in-place bottom sheets and routed sheets.
+  ///
+  /// The spring is underdamped by 24 % so large surfaces settle softly, with
+  /// the normalised progress mirrored by `GlassMotion.popupOpenSpring` in the
+  /// vendored glass morph controller. Its natural frequency is deliberately
+  /// the same for every control: popup shape/size never stretches the clock.
+  static const popupOpen = MotionSpring(Duration(milliseconds: 400), 0.24);
+
+  /// One shared retraction for the same popup surfaces.
+  ///
+  /// Closing is a little shorter and more damped than opening, so dismissal
+  /// stays crisp without the snap of a linear shrink. Every popup family uses
+  /// this profile (size never changes it); `GlassMotion.popupCloseSpring`
+  /// mirrors the same physical description for the vendored morph controller.
+  static const popupClose = MotionSpring(Duration(milliseconds: 360), 0.12);
 
   /// Bottom navigation lens and tab indicator travel.
   static const dock = MotionSpring(Duration(milliseconds: 420), 0.32);
@@ -142,8 +160,13 @@ abstract final class MotionCurves {
   static final smooth = SpringCurve(spring: Springs.smooth);
   static final page = SpringCurve(spring: Springs.page);
   static final pageOut = SpringCurve(spring: Springs.smooth);
+
+  /// Legacy sheet/dialog curves. Popup surfaces use [popupOpen] and
+  /// [popupClose]; these remain for callers outside the popup families.
   static final sheet = SpringCurve(spring: Springs.sheet);
   static final dialog = SpringCurve(spring: Springs.sheet);
+  static final popupOpen = SpringCurve(spring: Springs.popupOpen);
+  static final popupClose = SpringCurve(spring: Springs.popupClose);
   static final dock = SpringCurve(spring: Springs.dock);
   static final hero = SpringCurve(spring: Springs.hero);
   static final press = SpringCurve(spring: Springs.press);

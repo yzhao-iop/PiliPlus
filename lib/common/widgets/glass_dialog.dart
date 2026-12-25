@@ -141,8 +141,11 @@ Future<T?> showGlassDialog<T>({
 /// The dialog's place on the unified motion clock: a spring platter rise.
 ///
 /// Built per call because the speed setting can change while the app runs.
-/// `DialogRoute` keeps one duration for both directions, so the exit is as
-/// long as the entrance; the fade is pure opacity, no extra layer.
+/// This style drives the glass-on stock `DialogRoute` fallback (used when the
+/// caller opts out of the morph route or supplies its own style). Material's
+/// `DialogRoute` currently reads only `duration` and the curves, so that
+/// fallback retracts over the entrance window; the standard glass path is
+/// [GlassDialogMorphRoute], whose reverse lasts the shared 360 ms retraction.
 AnimationStyle _glassDialogStyle(BuildContext context) {
   if (isMotionDisabled(context)) {
     return const AnimationStyle(
@@ -152,12 +155,11 @@ AnimationStyle _glassDialogStyle(BuildContext context) {
       reverseCurve: Curves.linear,
     );
   }
-  final duration = MotionClock.scale(Springs.sheet.duration);
   return AnimationStyle(
-    duration: duration,
-    reverseDuration: duration,
-    curve: MotionCurves.sheet,
-    reverseCurve: MotionCurves.sheet.flipped,
+    duration: MotionClock.scale(Springs.popupOpen.duration),
+    reverseDuration: MotionClock.scale(Springs.popupClose.duration),
+    curve: MotionCurves.popupOpen,
+    reverseCurve: MotionCurves.popupClose.flipped,
   );
 }
 

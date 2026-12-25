@@ -1543,3 +1543,197 @@ Material 路径保持原样.
   手势结束正常返回首页, PID 存活, 无 `E/flutter`/异常; 设备停留干净
   6021. 本修复针对方向翻转触发的 scrim/裁剪抖动, 不把它扩张表述为已
   证明长时灰屏/闪退消失.
+
+## 26. 弹出/收回动画全量审计、统一弹簧与液态玻璃缺口 (2026-12-25)
+
+- **用户问题**: 再次全量检查各类弹出动画是否有液态玻璃漏覆盖或弹出/收回
+  动画不一致; 当前弹出收回速度在不同控件之间仍有差异, 要查清原因并统一
+  视觉速度. 本轮没有把"都用了 `GlassMotion.durationScale`"当作已统一,
+  而是逐类读取真实驱动时钟并用同一组 40/80/120/… ms 采样比较.
+- **根因不是单一速度值, 而是至少四套并行时钟**:
+  1. 路由/旧 Dialog/ModalSheet/发布面板用 `MotionCurves.sheet`
+     (`MotionSpring(360ms, bounce .28)`): 实际归一化打开进度 40/80/120/
+     160 ms 为 `.333/.758/.978/1.037`, 非常前倾, 大面板像"弹一下就到顶";
+     旧路由收回是该曲线 flipped, 80 ms 只剩 `.242` 的视觉余量.
+  2. 包内 `GlassPopover`/`GlassMenu`/`GlassDialogMorph` 用 `MorphSpeed.fast`
+     旧弹簧: 打开 stiffness 382.2/damping 29.67, 80/160/240 ms 为
+     `.537/.945/1.025`, ticker 约 384 ms 稳定; 收回 stiffness 590/
+     damping 41.9, 80/160/240 ms 剩余 `.369/.042/-.004`, 旧容差下 ticker
+     活到约 413 ms. 它们与路由不是同一曲线, 也不在同一时刻到达.
+  3. `GlassMorphController._sizeStretch` 按 morph 尺寸把时钟拉长, 大菜单/
+     弹层最多 1.45 倍: 同一类控件中小的先到、大的后到. 这是控件之间速度
+     不一致最直接的来源之一.
+  4. 入口各自写死时长: `GlassDialogMorphRoute` 420/440 ms,
+     `showGlassModalBottomSheet` 360/220 ms, `PublishRoute` 收回继承打开
+     150-500 ms, 旧玻璃 Dialog 独立 style; `MiniScaffold.showBottomSheet`
+     收到 `glassSheetAnimationStyle` 却仍走 Material 默认缓动
+     (`enableDrag:false` 时甚至是原始线性 `Opacity`), 没有玻璃材质化;
+     `PageUtils.showVideoBottomSheet` 与 `SavePanel` 又在已弯曲的路由
+     animation 上 `Tween.chain(CurveTween(easeInOut))`, 同一段运动被二次
+     缓动; `GlassContextMenu` 手机入口走独立两段式 lift+压缩时钟
+     380/356 ms 与自定义弹簧, 不是共享 profile.
+- **统一规范**: 所有临时弹出的打开共用 `Springs.popupOpen`
+  (`400 ms, bounce .24` → ζ `.76`, ω `22.722879`, stiffness
+  `516.329239`, damping `34.538776`); 收回共用 `Springs.popupClose`
+  (`360 ms, bounce .12` → ζ `.88`, ω `21.804783`, stiffness
+  `475.448565`, damping `38.376418`). 玻璃包 `GlassMotion.popupOpenSpring/
+  popupCloseSpring/popupOpenDuration/popupCloseDuration` 镜像同一物理描述,
+  测试直接断言两端 mass/stiffness/damping 与时长相等. popup 类控件不再按
+  尺寸拉伸; 只保留用户"动画速度"倍率 `GlassMotion.durationScale` 同时缩放
+  路由时长与物理弹簧. 页面 push/pop 的 300 ms 页面弹簧不在此次统一范围.
+- **实际新旧采样 (无单位归一化进度; 旧值为解析弹簧, 新值由真实控制器
+  1 ms tick 验证)**:
+
+  | 流逝 ms | 旧路由打开 | 旧包 fast 打开 | 新规范打开 | 旧路由收回余量 | 旧包 fast 收回余量 | 新规范收回余量 |
+  | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | 40 | .333 | .204 | .257 | .667 | .729 | .771 |
+  | 80 | .758 | .537 | .633 | .242 | .369 | .440 |
+  | 120 | .978 | .797 | .881 | .022 | .145 | .208 |
+  | 160 | 1.037 | .945 | .993 | ≈0 | .042 | .082 |
+  | 200 | 1.030 | 1.009 | 1.024 | ≈0 | .005 | .025 |
+  | 240 | 1.013 | 1.025 | 1.022 | ≈0 | -.004 | .003 |
+
+  新规范打开是"旧包过快"和"旧路由更过快"之间的同一条曲线, 并在约
+  200 ms 给出约 2.4 % 的轻微回弹; 收回更短更阻尼, 240 ms 视觉上已到位.
+  `GlassMorphController(fast)` 实际 ticker 在 1 ms 步进下 391 ms 报告
+  settled (开/关相同), 打开路由窗口 400 ms 覆盖整个弹簧; 收回路由 360 ms
+  结束时只剩约 0.2 % 的不可见尾段, 不再保留旧的 413 ms ticker 尾.
+  同 spring 在 morph extent `null`/`80`/`1200`/`2000` 的采样逐点一致;
+  `durationScale=2` 时 80 ms 实际流逝等于参考 40 ms 的进度.
+- **代码落点**:
+  - `springs.dart`: 新增 `popupOpen/popupClose` 与 `MotionCurves`; 旧
+    `sheet` 仅保留作 API/旧测试兼容, popup 不再引用.
+  - `glass_motion.dart` / `glass_morph_controller.dart`: fast profile 换为
+    共享弹簧; 相位内容/回弹时钟 `speedMultiplier` 按自然频率比改为
+    `1.33664/1.21138`; fast 容差 `.002/.02`; fast `_sizeStretch=1`.
+    `normal`/`slow` 上游档位未改, 本 App 全部 `GlassPopover/GlassMenu/
+    GlassDialogMorph/上下文菜单` 调用点都显式 `MorphSpeed.fast` (已逐项
+    grep 核对).
+  - `glass_bottom_sheet.dart`: `glassSheetAnimationStyle` 与
+    `_SheetMaterialize` 统一 400/360 + 对应正反向曲线, 删除旧 220 ms 收回.
+  - `glass_dialog.dart`: 旧 `DialogRoute` 玻璃回退 style 改 400/360 与
+    popup 曲线; 默认玻璃对话框仍走 `GlassDialogMorphRoute`, 后者改
+    400/360. **限制**: Material 的 `DialogRoute` 只读取 `duration` 与曲线,
+    忽略 `reverseDuration`; 唯一 `useGlassMorph:false` 调用是 Android
+    Geetest 全屏 WebView (不是居中玻璃 platter), 该回退收回仍与打开同窗.
+  - `publish_route.dart`: 玻璃开启时打开 400/收回 360, 并给内容套
+    `GlassMaterializeTransition(animation: 路由已弯曲动画, scaleFrom:1,
+    contentSigma:6)`, 让玻璃通过 shader 可见度通道出现/消退, 不再被祖先
+    `Opacity` 在某段 alpha 下压成 flat fallback; 非玻璃子树忽略 scope.
+    `reverseTransitionDuration` 只影响玻璃开启路径, glass-off 保持调用者
+    原时长与原转场.
+  - `mini_scaffold.dart`: `showBottomSheet` 将真正生效的 `AnimationStyle`
+    传入 `_StandardBottomSheet`; 样式存在时始终用同一 rise/retract 滑动 +
+    `GlassMaterializeTransition`; `enableDrag:false` 也走滑动而非旧透明度.
+    保留打开弹簧约 2.4 % 的上冲 (仅把收回越过 0 的极小尾段 clamp 到 0).
+    拖动中直接跟 raw 值; 松手不再沿用 Material "按剩余比例缩短线性时长"
+    的续播 (那会让半程拖动的控件更快到达), 而是以释放位置为起点、零额外
+    初速交给共享物理 spring; 收回用 `animateBackWith` 以正确产生
+    dismissed→`onDismissed`; 覆盖 `close()` 防止 scaffold 移除 history
+    entry 时把正在跑的收回 spring 换回线性 reverse. 拖过半程的收回同样
+    跑 `popupClose`.
+  - `glass_context_menu.dart`: 非交互 (App 的点击/长按/右键入口全部如此)
+    路由时长改 400/360; 收起 platter 由旧独立 close spring 改共享
+    `popupCloseSpring` 并映射到 1→0.20 水滴; 打开新增统一入口: cardRect/
+    radii/shadow/platterScale/platterGlassProgress 全部跟 `popupOpenSpring`,
+    行/预览仍在 180 ms 内交叉淡换, scrim 110 ms easeOut. 上游
+    `isInteractive` 拖动打开保留原两段 lift; 非交互收回的 card 回位/双
+    spring 回弹仍是上游加速 choreography (tCloseSec 仍按 480 ms 标度),
+    这是同一菜单内部的次级伴随运动, 未冒充已完全归一化.
+  - `page_utils.dart` / `save_panel/view.dart`: 去掉二次 `easeInOut`,
+    只保留各自几何/淡入. SavePanel 的截图表面仍刻意不玻璃化.
+  - `medal_mixin.dart`: 粉丝牌是玻璃页, glass-on 时不再用 ancestor
+    `FadeTransition` (会把整个玻璃页压成 flat), 改走 PublishRoute 默认
+    滑动+材质化; glass-off 保留原 150 ms fade.
+- **液态玻璃覆盖审计与边界**:
+
+  | 类别 | 玻璃覆盖 | 运动结论 |
+  | --- | --- | --- |
+  | `GlassPopover`/`GlassMenu`/`GlassPopupMenuButton`/`GlassPopoverTrigger` | 是, 同一 premium/settings | 共享 fast 弹簧, 不再按尺寸拉伸 |
+  | `showGlassDialog` + `GlassAlertDialog`/`GlassSimpleDialog` | 是, 单 platter morph | 共享 400/360, 内容只栅格化一次未改 |
+  | `showGlassModalBottomSheet` | 是, `GlassContainer` + 材质化 | 共享 400/360 |
+  | `MiniScaffold` 就地面板 (视频页等) | 是, 本轮补材质化 | 共享 400/360; 拖动释放走物理 spring |
+  | `PublishRoute` 发布/回复/发送弹幕/直播发送等 | 是, 内容自身 `GlassAdaptive`/`GlassContainer` 等; 本轮补材质化 | glass-on 共享 400/360; glass-off 原样 |
+  | 视频设置等底部面板 (`PageUtils.showVideoBottomSheet`) | 内容已有玻璃 | 去掉二次缓动, 共享 400/360 |
+  | 动态更多、发布 FAB/发帖返回、长按上下文菜单 | 是 | 共享 400/360 (上下文菜单次级伴随运动见上) |
+  | 旧 `DialogRoute` 回退 (Geetest 全屏 WebView) | 全屏平台 WebView, 非居中玻璃 platter | 打开 400, 收回仍同窗; 记录为已知差异 |
+  | `SavePanel` 截图预览/生图保存预览/投币飞币庆祝/直播粉丝 WebView | 刻意非玻璃 (截图表面、透明位图、平台视图) | 不属于玻璃 platter; 仅移除多余二次曲线, 不用统一弹簧宣称覆盖 |
+  | SmartDialog toast/loading/notify | 已用 app 玻璃 toast/loading/警告组件 | 短反馈保留包内约 200 ms 淡入淡出, 与可停留的弹出容器语义不同; **未**并入 400/360 |
+  | Material `SnackBar` (WebView 外链确认、粉丝牌删除撤销) | 否, 仍 stock Material | 仍 stock 显示/消失; 列为剩余缺口, 未在本轮玻璃化 |
+  | 原生 `Tooltip`/表情预览悬浮、文字选择系统工具栏 | 否, 系统/轻量浮标 | 刻意保持轻量/系统行为, 未并入 |
+  | 各种 `showDialog`/`showMenu` stock 调用 | 仅 glass-off 回退路径 | 沿用 Material; 非本轮统一范围 |
+
+- **新增回归测试 14 项**:
+  - `test/common/motion/popup_motion_test.dart` (6): 物理参数镜像; close
+    更短更阻尼且 open 有受控回弹; `GlassMorphController(fast)` 打开/收回
+    在 40-360 ms 每采样点与路由 `MotionCurves` 一致 (容差 .006) 且
+    extent 80/1200 全同; 小/大 extent 2 ms 采样 progress 相等; 2× 时长
+    缩放等价参考半时.
+  - `test/common/widgets/popup_shell_motion_test.dart` (4): 真实
+    `PublishRoute` 的 400/360、SlideTransition 位置与材质化 progress 同步
+    及收回翻转; `showGlassModalBottomSheet` 400/360 + `GlassMaterialize`
+    + `GlassContainer`; `showGlassDialog` 实际为
+    `GlassDialogMorphRoute` 400/360; 非交互 `showGlassContextMenu` 400/360
+    并可点 scrim 收起.
+  - `test/common/widgets/mini_scaffold_motion_test.dart` (4): 真实
+    `GetMaterialApp` + `MiniScaffold.showBottomSheet` 打开/收回逐时刻与
+    规范曲线吻合 (容差 .008) 并挂材质化; `enableDrag:false` 仍滑动; 下拉
+    半程松手续开无位置跳变且按从释放点起的规范曲线; 拖过 .5 松手按
+    `popupClose` 收回并正常移除. 测试期间发现并修掉两处真实问题:
+    Material 续播按剩余时长缩短导致半程释放后过冲 (实测 80 ms 时
+    `1.007` vs 期望 `.878`), 以及 `animateWith` 恒报 forward 使收回不触发
+    dismissed; 最终分别改物理 spring 起播与 `animateBackWith`, 并在
+    `close()` 保住该 spring.
+- **离线验证**: 改动源码/测试 `dart format` 后, 12 项 app 文件+测试
+  `flutter analyze --no-pub` 无新增 error/warning, 仅 `glass_dialog.dart`
+  原有 11 条 info; 玻璃包 3 个改动文件 `dart analyze` 0 issue. 弹出/运动
+  相关 10 个测试文件共 **71 passed** (含新增 14 与原有 dialog/morph/
+  popover/menu/spring/transition/right-edge 回归). 全量 `flutter test
+  --no-pub`: **190 passed / 2 failed**; 两项失败均在未改动的
+  `test/utils/accounts/deleted_account_test.dart`, 单独运行同样在
+  `GStorage.setting` 未初始化处抛 `LateInitializationError`, 与本次文件
+  无关.
+- **干净候选 6022**: 从同步后的 `/home/yzhao/pili-motion` 以 profile
+  arm64 构建 `candidate_6022.apk` (61,831,269 B, SHA-256
+  `4ef2422bb37f5d35c68a6b87b245e9c9f0d1b26918a81ad96724aa00e789b216`);
+  `libapp.so` 扫描 `[MT]`/`[RP]`/`[CLIP]`/`motion_diag` 均 0. `adb install
+  -r` 后 `versionName=1.1.5-profile`, lastUpdateTime 2026-12-25
+    15:15:37, 冷/热启 PID 9427. 设备 CPH2653 1440x3168.
+- **候选 6022 真机定向取证**: 先以 `uiautomator dump` 确认具体控件坐标与
+  surface 文案再操作, 不盲点. 每个场景用 `screenrecord` 录屏, 用
+  imageio_ffmpeg 重采样到 30 fps、180x396 后按相邻帧 RGB 绝对差
+  (>3/255) 统计运动区间; 下表是该帧差法测得的"主要运动窗口", 不是
+  raster 帧时间, 也不是仅凭静态截图推断. 源录屏平均帧率仅 10.5-34 fps
+  (可变), 30 fps 重采样后时间分辨率约 33 ms, 数值为近似.
+
+  | 入口 (实际控件) | 打开主要运动 | 收回主要运动 | 备注 |
+  | --- | --- | --- | --- |
+  | 动态帖子三点"更多" → `GlassMenu` | 1.10-1.50 s = **0.40 s** | BACK 3.97-4.27 s ≈ **0.30 s** | 6 个玻璃菜单行出现/消失, 底层页面保留 |
+  | 动态帖子长按 → `GlassContextMenu` 非交互 | 路线运动 1.63-2.00 s ≈ **0.37 s** | BACK 5.30-5.57 s ≈ **0.27 s** | 1.20-1.60 s 是长按识别前的按压/保持反馈, 不计入路线; 路线打开约 0.4 s 内完成 platter/预览归位 |
+  | 动态"更多" → "屏蔽关键词" → `GlassDialogMorph` | 2.80-3.20 s ≈ **0.40 s** | 单独录制取消: 1.13-1.47 s ≈ **0.34 s** | 打开窗口后 3.2-3.53 s 为键盘/聚焦尾动; glass platter 标题/说明/取消/添加均出现, 取消后无残留 |
+  | 动态详情底部转发 → `showGlassModalBottomSheet` (RepostPanel) | 1.10-1.47 s ≈ **0.37 s** | 取消 4.37-4.73 s ≈ **0.36 s** | 打开另有 1.5-1.6 s 极小内容尾动; 玻璃底部面板含转发动态/立即转发/取消, 关闭回详情 |
+  | 动态页发布 FAB → `PublishRoute` 发布动态 | 路线主段 1.53-1.93 s ≈ **0.40 s** | 返回箭头 4.60-4.93 s ≈ **0.33 s** | 1.13-1.50 s 为 FAB 按压反馈, 1.93-2.03 s 与 4.93-5.00 s 为键盘/内容极小尾动; 发布页完整进入并回动态页 |
+
+  五种代表性的可停留弹出/收回主要运动都落在约 0.37-0.40 s 打开、
+  0.27-0.36 s 收回的同一窗口内 (对照旧实现 80 ms 时路由打开 .758、
+  包打开 .537、收回余量 .242 vs .369 的显著分裂). 设备证据是功能+
+  运动区间验收, 不等价于逐帧 120 Hz 光栅性能测量.
+- **测试结束设备状态**: 清理所有弹出层后 `uiautomator dump` 无
+  `Dismiss menu/context menu/关闭/取消` 残留, 前台为
+  `com.example.piliplus/.icon.Smoked75`, 动态页可见"发布动态"FAB, PID
+  9427 存活, versionName/更新时间仍为 6022, logcat 自菜单录屏前清空后
+  `E/flutter`/`FATAL EXCEPTION`/`Unhandled Exception`/`ANR in
+  com.example.piliplus` 均 0. 手机停留干净候选 6022.
+- **未完成/诚实边界**:
+  - 真机本轮只录到 `GlassMenu`、`GlassContextMenu`、`GlassDialogMorph`、
+    `showGlassModalBottomSheet`、`PublishRoute`. `GlassPopover` 直接触发、
+    各回复/弹幕/直播发送的 `PublishRoute` 子类、`MiniScaffold` 拖动与
+    视频页就地底部面板由共享控制器采样/widget 测试覆盖, 未逐入口上机
+    录屏; 不能写成所有 131+ 对话框/35+ 面板调用点都逐个真机验证.
+  - `GlassContextMenu` 非交互收回的 card 回位与 catch recoil 仍是上游
+    加速 choreography; 旧 `DialogRoute` Geetest 回退收回同窗; SnackBar/
+    Tooltip/SmartDialog 短反馈未并入统一弹簧. 这些均已列明, 不宣称"所有
+    浮层都已是玻璃且同一时长".
+  - 本轮未做 raster/UI 帧时间 A/B、刷新率或功耗回归, 不引用旧 §24/§25
+    的帧时间当作 6022 的性能结果; 新增材质化与收回弹簧末段是否引入新的
+    重帧未测量. 后续仍应长时使用观察此前灰屏/闪退链.

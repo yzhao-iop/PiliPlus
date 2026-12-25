@@ -4,6 +4,8 @@ import 'package:PiliPlus/common/motion/reduced_motion.dart';
 import 'package:PiliPlus/common/motion/springs.dart';
 import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassMaterializeTransition;
 import 'package:material_ui/material_ui.dart' hide Springs;
 
 class PublishRoute<T> extends PopupRoute<T> {
@@ -23,7 +25,7 @@ class PublishRoute<T> extends PopupRoute<T> {
            (GlassEffect.isActive
            ? (_platformAnimationsDisabled()
                  ? Duration.zero
-                 : MotionClock.scale(Springs.sheet.duration))
+                 : MotionClock.scale(Springs.popupOpen.duration))
            : transitionDuration ??
                  (PlatformUtils.isDesktop
                      ? const Duration(milliseconds: 400)
@@ -50,6 +52,13 @@ class PublishRoute<T> extends PopupRoute<T> {
 
   @override
   final Duration transitionDuration;
+
+  @override
+  Duration get reverseTransitionDuration {
+    if (!GlassEffect.isActive) return transitionDuration;
+    if (_platformAnimationsDisabled()) return Duration.zero;
+    return MotionClock.scale(Springs.popupClose.duration);
+  }
 
   final RouteTransitionsBuilder? _transitionBuilder;
 
@@ -102,18 +111,30 @@ class PublishRoute<T> extends PopupRoute<T> {
         existing?.dispose();
         curved = _curvedAnimation = CurvedAnimation(
           parent: animation,
-          curve: MotionCurves.sheet,
-          reverseCurve: MotionCurves.sheet.flipped,
+          curve: MotionCurves.popupOpen,
+          reverseCurve: MotionCurves.popupClose.flipped,
         );
       }
     } else {
       curved = animation;
     }
+    // Materialize glass through its own shader channel instead of fading an
+    // ancestor Opacity layer, which would make the backdrop pop to flat tint.
+    // Non-glass subtrees ignore the scope, so opaque capture/coin previews are
+    // unaffected.
+    final content = GlassEffect.isActive
+        ? GlassMaterializeTransition(
+            animation: curved,
+            scaleFrom: 1.0,
+            contentSigma: 6.0,
+            child: child,
+          )
+        : child;
     // A caller that supplies its own transition keeps its geometry — a
     // right-side sheet still slides in from the right — but it rides the same
     // curve as everything else.
     if (_transitionBuilder != null) {
-      return _transitionBuilder(context, curved, secondaryAnimation, child);
+      return _transitionBuilder(context, curved, secondaryAnimation, content);
     }
     return SlideTransition(
       position: curved.drive(
@@ -122,7 +143,7 @@ class PublishRoute<T> extends PopupRoute<T> {
           end: Offset.zero,
         ),
       ),
-      child: child,
+      child: content,
     );
   }
 }

@@ -715,13 +715,21 @@ class _GlassContextMenuRoute<T> extends PopupRoute<T> {
   @override
   Duration get transitionDuration => capturedReduceMotion
       ? Duration.zero
-      : GlassMotion.scaleDuration(GlassMotion.morphDuration);
+      : GlassMotion.scaleDuration(
+          isInteractive
+              ? GlassMotion.morphDuration
+              : GlassMotion.popupOpenDuration,
+        );
 
   // The return spring morph + parallel catch recoil settle, on the same clock.
   @override
   Duration get reverseTransitionDuration => capturedReduceMotion
       ? Duration.zero
-      : GlassMotion.scaleDuration(GlassMotion.menuCloseDuration);
+      : GlassMotion.scaleDuration(
+          isInteractive
+              ? GlassMotion.menuCloseDuration
+              : GlassMotion.popupCloseDuration,
+        );
 
   @override
   bool get barrierDismissible => true;
@@ -929,6 +937,13 @@ class _GlassContextMenuRouteStaticState
       SpringSimulation(_kCatchRecoilSpringB, 0.0, 1.0, 0.0);
   static final SpringSimulation _kOpenPlatterSim =
       SpringSimulation(_kOpenPlatterSpring, 0.0, 1.0, 0.0);
+  // PiliPlus non-interactive (tap/long-press callback/secondary-click) menus
+  // use the same spring profile as every other popup. Interactive drag-open
+  // keeps the upstream two-stage lift choreography below.
+  static final SpringSimulation _kPopupOpenSim =
+      SpringSimulation(GlassMotion.popupOpenSpring, 0.0, 1.0, 0.0);
+  static final SpringSimulation _kPopupCloseSim =
+      SpringSimulation(GlassMotion.popupCloseSpring, 1.0, 0.0, 0.0);
 
   late final List<GlobalKey> _actionKeys;
   final GlobalKey _previewMeasureKey = GlobalKey();
@@ -1416,7 +1431,18 @@ class _GlassContextMenuRouteStaticState
           final double tCloseSec =
               closeProgress * (_kCloseSpringDurationMs / 1000.0);
 
-          final double rawCloseScale = _kClosePlatterSim.x(tCloseSec);
+          final double rawCloseScale;
+          if (interactive) {
+            rawCloseScale = _kClosePlatterSim.x(tCloseSec);
+          } else {
+            // Shared retraction: same normalized spring progress as glass
+            // menus/popovers/dialogs. Scale only maps full size (1) to the
+            // collapsed droplet (0.20).
+            final double popupSec = closeProgress *
+                (GlassMotion.popupCloseDuration.inMicroseconds /
+                    Duration.microsecondsPerSecond);
+            rawCloseScale = 0.20 + 0.80 * _kPopupCloseSim.x(popupSec);
+          }
           platterScale = rawCloseScale.clamp(0.15, 1.05);
           final double targetContentOpacity =
               ((rawCloseScale - 0.20) / 0.80).clamp(0.0, 1.0);
@@ -1454,6 +1480,42 @@ class _GlassContextMenuRouteStaticState
               )! *
               catchScale;
           scrimAmount = (1.0 - tCloseSec / 0.280).clamp(0.0, 1.0);
+        } else if (!interactive) {
+          // PiliPlus unified popup entrance: the preview/row and the action
+          // platter share the same spring progress as menus, popovers,
+          // dialogs and sheets instead of the upstream compressed two-stage
+          // lift. Row and preview still cross-fade within the first 180 ms.
+          final double openDur = GlassMotion.popupOpenDuration.inMicroseconds /
+              Duration.microsecondsPerSecond;
+          final double tOpenSec = v.clamp(0.0, 1.0) * openDur;
+          final double springOpen =
+              tOpenSec >= openDur ? 1.0 : _kPopupOpenSim.x(tOpenSec);
+          final double m = springOpen.clamp(0.0, 1.0);
+          final double c = Curves.easeInOut.transform(
+            (tOpenSec / 0.180).clamp(0.0, 1.0),
+          );
+
+          cardRect =
+              Rect.lerp(widget.targetRect, restingPreviewRect, springOpen)!;
+          cardRadii = BorderRadius.lerp(rowRadii, previewRadii, m)!;
+          shadowFactor = m;
+          rowAlpha = hasCustomPreview ? 1.0 - c : 1.0;
+          previewAlpha = hasCustomPreview ? c : 0.0;
+          rowScale = 1.0;
+          previewScale = lerpDouble(
+            widget.targetRect.width / previewWidth,
+            1.0,
+            m,
+          )!;
+          platterScale = 0.25 + 0.75 * springOpen;
+          platterGlassProgress = (springOpen * 2.2).clamp(0.0, 1.0);
+          platterContentOpacity = ((platterScale - 0.25) / 0.75).clamp(
+            0.0,
+            1.0,
+          );
+          scrimAmount = Curves.easeOut.transform(
+            (tOpenSec / 0.110).clamp(0.0, 1.0),
+          );
         } else if (v <= _kLiftSplit) {
           // Stage 1: the row lifts off the page with a broad soft shadow.
           final double raw = (v / _kLiftSplit).clamp(0.0, 1.0);

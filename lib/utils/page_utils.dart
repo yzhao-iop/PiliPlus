@@ -491,11 +491,13 @@ abstract final class PageUtils {
               ? const Offset(0.0, 1.0)
               : const Offset(1.0, 0.0);
           return SlideTransition(
+            // [animation] is already curved by PublishRoute (shared popup
+            // spring while glass is on); only its geometry is applied here.
             position: animation.drive(
               Tween<Offset>(
                 begin: begin,
                 end: Offset.zero,
-              ).chain(CurveTween(curve: Curves.easeInOut)),
+              ),
             ),
             child: child,
           );

@@ -21,11 +21,12 @@ enum MorphSpeed {
   /// Default iOS 27 native-parity speed (`1.0×` frequency).
   normal,
 
-  /// Snappy morph for high-frequency interactions.
+  /// The app's popup profile for high-frequency interactions.
   ///
-  /// Opening runs at `1.15×` the normal frequency (settling around 360 ms
-  /// instead of the original 319 ms) so popovers and menus do not pop open;
-  /// closing keeps the brisk `1.35×` profile.
+  /// Unlike `normal` and `slow`, this no longer stretches with morph extent:
+  /// every popover, menu and morphing dialog opens on the shared 400 ms,
+  /// 24 % underdamped popup spring and retracts on the shared 360 ms,
+  /// 12 % underdamped close spring. Popup size never changes the clock.
   fast,
 
   /// Near-instant transition (`2.5×` frequency). Used for Reduce Motion or tests.
@@ -148,9 +149,11 @@ class GlassMorphController extends ChangeNotifier {
     final base = switch (_speed) {
       MorphSpeed.slow => 0.65,
       MorphSpeed.normal => 1.0,
-      // Opening eased back from 1.35×: a slightly later, softer arrival for
-      // popovers and menus; closing stays brisk.
-      MorphSpeed.fast => _isClosing ? 1.35 : 1.15,
+      // PiliPlus unified popup profile: phase-driven content/recoil clocks
+      // advance at the same natural-frequency ratio as the shared physical
+      // springs below (open ω=22.72 vs normal 17.0, close ω=21.80 vs 18.0).
+      // The old 1.15/1.35 constants belonged to the old per-size springs.
+      MorphSpeed.fast => _isClosing ? 1.21138 : 1.33664,
       MorphSpeed.instant => 2.5,
     };
     final scale = _durationScale;
@@ -234,8 +237,11 @@ class GlassMorphController extends ChangeNotifier {
     _runSpring(
       1.0,
       velocityHint: 0.0,
-      tolerance:
-          _isInstantProfile ? _instantSettleTolerance : _openSettleTolerance,
+      tolerance: _isInstantProfile
+          ? _instantSettleTolerance
+          : _speed == MorphSpeed.fast
+              ? _popupSettleTolerance
+              : _openSettleTolerance,
     );
   }
 
@@ -252,8 +258,11 @@ class GlassMorphController extends ChangeNotifier {
     _runSpring(
       0.0,
       velocityHint: LiquidMorphPhysics.closeVelocityHint,
-      tolerance:
-          _isInstantProfile ? _instantSettleTolerance : _closeSettleTolerance,
+      tolerance: _isInstantProfile
+          ? _instantSettleTolerance
+          : _speed == MorphSpeed.fast
+              ? _popupSettleTolerance
+              : _closeSettleTolerance,
     );
   }
 
@@ -398,6 +407,9 @@ class GlassMorphController extends ChangeNotifier {
   /// Small surfaces are left exactly as calibrated; only the ones that would
   /// otherwise cover their distance in the same fixed time are stretched.
   double get _sizeStretch {
+    // The app-wide popup profile is size invariant: a tall menu or popover
+    // must arrive on the same curve and clock as a compact one.
+    if (_speed == MorphSpeed.fast) return 1.0;
     final extent = _morphExtent;
     if (extent == null || extent <= _referenceExtent) return 1.0;
     return (extent / _referenceExtent).clamp(1.0, _maxSizeStretch).toDouble();
@@ -430,19 +442,11 @@ class GlassMorphController extends ChangeNotifier {
             ? LiquidMorphPhysics.closeSpring
             : LiquidMorphPhysics.openSpring;
       case MorphSpeed.fast:
-        // Closing keeps 1.35× frequency; opening is 1.15× of normal (382.2
-        // stiffness / 29.67 damping) so the platter arrives a touch later.
+        // PiliPlus unified popup springs, mirrored exactly by
+        // `Springs.popupOpen` / `Springs.popupClose` and the route curves.
         return _isClosing
-            ? const SpringDescription(
-                mass: 1.0,
-                stiffness: 590.0,
-                damping: 41.9,
-              )
-            : const SpringDescription(
-                mass: 1.0,
-                stiffness: 382.2,
-                damping: 29.67,
-              );
+            ? GlassMotion.popupCloseSpring
+            : GlassMotion.popupOpenSpring;
       case MorphSpeed.instant:
         return const SpringDescription(
           mass: 1.0,
@@ -456,6 +460,12 @@ class GlassMorphController extends ChangeNotifier {
   /// post-1.0 overshoot falls below ~0.4 %, avoiding 20+ invisible frames.
   static const Tolerance _openSettleTolerance =
       Tolerance(distance: 0.004, velocity: 0.10);
+
+  /// The shared popup springs are visually at their target by their nominal
+  /// durations (400 ms open, 360 ms close); this settles the remaining
+  /// sub-0.2 % tail just before each, matching the route controller lifetime.
+  static const Tolerance _popupSettleTolerance =
+      Tolerance(distance: 0.002, velocity: 0.02);
 
   /// Close settle tolerance (~540–550 ms at normal speed): keeps the ticker
   /// alive past platter vanish (~283 ms) so parallel trigger recoil and wide

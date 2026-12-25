@@ -100,11 +100,11 @@ class GlassDialogMorphRoute<T> extends PopupRoute<T> {
       reduceMotionAtPush ? Duration.zero : MotionClock.scale(base);
 
   @override
-  Duration get transitionDuration => _scaled(const Duration(milliseconds: 420));
+  Duration get transitionDuration => _scaled(GlassMotion.popupOpenDuration);
 
   @override
   Duration get reverseTransitionDuration =>
-      _scaled(const Duration(milliseconds: 440));
+      _scaled(GlassMotion.popupCloseDuration);
 
   @override
   Widget buildPage(

@@ -1,7 +1,5 @@
-import 'package:PiliPlus/common/widgets/glass_surface.dart'
-    show GlassEffect;
-import 'package:liquid_glass_widgets/utils/glass_motion.dart'
-    show GlassMotion;
+import 'package:PiliPlus/common/widgets/glass_surface.dart' show GlassEffect;
+import 'package:liquid_glass_widgets/utils/glass_motion.dart' show GlassMotion;
 
 /// One duration scale for every opening motion in the app.
 ///
@@ -16,11 +14,13 @@ import 'package:liquid_glass_widgets/utils/glass_motion.dart'
 /// [GlassMotion.durationScale], which the package's morph controllers read,
 /// and [durationScale] reads the same field for the primitives in
 /// `lib/common/motion`. Both the package morphs (popovers, menus, context
-/// menus) and the app's route-based motion (dialogs, sheets, pages) therefore
-/// run on one clock: at the default setting a fast popover/menu spring
-/// settles in ~319 ms beside a 300 ms dialog or sheet and a 300 ms page push.
-/// While the glass effect is off the setting is disabled in the UI, so custom
-/// motion runs at `1.0` and the stock Material paths stay untouched.
+/// menus, morphing dialogs) and the app's route-based motion (dialogs, sheets,
+/// routed sheets, publish panels) therefore run on one clock. Transient
+/// popups share the `Springs.popupOpen` (400 ms) and `Springs.popupClose`
+/// (360 ms) profile at every size; page pushes keep their separate 300 ms
+/// route spring. While the glass effect is off the setting is disabled in the
+/// UI, so custom motion runs at `1.0` and the stock Material paths stay
+/// untouched.
 abstract final class MotionClock {
   /// The shipped value of `Pref.glassMotionScale` and the tempo the nominal
   /// spring durations and curves are calibrated at.

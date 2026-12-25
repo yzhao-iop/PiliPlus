@@ -1,3 +1,5 @@
+import 'package:flutter/physics.dart';
+
 /// Global timing controls for the package's morph animations.
 ///
 /// Every `GlassMenu`, `GlassPopover`, `GlassConfirmationDialog` and
@@ -10,19 +12,19 @@
 abstract final class GlassMotion {
   /// Multiplier applied to every morph's duration.
   ///
-  /// `1.0` keeps the calibrated iOS 27 springs (the open settles in ~420 ms at
-  /// `MorphSpeed.normal`, ~360 ms at [MorphSpeed.fast]). Values above 1
-  /// stretch the animation and values below 1 shorten it. `0` collapses the
-  /// morph into a single frame, so the platter simply appears or disappears
-  /// with no animation.
+  /// `1.0` keeps the calibrated springs: `MorphSpeed.normal`/`slow` retain the
+  /// upstream iOS 27 tuning, while [MorphSpeed.fast] uses PiliPlus's shared
+  /// popup entrance (400 ms) and retraction (360 ms). Values above 1 stretch
+  /// the animation and values below 1 shorten it. `0` collapses the morph
+  /// into a single frame, so the platter simply appears or disappears with no
+  /// animation.
   static double durationScale = 1.0;
 
-  /// The base duration of one glass overlay morph — a context menu, a sheet,
-  /// a dialog or a publish page — before [durationScale] is applied.
-  ///
-  /// 380 ms is the package's anchored menu window eased back alongside the
-  /// gentler 1.15× opening frequency of `MorphSpeed.fast`, so context menus
-  /// arrive with the same slightly slower tempo as popovers and menus.
+  /// The base duration of the upstream interactive context-menu morph, before
+  /// [durationScale] is applied. PiliPlus's non-interactive app menus use
+  /// [popupOpenDuration] instead, so their route window matches the shared
+  /// spring; the interactive drag-open profile keeps this upstream 380 ms
+  /// choreography.
   static const Duration morphDuration = Duration(milliseconds: 380);
 
   /// The base duration of a closing anchored menu — the package's 480 ms close
@@ -37,6 +39,37 @@ abstract final class GlassMotion {
   /// The base duration of a glass dialog — a platter that grows out of the
   /// touch that opened it — before [durationScale] is applied.
   static const Duration dialogRiseDuration = Duration(milliseconds: 360);
+
+  /// The single popup entrance spring mirrored by PiliPlus's
+  /// `Springs.popupOpen` (400 ms, 24 % underdamped). The vendored controller
+  /// uses this physical description for [MorphSpeed.fast] instead of a
+  /// per-size stretched spring, so popovers, menus and morphing dialogs draw
+  /// exactly the same normalized progress at the same elapsed time as routed
+  /// dialogs and sheets. Other package speed profiles retain their upstream
+  /// calibrations for consumers that explicitly select them.
+  static const SpringDescription popupOpenSpring = SpringDescription(
+    mass: 1.0,
+    stiffness: 516.329239464006,
+    damping: 34.538776394910684,
+  );
+
+  /// The single popup retraction spring mirrored by `Springs.popupClose`
+  /// (360 ms, 12 % underdamped). It is shared by all popup families.
+  static const SpringDescription popupCloseSpring = SpringDescription(
+    mass: 1.0,
+    stiffness: 475.44856506097875,
+    damping: 38.37641821656742,
+  );
+
+  /// Unscaled nominal duration of the shared popup entrance. Route-based
+  /// motion multiplies it by [durationScale]; the physical controller
+  /// stretches the mirrored spring by the same factor.
+  static const Duration popupOpenDuration = Duration(milliseconds: 400);
+
+  /// Unscaled nominal duration of the shared popup retraction. Route-based
+  /// motion multiplies it by [durationScale]; the physical controller
+  /// stretches the mirrored spring by the same factor.
+  static const Duration popupCloseDuration = Duration(milliseconds: 360);
 
   /// [base] stretched by [durationScale], for motion that lives on a Flutter
   /// route rather than on a morph controller.

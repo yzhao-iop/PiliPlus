@@ -9,10 +9,6 @@ import 'package:material_ui/material_ui.dart' hide Springs;
 
 const double _glassSheetTopRadius = GlassRadii.platter;
 
-/// The sheet's slide on the unified motion clock: a spring rise with a
-/// shorter exit, sharing [GlassMotion.durationScale] through [MotionClock].
-const Duration _glassSheetExitDuration = Duration(milliseconds: 220);
-
 /// The sheet rise on the unified motion clock, shared with the video page's
 /// in-place bottom sheets so every large window opens at the same tempo.
 AnimationStyle glassSheetAnimationStyle(BuildContext context) {
@@ -25,10 +21,10 @@ AnimationStyle glassSheetAnimationStyle(BuildContext context) {
     );
   }
   return AnimationStyle(
-    duration: MotionClock.scale(Springs.sheet.duration),
-    reverseDuration: MotionClock.scale(_glassSheetExitDuration),
-    curve: MotionCurves.sheet,
-    reverseCurve: MotionCurves.sheet.flipped,
+    duration: MotionClock.scale(Springs.popupOpen.duration),
+    reverseDuration: MotionClock.scale(Springs.popupClose.duration),
+    curve: MotionCurves.popupOpen,
+    reverseCurve: MotionCurves.popupClose.flipped,
   );
 }
 
@@ -121,7 +117,8 @@ Future<T?> showGlassModalBottomSheet<T>({
     useSafeArea: useSafeArea,
     routeSettings: routeSettings,
     transitionAnimationController: transitionAnimationController,
-    sheetAnimationStyle: sheetAnimationStyle ?? glassSheetAnimationStyle(context),
+    sheetAnimationStyle:
+        sheetAnimationStyle ?? glassSheetAnimationStyle(context),
     anchorPoint: anchorPoint,
     requestFocus: requestFocus,
     builder: (context) {
@@ -189,8 +186,8 @@ class _SheetMaterializeState extends State<_SheetMaterialize> {
   CurvedAnimation _createCurve(Animation<double> animation) {
     return CurvedAnimation(
       parent: animation,
-      curve: MotionCurves.sheet,
-      reverseCurve: MotionCurves.sheet.flipped,
+      curve: MotionCurves.popupOpen,
+      reverseCurve: MotionCurves.popupClose.flipped,
     );
   }
 

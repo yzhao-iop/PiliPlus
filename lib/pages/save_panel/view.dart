@@ -51,10 +51,9 @@ class SavePanel extends StatefulWidget {
         },
         transitionDuration: const Duration(milliseconds: 255),
         transitionBuilder: (context, animation, secondaryAnimation, child) {
-          return FadeTransition(
-            opacity: animation.drive(CurveTween(curve: Curves.easeInOut)),
-            child: child,
-          );
+          // The route animation already carries the shared popup curve while
+          // glass is on; a second CurveTween here would double-ease the fade.
+          return FadeTransition(opacity: animation, child: child);
         },
         settings: RouteSettings(arguments: Get.arguments),
       ),
